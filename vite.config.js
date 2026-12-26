@@ -1,0 +1,14 @@
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  publicDir: 'public',
+  server: {
+    port: 5173,
+    host: true
+  },
+  build: {
+    outDir: 'dist',
+    assetsInlineLimit: 4096,
+    chunkSizeWarningLimit: 900
+  }
+});

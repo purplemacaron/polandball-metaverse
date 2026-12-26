@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Polandball Metaverse</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23fff' stroke='%23111' stroke-width='2.2'/><path d='M2 16A14 14 0 0 1 30 16Z' fill='%23dd0c39'/></svg>" />
+</head>
+<body>
+  <canvas id="world"></canvas>
+
+  <!-- Real-Player-Only Overhead Nicknames & Speech Bubbles (NPCs are silent & nameless!) -->
+  <div id="name-layer"></div>
+  <div id="bubble-layer"></div>
+
+  <!-- Top-Right: ONLY the clean compact Minimap + Compass -->
+  <div class="minimap-wrap game-glass safe-tr">
+    <canvas id="minimap" width="360" height="360"></canvas>
+    <svg id="compass-needle" width="13" height="17" viewBox="0 0 14 18" aria-hidden="true">
+      <polygon points="7,0 11,9 7,7.5 3,9" fill="#ef4444" stroke="#fff" stroke-width="0.9"/>
+      <polygon points="7,18 11,9 7,10.5 3,9" fill="#f8fafc" stroke="#1e293b" stroke-width="0.6"/>
+    </svg>
+  </div>
+
+  <!-- Interactive Grand Piano Octave Strip (hidden unless seated at piano) -->
+  <div id="piano-bar" class="hidden game-glass safe-b"></div>
+
+  <!-- Bottom-Right: Single Unified Minimal Hub + Contextual Action + Mobile Jump -->
+  <div class="hub-root safe-br">
+    <div id="hub-drawer" class="closed game-glass">
+      <div class="hub-tabs">
+        <button id="tab-emote" type="button" aria-label="expressions" class="hub-tab active">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5c1.2 1.8 5.8 1.8 7 0"/>
+          </svg>
+        </button>
+        <button id="tab-chat" type="button" aria-label="chat" class="hub-tab">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </button>
+        <button id="tab-profile" type="button" aria-label="profile" class="hub-tab">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Tab 1: Pure Eye-Only Expressions (4x2, zero FX props) -->
+      <div id="pane-emote"></div>
+
+      <!-- Tab 2: Real-Player-Only Chat -->
+      <div id="pane-chat" class="hidden">
+        <div id="chat-log"></div>
+        <div class="chat-input-wrap">
+          <input id="chat-input" type="text" maxlength="80" autocomplete="off" placeholder="..." />
+          <button id="btn-chat-send" type="button" aria-label="send">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab 3: Profile (Nickname + EU Country Flag) & Camera/Map Icons -->
+      <div id="pane-profile" class="hidden">
+        <div class="profile-nick-wrap">
+          <span id="profile-flag-preview"></span>
+          <input id="nick-input" type="text" maxlength="18" autocomplete="off" placeholder="Nickname" />
+        </div>
+        <div id="country-grid" class="country-grid"></div>
+        <div class="world-btn-row">
+          <button id="btn-cam-view" type="button" aria-label="overview" class="world-icon-btn game-btn">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+          <button id="btn-map-zoom" type="button" aria-label="map zoom" class="world-icon-btn game-btn">
+            <svg id="icon-map-zoom" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <button id="btn-action" type="button" aria-label="action" class="hidden game-glass game-btn"></button>
+
+    <div class="thumb-row">
+      <button id="btn-touch-jump" type="button" aria-label="jump" class="game-glass game-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>
+        </svg>
+      </button>
+      <button id="btn-hub" type="button" aria-label="menu" class="game-glass game-btn">
+        <div id="current-face-icon" style="width:100%;height:100%;"></div>
+        <span class="hub-badge">
+          <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 3h8M2 6h8M2 9h8"/></svg>
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom-Left Mobile Touch-Only Analog Virtual Joystick -->
+  <div id="touch-controls" class="safe-bl">
+    <div id="joy-pad" class="game-glass">
+      <div id="joy-ring"></div>
+      <div id="joy-knob"></div>
+    </div>
+  </div>
+
+  <div id="webgl-fail" class="hidden" style="display:none">
+    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+    <div id="webgl-fail-msg"></div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
