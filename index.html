@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Polandball Metaverse</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23fff' stroke='%2316181f' stroke-width='2.2'/><path d='M2 16A14 14 0 0 1 30 16Z' fill='%23da1638'/></svg>" />
+  <title>컨트리볼 채널 메타버스 · Polandball Metaverse</title>
+  <link rel="icon" type="image/webp" href="/favicon.webp" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/favicon.png" />
 </head>
 <body>
   <canvas id="world"></canvas>
@@ -13,13 +15,20 @@
   <div id="name-layer"></div>
   <div id="bubble-layer"></div>
 
-  <!-- Top-Right: Clean Compact Minimap + Compass -->
+  <!-- Top-Right: Clean Compact Minimap + Compass + BGM Toggle -->
   <div class="minimap-wrap game-glass safe-tr">
     <canvas id="minimap" width="360" height="360"></canvas>
     <svg id="compass-needle" width="13" height="17" viewBox="0 0 14 18" aria-hidden="true">
       <polygon points="7,0 11,9 7,7.5 3,9" fill="#ef4444" stroke="#fff" stroke-width="0.9"/>
       <polygon points="7,18 11,9 7,10.5 3,9" fill="#f8fafc" stroke="#1e293b" stroke-width="0.6"/>
     </svg>
+    <button id="btn-bgm" type="button" aria-label="배경음악 켜기/끄기 (M)" title="배경음악 (M)" class="game-glass game-btn">
+      <svg id="icon-bgm" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+      </svg>
+    </button>
   </div>
 
   <!-- Interactive Grand Piano Octave Strip (hidden unless playing piano) -->
@@ -62,7 +71,7 @@
         </div>
       </div>
 
-      <!-- Tab 3: Profile (Korean IME Nickname + EU Flags + Overview/Map/Share Icons) -->
+      <!-- Tab 3: Profile (Korean IME Nickname + EU Flags + Props + Overview/Map/Share Icons) -->
       <div id="pane-profile" class="hidden">
         <div class="profile-nick-wrap">
           <span id="profile-flag-preview"></span>
@@ -74,6 +83,7 @@
           </button>
         </div>
         <div id="country-grid" class="country-grid"></div>
+        <div id="prop-grid" class="prop-grid" aria-label="소품 선택"></div>
         <div class="world-btn-row">
           <button id="btn-cam-view" type="button" aria-label="overview" class="world-icon-btn game-btn">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -117,6 +127,64 @@
     <div id="joy-pad" class="game-glass">
       <div id="joy-ring"></div>
       <div id="joy-knob"></div>
+    </div>
+  </div>
+
+  <!-- Modal 1: Zoomable World Map Collaboration Lightbox -->
+  <div id="art-viewer" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="컨트리볼 세계지도 합작">
+    <div class="modal-card art-card game-glass">
+      <div class="modal-head">
+        <div class="modal-tabs" id="art-tabs">
+          <button type="button" data-art="2023" class="modal-tab">2023</button>
+          <button type="button" data-art="2024" class="modal-tab">2024</button>
+          <button type="button" data-art="2025" class="modal-tab active">2025</button>
+        </div>
+        <div class="art-zoom-controls">
+          <button type="button" id="art-zoom-out" class="modal-icon-btn" aria-label="축소">−</button>
+          <button type="button" id="art-zoom-reset" class="modal-icon-btn" aria-label="원본 크기">1:1</button>
+          <button type="button" id="art-zoom-in" class="modal-icon-btn" aria-label="확대">+</button>
+          <button type="button" id="art-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+        </div>
+      </div>
+      <div class="art-stage" id="art-stage">
+        <img id="art-img" alt="컨트리볼 세계지도 합작" draggable="false" />
+      </div>
+      <div class="art-caption">
+        <strong id="art-title"></strong>
+        <span id="art-desc"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: ArcaLive Countryball Channel Rules & Chronicles -->
+  <div id="lore-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="컨트리볼 채널 규정 및 실록">
+    <div class="modal-card lore-card game-glass">
+      <div class="modal-head">
+        <div class="modal-tabs">
+          <button type="button" id="lore-tab-rules" class="modal-tab active">채널 규정</button>
+          <button type="button" id="lore-tab-chronicles" class="modal-tab">채널 실록</button>
+        </div>
+        <button type="button" id="lore-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+      </div>
+      <div id="lore-body" class="lore-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Live 3D Studio Doodle Pad -->
+  <div id="doodle-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="손그림 낙서 보드">
+    <div class="modal-card doodle-card game-glass">
+      <div class="modal-head">
+        <span class="modal-title">✏️ 원 툴 금지! 손그림 낙서 보드</span>
+        <button type="button" id="doodle-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+      </div>
+      <div class="doodle-toolbar">
+        <div id="doodle-colors" class="doodle-colors"></div>
+        <input id="doodle-size" type="range" min="3" max="26" value="8" aria-label="브러시 크기" />
+        <button type="button" id="doodle-clear" class="modal-chip-btn">초기화</button>
+      </div>
+      <div class="doodle-canvas-wrap">
+        <canvas id="doodle-pad" width="512" height="384"></canvas>
+      </div>
     </div>
   </div>
 

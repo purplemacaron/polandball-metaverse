@@ -1,5 +1,6 @@
-import { EXPR_LIST } from './polandball.js';
+import { EXPR_LIST, PROP_LIST, PROP_META } from './polandball.js';
 import { EU_COUNTRIES } from './network.js';
+import { COLLAB_ARTWORKS } from './world.js';
 
 let faceSvgSeq = 0;
 
@@ -59,19 +60,57 @@ export function makeMiniFlagSVG(code) {
 }
 
 export const ACTION_SVGS = {
-  car:     `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2l.6-2.4A2 2 0 0 0 19.7 12H4.3a2 2 0 0 0-1.9 2.6L3 17h2"/><path d="M5 12l1.8-4.5A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.5L19 12"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg>`,
-  exit:    `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
-  coffee:  `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>`,
-  music:   `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
-  pc:      `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
-  gallery: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/></svg>`,
-  sit:     `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5"/><path d="M4 13h16v4H4z"/><path d="M6 17v4M18 17v4"/></svg>`,
-  sparkle: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/></svg>`
+  car:      `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2l.6-2.4A2 2 0 0 0 19.7 12H4.3a2 2 0 0 0-1.9 2.6L3 17h2"/><path d="M5 12l1.8-4.5A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.5L19 12"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg>`,
+  exit:     `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
+  coffee:   `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>`,
+  music:    `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
+  piano:    `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
+  jukebox:  `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="8"/><circle cx="12" cy="13" r="3.5"/></svg>`,
+  stage:    `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" y1="18" x2="12" y2="22"/></svg>`,
+  pc:       `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
+  art:      `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>`,
+  lore:     `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>`,
+  prop:     `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16M7 17V9a5 5 0 0 1 10 0v8"/></svg>`,
+  doodle:   `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+  trophy:   `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4a2 2 0 0 1 0-4h2M18 9h2a2 2 0 0 0 0-4h-2"/><path d="M6 4h12v6a6 6 0 0 1-12 0V4Z"/><path d="M12 16v4M8 20h8"/></svg>`,
+  garage:   `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94Z"/></svg>`,
+  seat:     `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5"/><path d="M4 13h16v4H4z"/><path d="M6 17v4M18 17v4"/></svg>`,
+  fountain: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/></svg>`
 };
 
-export function createUI({ profile, roomId, onExprChange, onChatSubmit, onProfileChange, onToggleOverview, onToggleMapZoom, onPianoNote }) {
+const LORE_RULES = [
+  { badge: '작화', title: '1. 원 툴·직선 툴 금지', text: '컨트리볼은 마우스·펜 손그림의 맛이 핵심입니다. 원 그리기 도구나 직선 도구, 복사-붙여넣기 국기는 금지됩니다.' },
+  { badge: '작화', title: '2. 입·팔·다리·동공 금지', text: '표정은 순수하게 눈의 모양만으로 표현합니다. 입, 손발, 눈동자(동공)는 전통 폴란드볼 규칙상 사용하지 않습니다.' },
+  { badge: '고증', title: '3. 폴란드 역국기 & 정석 소품', text: '폴란드는 항상 빨간색이 위, 흰색이 아래인 역국기로 그립니다. 영국은 실크헷+단안경, 프랑스는 베레모·바게트 등 정석 소품을 활용합니다.' },
+  { badge: '매너', title: '4. 친목·분란·저격 금지', text: '특정 유저 친목질, 정치·지역 분란, 타 작가 저격은 금지되며 상호 존중 속에서 자유롭게 창작·합작을 즐깁니다.' },
+  { badge: '창작', title: '5. 과도한 도배·무단 전재 금지', text: '출처 없는 무단 전재와 중복 도배를 삼가고, 합작·이벤트에는 정해진 양식과 기한을 지켜 참여합니다.' }
+];
+
+const LORE_CHRONICLES = [
+  { badge: '태동기', title: '초대 주딱 SGSG & 채널 개설', text: '아카라이브 컨트리볼 채널이 문을 열고, 초대 주딱 SGSG 시절부터 기본 규정과 채널 위키, 창작 문화의 기틀이 세워졌습니다.' },
+  { badge: '2022–2023', title: '신년 세계지도 합작 & 1주1국', text: '유저들이 각자 맡은 나라의 컨트리볼을 손그림으로 모아 대형 세계지도를 완성하는 신년 합작과 1주1국 챌린지가 채널 대표 전통으로 자리 잡았습니다.' },
+  { badge: '명예', title: '명예의 전당 & SHOW ME THE BALL', text: '우수 만화와 고증 작품을 기리는 명예의 전당이 구축되었고, 창작 토너먼트 SHOW ME THE BALL 등 참여형 축제가 열렸습니다.' },
+  { badge: '2024', title: '2024 세계지도·지자체 합작', text: '대륙별 깨알 디테일이 대폭 늘어난 2024 신년 세계지도 합작과 국내·해외 지자체볼 합작, 채널 위키·컨볼콘 프로젝트가 이어졌습니다.' },
+  { badge: '2025', title: '2025 POLANDBALL WORLD MAP', text: '더 다채로운 화풍과 밈, 고증이 어우러진 2025 최신 세계지도 합작까지 완성되며 채널의 역사가 계속 쓰이고 있습니다.' }
+];
+
+export function createUI({
+  profile,
+  roomId,
+  worldData,
+  onExprChange,
+  onChatSubmit,
+  onProfileChange,
+  onPropChange,
+  onToggleOverview,
+  onToggleMapZoom,
+  onToggleBgm,
+  onPianoNote
+}) {
   const hubDrawer = document.getElementById('hub-drawer');
   const btnHub = document.getElementById('btn-hub');
+  const btnBgm = document.getElementById('btn-bgm');
+  const iconBgm = document.getElementById('icon-bgm');
   const paneEmote = document.getElementById('pane-emote');
   const paneChat = document.getElementById('pane-chat');
   const paneProfile = document.getElementById('pane-profile');
@@ -83,11 +122,31 @@ export function createUI({ profile, roomId, onExprChange, onChatSubmit, onProfil
   const btnShareRoom = document.getElementById('btn-share-room');
   const flagPreview = document.getElementById('profile-flag-preview');
   const countryGrid = document.getElementById('country-grid');
+  const propGrid = document.getElementById('prop-grid');
   const iconMapZoom = document.getElementById('icon-map-zoom');
   const btnAction = document.getElementById('btn-action');
   const nameLayer = document.getElementById('name-layer');
   const bubbleLayer = document.getElementById('bubble-layer');
   const pianoBar = document.getElementById('piano-bar');
+
+  // Modals
+  const artViewer = document.getElementById('art-viewer');
+  const artTabs = document.getElementById('art-tabs');
+  const artStage = document.getElementById('art-stage');
+  const artImg = document.getElementById('art-img');
+  const artTitle = document.getElementById('art-title');
+  const artDesc = document.getElementById('art-desc');
+
+  const loreModal = document.getElementById('lore-modal');
+  const loreTabRules = document.getElementById('lore-tab-rules');
+  const loreTabChron = document.getElementById('lore-tab-chronicles');
+  const loreBody = document.getElementById('lore-body');
+
+  const doodleModal = document.getElementById('doodle-modal');
+  const doodlePad = document.getElementById('doodle-pad');
+  const doodleColors = document.getElementById('doodle-colors');
+  const doodleSize = document.getElementById('doodle-size');
+  const doodleClear = document.getElementById('doodle-clear');
 
   const tabs = {
     emote: document.getElementById('tab-emote'),
@@ -97,9 +156,23 @@ export function createUI({ profile, roomId, onExprChange, onChatSubmit, onProfil
 
   let hubOpen = false;
   let hubTab = 'emote';
-  let lastActionIcon = '';
+  let lastActionKey = '';
   let nickComposing = false;
 
+  // --- BGM Mute Icon Button ---
+  function setBgmMutedUI(muted) {
+    btnBgm.classList.toggle('muted', muted);
+    iconBgm.innerHTML = muted
+      ? `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>`
+      : `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>`;
+  }
+  btnBgm.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const muted = onToggleBgm?.();
+    setBgmMutedUI(Boolean(muted));
+  });
+
+  // --- Pure Eye-Only Expressions ---
   curFaceEl.innerHTML = makeFaceSVG('Happy');
   EXPR_LIST.forEach((expr, idx) => {
     const btn = document.createElement('button');
@@ -121,7 +194,7 @@ export function createUI({ profile, roomId, onExprChange, onChatSubmit, onProfil
     paneEmote.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.expr === expr));
   }
 
-  // Country flag selector + Korean IME-friendly nickname editor
+  // --- Profile: Country Flag + Props + Korean IME Nickname ---
   nickInput.value = profile.nick;
   flagPreview.innerHTML = makeMiniFlagSVG(profile.country);
   EU_COUNTRIES.forEach((code) => {
@@ -136,8 +209,34 @@ export function createUI({ profile, roomId, onExprChange, onChatSubmit, onProfil
       countryGrid.querySelectorAll('button').forEach((el) => el.classList.toggle('active', el.dataset.country === code));
       const cleanNick = nickInput.value.trim().slice(0, 18) || 'Poland';
       onProfileChange(cleanNick, code);
+      // Authentic UK canon: auto-equip top hat + monocle if currently wearing no prop
+      if (code === 'GB' && !profile.prop) {
+        setPropUI('tophat_monocle');
+        onPropChange?.('tophat_monocle');
+      }
     });
     countryGrid.appendChild(b);
+  });
+
+  function setPropUI(propId) {
+    propGrid.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.prop === (propId || '')));
+  }
+
+  PROP_LIST.forEach((propId) => {
+    const meta = PROP_META[propId];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.prop = propId;
+    b.title = meta.label;
+    b.setAttribute('aria-label', meta.label);
+    b.className = 'prop-chip' + ((profile.prop || '') === propId ? ' active' : '');
+    b.textContent = meta.emoji;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPropUI(propId);
+      onPropChange?.(propId);
+    });
+    propGrid.appendChild(b);
   });
 
   function commitNick(applyFallback = false) {
@@ -168,7 +267,7 @@ export function createUI({ profile, roomId, onExprChange, onChatSubmit, onProfil
   btnShareRoom.addEventListener('click', (e) => {
     e.stopPropagation();
     const url = new URL(window.location.href);
-    url.searchParams.set('room', roomId || 'warsaw-plaza-v2');
+    url.searchParams.set('room', roomId || 'countryball-ch-v3');
     navigator.clipboard?.writeText(url.toString()).catch(() => {});
     btnShareRoom.classList.add('copied');
     setTimeout(() => btnShareRoom.classList.remove('copied'), 1200);
@@ -264,12 +363,157 @@ export function createUI({ profile, roomId, onExprChange, onChatSubmit, onProfil
       : `<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6M8 11h6"/>`;
   });
 
+  // --- Modal 1: Zoomable World Map Collaboration Lightbox ---
+  let artScale = 1, artPanX = 0, artPanY = 0, artDragging = false, artLX = 0, artLY = 0;
+  function applyArtTransform() {
+    artImg.style.transform = `translate(${artPanX}px, ${artPanY}px) scale(${artScale})`;
+  }
+  function selectArt(artId) {
+    const art = COLLAB_ARTWORKS.find((a) => a.id === artId) || COLLAB_ARTWORKS[2];
+    artImg.src = art.url;
+    artTitle.textContent = art.title;
+    artDesc.textContent = art.desc;
+    artScale = 1; artPanX = 0; artPanY = 0;
+    applyArtTransform();
+    artTabs.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.art === art.id));
+  }
+  function openArtViewer(artId = '2025') {
+    closeHub();
+    selectArt(artId);
+    artViewer.classList.remove('hidden');
+  }
+  artTabs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => selectArt(b.dataset.art)));
+  document.getElementById('art-zoom-in').addEventListener('click', () => { artScale = Math.min(4.5, artScale * 1.35); applyArtTransform(); });
+  document.getElementById('art-zoom-out').addEventListener('click', () => { artScale = Math.max(0.75, artScale / 1.35); applyArtTransform(); });
+  document.getElementById('art-zoom-reset').addEventListener('click', () => { artScale = 1; artPanX = 0; artPanY = 0; applyArtTransform(); });
+  document.getElementById('art-close').addEventListener('click', () => artViewer.classList.add('hidden'));
+  artViewer.addEventListener('click', (e) => { if (e.target === artViewer) artViewer.classList.add('hidden'); });
+  artStage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    artScale = Math.max(0.75, Math.min(4.5, artScale * (e.deltaY < 0 ? 1.16 : 0.86)));
+    applyArtTransform();
+  }, { passive: false });
+  artStage.addEventListener('pointerdown', (e) => { artDragging = true; artLX = e.clientX; artLY = e.clientY; artStage.setPointerCapture(e.pointerId); });
+  artStage.addEventListener('pointermove', (e) => {
+    if (!artDragging) return;
+    artPanX += e.clientX - artLX; artPanY += e.clientY - artLY;
+    artLX = e.clientX; artLY = e.clientY;
+    applyArtTransform();
+  });
+  artStage.addEventListener('pointerup', () => { artDragging = false; });
+
+  // --- Modal 2: ArcaLive Countryball Channel Rules & Chronicles ---
+  function renderLore(tab = 'rules') {
+    loreTabRules.classList.toggle('active', tab === 'rules');
+    loreTabChron.classList.toggle('active', tab === 'chronicles');
+    const items = tab === 'rules' ? LORE_RULES : LORE_CHRONICLES;
+    loreBody.innerHTML = items
+      .map(
+        (it) => `<div class="lore-item"><div class="lore-item-head"><span class="lore-badge">${it.badge}</span><span>${it.title}</span></div><p>${it.text}</p></div>`
+      )
+      .join('');
+  }
+  function openLoreModal(tab = 'rules') {
+    closeHub();
+    renderLore(tab);
+    loreModal.classList.remove('hidden');
+  }
+  loreTabRules.addEventListener('click', () => renderLore('rules'));
+  loreTabChron.addEventListener('click', () => renderLore('chronicles'));
+  document.getElementById('lore-close').addEventListener('click', () => loreModal.classList.add('hidden'));
+  loreModal.addEventListener('click', (e) => { if (e.target === loreModal) loreModal.classList.add('hidden'); });
+
+  // --- Modal 3: Live 3D Studio Doodle Pad ---
+  const padCtx = doodlePad.getContext('2d');
+  const palette = ['#18181b', '#da1638', '#2563eb', '#facc15', '#16a34a', '#faf6ee'];
+  let brushCol = palette[0];
+  let drawing = false, lastDX = 0, lastDY = 0;
+
+  palette.forEach((col, i) => {
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'doodle-swatch' + (i === 0 ? ' active' : '');
+    sw.style.background = col;
+    sw.addEventListener('click', () => {
+      brushCol = col;
+      doodleColors.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === sw));
+    });
+    doodleColors.appendChild(sw);
+  });
+
+  function syncPadFromWorld() {
+    if (!worldData?.doodleCanvas) return;
+    padCtx.clearRect(0, 0, doodlePad.width, doodlePad.height);
+    padCtx.drawImage(worldData.doodleCanvas, 0, 0);
+  }
+  function syncWorldFromPad() {
+    if (!worldData?.doodleCanvas) return;
+    const wCtx = worldData.doodleCanvas.getContext('2d');
+    wCtx.clearRect(0, 0, 512, 384);
+    wCtx.drawImage(doodlePad, 0, 0);
+    worldData.doodleTex.needsUpdate = true;
+  }
+  function getPadCoords(e) {
+    const r = doodlePad.getBoundingClientRect();
+    return [
+      ((e.clientX - r.left) / r.width) * doodlePad.width,
+      ((e.clientY - r.top) / r.height) * doodlePad.height
+    ];
+  }
+  doodlePad.addEventListener('pointerdown', (e) => {
+    drawing = true;
+    [lastDX, lastDY] = getPadCoords(e);
+    doodlePad.setPointerCapture(e.pointerId);
+  });
+  doodlePad.addEventListener('pointermove', (e) => {
+    if (!drawing) return;
+    const [nx, ny] = getPadCoords(e);
+    padCtx.strokeStyle = brushCol;
+    padCtx.lineWidth = Number(doodleSize.value) || 8;
+    padCtx.lineCap = 'round';
+    padCtx.lineJoin = 'round';
+    padCtx.beginPath();
+    padCtx.moveTo(lastDX, lastDY);
+    padCtx.lineTo(nx, ny);
+    padCtx.stroke();
+    lastDX = nx; lastDY = ny;
+    syncWorldFromPad();
+  });
+  doodlePad.addEventListener('pointerup', () => { drawing = false; });
+  doodleClear.addEventListener('click', () => {
+    padCtx.fillStyle = '#faf6ee';
+    padCtx.fillRect(0, 0, doodlePad.width, doodlePad.height);
+    syncWorldFromPad();
+  });
+  document.getElementById('doodle-close').addEventListener('click', () => doodleModal.classList.add('hidden'));
+  doodleModal.addEventListener('click', (e) => { if (e.target === doodleModal) doodleModal.classList.add('hidden'); });
+  function openDoodleModal() {
+    closeHub();
+    syncPadFromWorld();
+    doodleModal.classList.remove('hidden');
+  }
+
+  function closeModals() {
+    artViewer.classList.add('hidden');
+    loreModal.classList.add('hidden');
+    doodleModal.classList.add('hidden');
+  }
+  function isModalOpen() {
+    return (
+      !artViewer.classList.contains('hidden') ||
+      !loreModal.classList.contains('hidden') ||
+      !doodleModal.classList.contains('hidden')
+    );
+  }
+
   function updateAction(act) {
-    const key = act ? act.icon : '';
-    if (key === lastActionIcon) return;
-    lastActionIcon = key;
+    const key = act ? `${act.icon}:${act.label || ''}` : '';
+    if (key === lastActionKey) return;
+    lastActionKey = key;
     if (act) {
-      btnAction.innerHTML = `${ACTION_SVGS[act.icon] || ACTION_SVGS.sparkle}<span class="action-key-badge">E</span>`;
+      btnAction.title = act.label || '';
+      btnAction.setAttribute('aria-label', act.label || 'interact (E)');
+      btnAction.innerHTML = `${ACTION_SVGS[act.icon] || ACTION_SVGS.fountain}<span class="action-key-badge">E</span>`;
       btnAction.classList.remove('hidden');
     } else {
       btnAction.classList.add('hidden');
@@ -303,7 +547,8 @@ export function createUI({ profile, roomId, onExprChange, onChatSubmit, onProfil
 
     for (const p of realPlayers) {
       const head = p.worldPos.clone();
-      head.y += p.scale * 2.26;
+      const tallHat = p.prop === 'tophat' || p.prop === 'tophat_monocle' || p.prop === 'santa';
+      head.y += p.scale * (tallHat ? 2.95 : 2.40);
       head.project(camera);
       if (head.z > 1 || head.z < -1 || Math.abs(head.x) > 1.1 || Math.abs(head.y) > 1.1) continue;
 
@@ -371,9 +616,16 @@ export function createUI({ profile, roomId, onExprChange, onChatSubmit, onProfil
     nickInput,
     openHub,
     closeHub,
+    openArtViewer,
+    openLoreModal,
+    openDoodleModal,
+    closeModals,
+    isModalOpen,
     isHubOpen: () => hubOpen,
     isTyping: () => document.activeElement === chatInput || document.activeElement === nickInput,
     setExprUI,
+    setPropUI,
+    setBgmMutedUI,
     addChatMessage,
     updateAction,
     initPianoBar,

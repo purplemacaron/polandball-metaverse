@@ -49,26 +49,26 @@ canvas#world:active { cursor: grabbing; }
 .game-btn:hover { transform: scale(1.06); background: rgba(255, 255, 255, 0.20); }
 .game-btn:active { transform: scale(0.92); }
 
-/* Minimap */
+/* Circular Minimap */
 .minimap-wrap {
   position: fixed;
   z-index: 20;
-  padding: 4px;
-  border-radius: 18px;
+  padding: 5px;
+  border-radius: 50%;
 }
 #minimap {
   display: block;
-  width: 96px;
-  height: 96px;
-  border-radius: 14px;
+  width: 98px;
+  height: 98px;
+  border-radius: 50%;
   cursor: pointer;
 }
 @media (min-width: 640px) {
-  #minimap { width: 132px; height: 132px; }
+  #minimap { width: 136px; height: 136px; }
 }
 #compass-needle {
   position: absolute;
-  top: 6px;
+  top: 4px;
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
@@ -465,8 +465,8 @@ body.touch-mode #btn-touch-jump { display: flex !important; }
 
 /* Mobile Landscape Compact Layout */
 @media (max-height: 460px) {
-  #minimap { width: 76px; height: 76px; border-radius: 11px; }
-  .minimap-wrap { padding: 3px; border-radius: 14px; }
+  #minimap { width: 78px; height: 78px; border-radius: 50%; }
+  .minimap-wrap { padding: 3px; border-radius: 50%; }
   #joy-pad { width: 78px; height: 78px; }
   #joy-knob { width: 32px; height: 32px; }
   #btn-hub { width: 44px; height: 44px; }
@@ -483,6 +483,237 @@ body.touch-mode #btn-touch-jump { display: flex !important; }
   .face-tile { height: 38px; }
   #chat-log { height: 76px; }
   .piano-key { width: 26px; height: 42px; }
+}
+
+/* BGM Toggle tucked neatly along the lower-left arc of the circular minimap */
+#btn-bgm {
+  position: absolute;
+  bottom: -2px;
+  left: -2px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  padding: 0;
+  color: #fde68a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 25;
+}
+#btn-bgm.muted {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* Profile Props Chip Selector */
+.prop-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 3px;
+}
+.prop-chip {
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+.prop-chip:hover { transform: scale(1.1); background: rgba(255, 255, 255, 0.18); }
+.prop-chip.active {
+  box-shadow: 0 0 0 2px #fde68a;
+  background: rgba(255, 240, 200, 0.28);
+}
+
+/* Game-Glass Modals (Art Viewer, Lore, Live Doodle) */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(10, 14, 24, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-card {
+  width: min(92vw, 960px);
+  max-height: min(90dvh, 760px);
+  border-radius: 22px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: #f8fafc;
+}
+.lore-card { width: min(92vw, 660px); }
+.doodle-card { width: min(92vw, 580px); }
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.modal-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fde68a;
+}
+.modal-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.30);
+}
+.modal-tab {
+  border: 0;
+  border-radius: 9px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8);
+  background: transparent;
+  cursor: pointer;
+}
+.modal-tab.active {
+  background: rgba(253, 224, 71, 0.25);
+  color: #fde68a;
+  box-shadow: inset 0 0 0 1px rgba(253, 224, 71, 0.6);
+}
+.art-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.modal-icon-btn, .modal-chip-btn {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.modal-icon-btn:hover, .modal-chip-btn:hover { background: rgba(255, 255, 255, 0.24); }
+.modal-close-btn { font-size: 18px; line-height: 1; }
+
+.art-stage {
+  position: relative;
+  width: 100%;
+  height: min(62dvh, 520px);
+  overflow: hidden;
+  border-radius: 14px;
+  background: rgba(8, 12, 20, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+.art-stage:active { cursor: grabbing; }
+#art-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transform-origin: center center;
+  user-select: none;
+  pointer-events: none;
+  will-change: transform;
+}
+.art-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: rgba(248, 250, 252, 0.88);
+}
+.art-caption strong { color: #fde68a; font-size: 14px; }
+
+.lore-body {
+  overflow-y: auto;
+  max-height: min(68dvh, 520px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+}
+.lore-item {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lore-item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 14px;
+  color: #fde68a;
+}
+.lore-badge {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(253, 224, 71, 0.2);
+  color: #fef08a;
+}
+.lore-item p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(248, 250, 252, 0.9);
+}
+
+.doodle-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.doodle-colors {
+  display: inline-flex;
+  gap: 6px;
+}
+.doodle-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+}
+.doodle-swatch.active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px #fde047;
+}
+.doodle-canvas-wrap {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.26);
+  background: #faf6ee;
+}
+#doodle-pad {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
 }
 
 #webgl-fail {

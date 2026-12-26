@@ -9,15 +9,17 @@ import { joinRoom } from 'trystero';
 const STORAGE_ID = 'pb_mv_id_v2';
 const STORAGE_NICK = 'pb_mv_nick_v2';
 const STORAGE_COUNTRY = 'pb_mv_country_v2';
+const STORAGE_PROP = 'pb_mv_prop_v3';
 export const EU_COUNTRIES = ['PL', 'DE', 'CZ', 'FR', 'UA', 'GB', 'IT', 'SE', 'LT'];
+const VALID_PROPS = new Set(['', 'tophat_monocle', 'tophat', 'monocle', 'sunglasses', 'baguette', 'plunger', 'beret', 'santa']);
 
 function getRoomId() {
   try {
     const sp = new URLSearchParams(window.location.search);
     const raw = (sp.get('room') || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
-    return raw || 'warsaw-plaza-v2';
+    return raw || 'countryball-ch-v3';
   } catch {
-    return 'warsaw-plaza-v2';
+    return 'countryball-ch-v3';
   }
 }
 
@@ -37,19 +39,24 @@ function getOrCreateId() {
 export function loadLocalProfile() {
   let nick = 'Poland';
   let country = 'PL';
+  let prop = '';
   try {
     const sn = localStorage.getItem(STORAGE_NICK);
     const sc = localStorage.getItem(STORAGE_COUNTRY);
+    const sp = localStorage.getItem(STORAGE_PROP);
     if (sn && sn.trim()) nick = sn.trim().slice(0, 18);
     if (sc && EU_COUNTRIES.includes(sc)) country = sc;
+    if (sp !== null && VALID_PROPS.has(sp)) prop = sp;
+    else if (country === 'GB') prop = 'tophat_monocle';
   } catch {}
-  return { id: getOrCreateId(), nick, country };
+  return { id: getOrCreateId(), nick, country, prop };
 }
 
-export function saveLocalProfile(nick, country) {
+export function saveLocalProfile(nick, country, prop = '') {
   try {
     localStorage.setItem(STORAGE_NICK, nick);
     localStorage.setItem(STORAGE_COUNTRY, country);
+    localStorage.setItem(STORAGE_PROP, VALID_PROPS.has(prop) ? prop : '');
   } catch {}
 }
 
@@ -86,6 +93,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
       existing.nick = String(p.nick || existing.nick).slice(0, 18);
       existing.country = EU_COUNTRIES.includes(p.country) ? p.country : existing.country;
       existing.expr = p.expr || 'Happy';
+      existing.prop = VALID_PROPS.has(p.prop) ? p.prop : (existing.prop || '');
       existing.activity = p.activity || '';
       existing.ridingId = p.ridingId || '';
       existing.lastSeen = now;
@@ -103,6 +111,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
         tz: Number(p.z) || 0,
         tyaw: Number(p.yaw) || 0,
         expr: p.expr || 'Happy',
+        prop: VALID_PROPS.has(p.prop) ? p.prop : '',
         activity: p.activity || '',
         ridingId: p.ridingId || '',
         lastSeen: now,
@@ -129,10 +138,11 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
         id: profile.id,
         nick: profile.nick,
         country: profile.country,
+        prop: profile.prop || '',
         x: 0,
         y: 0.12,
-        z: 21.8,
-        yaw: 0.25,
+        z: 10.5,
+        yaw: 0,
         expr: 'Happy',
         activity: '',
         ridingId: ''
@@ -197,6 +207,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
       id: profile.id,
       nick: profile.nick,
       country: profile.country,
+      prop: VALID_PROPS.has(localState.prop ?? profile.prop) ? (localState.prop ?? profile.prop) : '',
       x: Number(localState.x.toFixed(2)),
       y: Number(localState.y.toFixed(2)),
       z: Number(localState.z.toFixed(2)),

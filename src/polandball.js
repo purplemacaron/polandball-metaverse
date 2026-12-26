@@ -1,6 +1,31 @@
 import * as THREE from 'three';
+import { getWoodTex } from './textures.js';
 
 export const EXPR_LIST = ['Happy', 'Joy', 'Neutral', 'Angry', 'Sad', 'Shocked', 'Wink', 'Sleepy'];
+
+export const PROP_LIST = [
+  '',
+  'tophat_monocle',
+  'tophat',
+  'monocle',
+  'sunglasses',
+  'baguette',
+  'plunger',
+  'beret',
+  'santa'
+];
+
+export const PROP_META = {
+  '':               { label: '없음',              short: '없음',   emoji: '○' },
+  tophat_monocle:   { label: '실크헷+단안경',      short: '영국 세트', emoji: '🎩' },
+  tophat:           { label: '실크헷',            short: '실크헷', emoji: '🎩' },
+  monocle:          { label: '단안경',            short: '단안경', emoji: '🧐' },
+  sunglasses:       { label: '선글라스',          short: '선글라스', emoji: '😎' },
+  baguette:         { label: '바게트',            short: '바게트', emoji: '🥖' },
+  plunger:          { label: '뚫어뻥',            short: '뚫어뻥', emoji: '🪠' },
+  beret:            { label: '베레모',            short: '베레모', emoji: '🎨' },
+  santa:            { label: '크리스마스 모자',    short: '산타모', emoji: '🎅' }
+};
 
 export const FLAG_DOT = {
   PL: ['#d91438', '#fafafa'],
@@ -313,10 +338,254 @@ function getEyeGroup(expr) {
   return grp.clone(true);
 }
 
+let baguetteTexCache = null;
+function getBaguetteTex() {
+  if (baguetteTexCache) return baguetteTexCache;
+  const cv = document.createElement('canvas');
+  cv.width = 256;
+  cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, '#c98434');
+  g.addColorStop(0.5, '#e8a84b');
+  g.addColorStop(1, '#a96820');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 128);
+  // Baked diagonal score marks
+  ctx.strokeStyle = '#f6d595';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const x = 22 + i * 40;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, 26);
+    ctx.quadraticCurveTo(x + 6, 64, x - 4, 102);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  baguetteTexCache = tex;
+  return tex;
+}
+
+function buildTopHatPart() {
+  const hat = new THREE.Group();
+  const silkMat = new THREE.MeshStandardMaterial({ color: 0x181a20, roughness: 0.42, metalness: 0.12 });
+  const brimMat = new THREE.MeshStandardMaterial({ color: 0x12141a, roughness: 0.48, metalness: 0.1 });
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0x9b1c2c, roughness: 0.45, metalness: 0.08 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe8b943, roughness: 0.3, metalness: 0.72 });
+
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 0.06, 28), brimMat);
+  brim.castShadow = true;
+  hat.add(brim);
+
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.41, 0.66, 28), silkMat);
+  crown.position.y = 0.35;
+  crown.castShadow = true;
+  hat.add(crown);
+
+  const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.452, 0.452, 0.03, 28), silkMat);
+  topCap.position.y = 0.68;
+  hat.add(topCap);
+
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.422, 0.415, 0.13, 28), bandMat);
+  band.position.y = 0.11;
+  hat.add(band);
+
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.05), goldMat);
+  buckle.position.set(0, 0.11, 0.42);
+  hat.add(buckle);
+
+  hat.position.set(0.06, 1.66, -0.02);
+  hat.rotation.set(-0.08, 0, -0.14);
+  return hat;
+}
+
+function buildMonoclePart() {
+  const m = new THREE.Group();
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xe8be46, roughness: 0.25, metalness: 0.8 });
+  const lensMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdff4ff,
+    transparent: true,
+    opacity: 0.34,
+    roughness: 0.08,
+    metalness: 0.05,
+    depthWrite: false
+  });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.028, 12, 28), brassMat);
+  m.add(ring);
+
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.225, 24), lensMat);
+  m.add(lens);
+
+  // Subtle brass chain curving down right cheek
+  const chainCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.24, -0.02, -0.01),
+    new THREE.Vector3(0.35, -0.26, -0.05),
+    new THREE.Vector3(0.42, -0.52, -0.16),
+    new THREE.Vector3(0.38, -0.66, -0.28)
+  ]);
+  const chain = new THREE.Mesh(new THREE.TubeGeometry(chainCurve, 18, 0.012, 6, false), brassMat);
+  m.add(chain);
+
+  m.position.set(0.275, 1.04, 1.04);
+  m.rotation.y = 0.22;
+  return m;
+}
+
 /**
- * Pure, natural stylized 3D Countryball (ZERO glued-on wings, hats, or props).
+ * Crisp stylized 3D Countryball props (NO awkward wings!).
  */
-export function createCountryball(country = 'PL', expr = 'Happy') {
+export function buildPropMesh(propId) {
+  const g = new THREE.Group();
+  if (!propId) return g;
+
+  if (propId === 'tophat') {
+    g.add(buildTopHatPart());
+  } else if (propId === 'monocle') {
+    g.add(buildMonoclePart());
+  } else if (propId === 'tophat_monocle') {
+    g.add(buildTopHatPart());
+    g.add(buildMonoclePart());
+  } else if (propId === 'sunglasses') {
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x161820, roughness: 0.28, metalness: 0.45 });
+    const lensMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.14, metalness: 0.65 });
+    const glintMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.42 });
+
+    for (const side of [-1, 1]) {
+      const lx = side * 0.265;
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.23, 0.05), lensMat);
+      lens.position.set(lx, 1.04, 1.045);
+      lens.rotation.y = side * 0.22;
+      g.add(lens);
+
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.265, 0.036), frameMat);
+      frame.position.set(lx, 1.04, 1.032);
+      frame.rotation.y = side * 0.22;
+      g.add(frame);
+
+      const glint = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.01), glintMat);
+      glint.position.set(lx - 0.08, 1.04, 1.074);
+      glint.rotation.set(0, side * 0.22, -0.35);
+      g.add(glint);
+
+      // Temple arm
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.44), frameMat);
+      arm.position.set(side * 0.48, 1.08, 0.85);
+      arm.rotation.y = side * -0.18;
+      g.add(arm);
+    }
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.045, 0.045), frameMat);
+    bridge.position.set(0, 1.09, 1.06);
+    g.add(bridge);
+  } else if (propId === 'baguette') {
+    const breadMat = new THREE.MeshStandardMaterial({
+      map: getBaguetteTex(),
+      roughness: 0.78,
+      metalness: 0.0
+    });
+    const loaf = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 1.12, 10, 18), breadMat);
+    loaf.castShadow = true;
+    loaf.position.set(0.95, 0.92, 0.22);
+    loaf.rotation.set(0.18, -0.25, -0.32);
+    g.add(loaf);
+  } else if (propId === 'plunger') {
+    const handleMat = new THREE.MeshStandardMaterial({
+      map: getWoodTex('oak', 1, 2),
+      roughness: 0.72,
+      metalness: 0.0
+    });
+    const rubberMat = new THREE.MeshStandardMaterial({
+      color: 0xc24136,
+      roughness: 0.62,
+      metalness: 0.04
+    });
+    const holder = new THREE.Group();
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 1.26, 14), handleMat);
+    stick.position.y = 0.63;
+    stick.castShadow = true;
+    holder.add(stick);
+
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), handleMat);
+    knob.position.y = 1.26;
+    holder.add(knob);
+
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.23, 0.24, 18), rubberMat);
+    cup.position.y = 0.02;
+    cup.castShadow = true;
+    holder.add(cup);
+
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.032, 10, 20), rubberMat);
+    lip.rotation.x = Math.PI * 0.5;
+    lip.position.y = -0.09;
+    holder.add(lip);
+
+    holder.position.set(-0.98, 0.36, 0.24);
+    holder.rotation.set(0.12, 0.22, 0.28);
+    g.add(holder);
+  } else if (propId === 'beret') {
+    const woolMat = new THREE.MeshStandardMaterial({ color: 0x263252, roughness: 0.9, metalness: 0.0 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x1a2238, roughness: 0.92, metalness: 0.0 });
+    const disc = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 16), woolMat);
+    disc.scale.set(1.06, 0.32, 1.0);
+    disc.castShadow = true;
+    disc.position.set(-0.1, 1.72, -0.02);
+    disc.rotation.set(-0.08, 0.08, 0.22);
+    g.add(disc);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.06, 10, 24), rimMat);
+    rim.rotation.x = Math.PI * 0.5;
+    rim.position.set(-0.08, 1.62, -0.01);
+    rim.rotation.y = 0.22;
+    g.add(rim);
+
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.034, 0.14, 10), rimMat);
+    stem.position.set(-0.13, 1.92, -0.02);
+    stem.rotation.z = 0.24;
+    g.add(stem);
+  } else if (propId === 'santa') {
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xd92038, roughness: 0.85, metalness: 0.0 });
+    const furMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.94, metalness: 0.0 });
+
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.135, 14, 28), furMat);
+    trim.rotation.x = Math.PI * 0.5;
+    trim.position.set(0.0, 1.56, -0.02);
+    trim.castShadow = true;
+    g.add(trim);
+
+    const coneCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.0, 1.56, -0.02),
+      new THREE.Vector3(0.06, 1.92, -0.06),
+      new THREE.Vector3(0.28, 2.18, -0.18),
+      new THREE.Vector3(0.58, 2.02, -0.24),
+      new THREE.Vector3(0.72, 1.76, -0.16)
+    ]);
+    // Tapered bent Santa cap built from segmented spheres/cones along the curve
+    const segs = 12;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const p = coneCurve.getPoint(t);
+      const r = 0.52 * (1 - t * 0.82);
+      const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), redMat);
+      blob.position.copy(p);
+      blob.castShadow = true;
+      g.add(blob);
+    }
+
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 12), furMat);
+    pom.position.set(0.74, 1.72, -0.14);
+    pom.castShadow = true;
+    g.add(pom);
+  }
+
+  return g;
+}
+
+/**
+ * Stylized 3D Countryball with pure eye-only expressions and optional classic Countryball props.
+ * UK ('GB') defaults to 'tophat_monocle' when `prop` is omitted (undefined).
+ */
+export function createCountryball(country = 'PL', expr = 'Happy', prop = undefined) {
   const root = new THREE.Group();
   const pivot = new THREE.Group();
   root.add(pivot);
@@ -342,6 +611,9 @@ export function createCountryball(country = 'PL', expr = 'Happy') {
   const eyeHolder = new THREE.Group();
   pivot.add(eyeHolder);
 
+  const propHolder = new THREE.Group();
+  pivot.add(propHolder);
+
   const { geo: sGeo, mat: sMat } = getContactShadowResources();
   const shadowDisc = new THREE.Mesh(sGeo, sMat);
   shadowDisc.position.y = 0.02;
@@ -349,6 +621,7 @@ export function createCountryball(country = 'PL', expr = 'Happy') {
 
   let curCountry = '';
   let curExpr = '';
+  let curProp = '__unset__';
 
   function setCountry(c) {
     if (c === curCountry) return;
@@ -364,8 +637,26 @@ export function createCountryball(country = 'PL', expr = 'Happy') {
     eyeHolder.add(getEyeGroup(e));
   }
 
+  function setProp(p) {
+    const clean = PROP_LIST.includes(p) ? p : '';
+    if (clean === curProp) return;
+    curProp = clean;
+    while (propHolder.children.length) propHolder.remove(propHolder.children[0]);
+    if (clean) propHolder.add(buildPropMesh(clean));
+  }
+
+  const initialProp = prop === undefined ? (country === 'GB' ? 'tophat_monocle' : '') : prop;
   setCountry(country);
   setExpr(expr);
+  setProp(initialProp);
 
-  return { root, pivot, shadowDisc, setCountry, setExpr };
+  return {
+    root,
+    pivot,
+    shadowDisc,
+    setCountry,
+    setExpr,
+    setProp,
+    getProp: () => (curProp === '__unset__' ? '' : curProp)
+  };
 }

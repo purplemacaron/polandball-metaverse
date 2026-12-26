@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { buildSoccerBall } from './models.js';
 import { PLAZA_Y } from './world.js';
 
+const BGM_STORAGE_KEY = 'pb_mv_bgm_muted';
+const BGM_BASE_VOL = 0.34;
+
 const PIANO_NOTES = [
   { label: 'C', freq: 261.63, key: 'Digit1' },
   { label: 'D', freq: 293.66, key: 'Digit2' },
@@ -27,7 +30,7 @@ function makeParticleTex(kind) {
     ctx.strokeText('♪', 32, 34);
     ctx.fillText('♪', 32, 34);
   } else if (kind === 'sparkle') {
-    ctx.fillStyle = '#fef9c3';
+    ctx.fillStyle = '#fef08a';
     ctx.beginPath();
     ctx.moveTo(32, 6);
     ctx.lineTo(39, 25);
@@ -39,6 +42,9 @@ function makeParticleTex(kind) {
     ctx.lineTo(25, 25);
     ctx.closePath();
     ctx.fill();
+  } else if (kind === 'confetti') {
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillRect(18, 12, 28, 40);
   } else {
     const g = ctx.createRadialGradient(32, 32, 3, 32, 32, 28);
     g.addColorStop(0, 'rgba(255,250,240,0.85)');
@@ -55,16 +61,55 @@ export function createActivities(scene, worldData) {
   const texDust = makeParticleTex('dust');
   const texNote = makeParticleTex('note');
   const texSparkle = makeParticleTex('sparkle');
+  const texConfetti = makeParticleTex('confetti');
   const particles = [];
 
   let audioCtx = null;
   let jukeboxTimer = null;
   let jukeboxStep = 0;
   let jukeboxPlaying = false;
-  let pcActive = false;
   let pianoOpen = false;
   let sittingSpot = null;
-  let galleryMood = 0;
+  let hornIdx = 0;
+
+  // --- Background Music Controller (/audio/bgm.mp3 from user's Vocaroo!) ---
+  let bgmMuted = false;
+  try {
+    bgmMuted = localStorage.getItem(BGM_STORAGE_KEY) === '1';
+  } catch {}
+  let bgmUnlocked = false;
+  let bgmDuckTimer = 0;
+  const bgm = new Audio('/audio/bgm.mp3');
+  bgm.loop = true;
+  bgm.volume = BGM_BASE_VOL;
+  bgm.preload = 'metadata';
+
+  function syncBgmPlayback() {
+    if (bgmMuted || jukeboxPlaying) {
+      bgm.pause();
+      return;
+    }
+    if (!bgmUnlocked) return;
+    bgm.volume = bgmDuckTimer > 0 ? 0.10 : BGM_BASE_VOL;
+    const p = bgm.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {}); // Silently ignore strict autoplay policy blocks
+    }
+  }
+
+  function unlockBgm() {
+    if (bgmUnlocked) return;
+    bgmUnlocked = true;
+    syncBgmPlayback();
+  }
+
+  function toggleBgm() {
+    bgmMuted = !bgmMuted;
+    try { localStorage.setItem(BGM_STORAGE_KEY, bgmMuted ? '1' : '0'); } catch {}
+    bgmUnlocked = true;
+    syncBgmPlayback();
+    return bgmMuted;
+  }
 
   function ensureAudio() {
     if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
@@ -91,49 +136,63 @@ export function createActivities(scene, worldData) {
   }
 
   function spawnParticle(x, y, z, kind = 'dust', count = 1, vyBase = 1.1) {
-    const map = kind === 'note' ? texNote : (kind === 'sparkle' ? texSparkle : texDust);
+    const map =
+      kind === 'note' ? texNote :
+      kind === 'sparkle' ? texSparkle :
+      kind === 'confetti' ? texConfetti : texDust;
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.SpriteMaterial({ map, transparent: true, opacity: 0.9, depthWrite: false });
+      const mat = new THREE.SpriteMaterial({
+        map,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false
+      });
+      if (kind === 'confetti') {
+        const colors = [0xf43f5e, 0xfacc15, 0x38bdf8, 0x4ade80, 0xc084fc];
+        mat.color = new THREE.Color(colors[i % colors.length]);
+      }
       const sp = new THREE.Sprite(mat);
       const a = Math.random() * Math.PI * 2;
       sp.position.set(x + Math.cos(a) * 0.25, y, z + Math.sin(a) * 0.25);
-      const s = kind === 'note' ? 0.65 : (kind === 'sparkle' ? 0.46 : 0.40);
+      const s = kind === 'note' ? 0.65 : (kind === 'confetti' ? 0.34 : (kind === 'sparkle' ? 0.48 : 0.40));
       sp.scale.set(s, s, 1);
       scene.add(sp);
       particles.push({
         sp,
-        vx: Math.cos(a) * (kind === 'note' ? 0.42 : 0.90),
-        vy: vyBase + Math.random() * 0.65,
-        vz: Math.sin(a) * (kind === 'note' ? 0.42 : 0.90),
-        life: kind === 'note' ? 1.25 : 0.72,
-        maxLife: kind === 'note' ? 1.25 : 0.72,
-        grav: kind === 'dust' ? 1.1 : 0.08
+        vx: Math.cos(a) * (kind === 'note' ? 0.42 : (kind === 'confetti' ? 1.85 : 0.92)),
+        vy: vyBase + Math.random() * (kind === 'confetti' ? 2.4 : 0.7),
+        vz: Math.sin(a) * (kind === 'note' ? 0.42 : (kind === 'confetti' ? 1.85 : 0.92)),
+        life: kind === 'note' ? 1.25 : (kind === 'confetti' ? 1.45 : 0.75),
+        maxLife: kind === 'note' ? 1.25 : (kind === 'confetti' ? 1.45 : 0.75),
+        grav: kind === 'dust' ? 1.1 : (kind === 'confetti' ? 3.8 : 0.12)
       });
     }
   }
 
-  // --- Plaza Mini Soccer Turf + 2 Goals + Stylized Soccer Ball ---
-  const goalZ = 17.5;
+  // --- South-West Mini Soccer Pitch (Open Lawn, clear of roads & buildings) ---
+  const pitchX = -9.5;
+  const pitchZ = 24.5;
+  const pitchY = 0.04;
   const turf = new THREE.Mesh(
-    new THREE.PlaneGeometry(10.0, 6.2),
-    new THREE.MeshStandardMaterial({ color: 0x5d9d4a, roughness: 0.92 })
+    new THREE.PlaneGeometry(10.6, 6.4),
+    new THREE.MeshStandardMaterial({ color: 0x4f9340, roughness: 0.92 })
   );
   turf.rotation.x = -Math.PI * 0.5;
-  turf.position.set(-10.5, PLAZA_Y + 0.015, goalZ);
+  turf.position.set(pitchX, pitchY, pitchZ);
   turf.receiveShadow = true;
   scene.add(turf);
 
   const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.85 });
-  const midLine = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 5.8), lineMat);
+  const midLine = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 6.0), lineMat);
   midLine.rotation.x = -Math.PI * 0.5;
-  midLine.position.set(-10.5, PLAZA_Y + 0.022, goalZ);
+  midLine.position.set(pitchX, pitchY + 0.01, pitchZ);
   scene.add(midLine);
 
   const goalMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.35 });
   const netMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.5, wireframe: true });
-  for (const gx of [-14.8, -6.2]) {
+  for (const gx of [pitchX - 4.9, pitchX + 4.9]) {
     const gGrp = new THREE.Group();
-    const s = gx < -10 ? -1 : 1;
+    const s = gx < pitchX ? -1 : 1;
     const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.9, 8), goalMat);
     p1.position.set(0, 0.95, -1.6);
     const p2 = p1.clone();
@@ -144,15 +203,16 @@ export function createActivities(scene, worldData) {
     const net = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.9, 3.2), netMat);
     net.position.set(s * 0.48, 0.95, 0);
     gGrp.add(p1, p2, bar, net);
-    gGrp.position.set(gx, PLAZA_Y, goalZ);
+    gGrp.position.set(gx, pitchY, pitchZ);
     scene.add(gGrp);
   }
 
   const ballMesh = buildSoccerBall(0.44);
-  const soccer = { x: -10.5, y: PLAZA_Y + 0.44, z: goalZ, vx: 0, vy: 0, vz: 0, r: 0.44, mesh: ballMesh };
+  const soccer = { x: pitchX, y: pitchY + 0.44, z: pitchZ, vx: 0, vy: 0, vz: 0, r: 0.44, mesh: ballMesh };
   ballMesh.position.set(soccer.x, soccer.y, soccer.z);
   scene.add(ballMesh);
 
+  // --- Interaction Handlers ---
   function toggleJukebox(player) {
     jukeboxPlaying = !jukeboxPlaying;
     if (jukeboxPlaying) {
@@ -162,19 +222,22 @@ export function createActivities(scene, worldData) {
         playTone(melody[jukeboxStep % melody.length], 0.34, 'sine', 0.085);
         if (jukeboxStep % 2 === 0) playTone(melody[jukeboxStep % melody.length] * 0.5, 0.25, 'triangle', 0.055);
         jukeboxStep++;
-        spawnParticle(-30.6, PLAZA_Y + 2.2, -8.8, 'note', 1, 1.35);
+        spawnParticle(33.5, 2.3, 3.8, 'note', 1, 1.35);
       }, 360);
-      spawnParticle(player.x, player.y + 1.8, player.z, 'note', 2, 1.4);
+      spawnParticle(player.x, player.y + 1.8, player.z, 'note', 3, 1.4);
     } else if (jukeboxTimer) {
       clearInterval(jukeboxTimer);
       jukeboxTimer = null;
     }
+    syncBgmPlayback();
     return jukeboxPlaying;
   }
 
   function playPianoNote(idx, player) {
     const note = PIANO_NOTES[idx];
     if (!note) return;
+    bgmDuckTimer = 2.2;
+    if (!bgm.paused && !bgmMuted) bgm.volume = 0.10;
     playTone(note.freq, 0.72, 'triangle', 0.15);
     playTone(note.freq * 2, 0.35, 'sine', 0.045);
     spawnParticle(player.x, player.y + 2.0, player.z, 'note', 1, 1.5);
@@ -189,50 +252,52 @@ export function createActivities(scene, worldData) {
   function orderCafeTreat(player) {
     playTone(587.33, 0.22, 'sine', 0.08);
     playTone(783.99, 0.28, 'sine', 0.06);
-    spawnParticle(28.3, PLAZA_Y + 2.0, -7.2, 'dust', 5, 1.0);
-    spawnParticle(player.x, player.y + 1.6, player.z, 'sparkle', 5, 1.4);
+    spawnParticle(-28.6, 2.0, 27.5, 'dust', 6, 1.0);
+    spawnParticle(player.x, player.y + 1.6, player.z, 'sparkle', 6, 1.4);
   }
 
-  function togglePCDesk(spot, player) {
-    if (sittingSpot === spot) {
-      sittingSpot = null;
-      pcActive = false;
-      return false;
-    }
-    sittingSpot = spot;
-    pcActive = true;
-    player.x = spot.x;
-    player.z = spot.z;
-    player.y = spot.seatY;
-    player.yaw = spot.yaw;
-    player.squash = 0.18;
-    playTone(440, 0.08, 'square', 0.05);
-    spawnParticle(player.x, player.y + 1.4, player.z, 'sparkle', 4, 1.2);
-    return true;
+  function celebrateStage(player) {
+    playTone(523.25, 0.16, 'triangle', 0.11);
+    setTimeout(() => playTone(659.25, 0.16, 'triangle', 0.11), 90);
+    setTimeout(() => playTone(783.99, 0.32, 'triangle', 0.13), 180);
+    spawnParticle(30.6, 2.5, 0, 'confetti', 18, 2.4);
+    spawnParticle(player.x, player.y + 2.0, player.z, 'sparkle', 6, 1.8);
   }
 
-  function ringGalleryChime() {
-    galleryMood = (galleryMood + 1) % 3;
-    worldData.setGalleryMood(galleryMood);
-    playTone(659.25, 0.45, 'sine', 0.09);
-    playTone(987.77, 0.58, 'sine', 0.07);
-    spawnParticle(45.6, PLAZA_Y + 1.75, 14.0, 'sparkle', 9, 1.8);
+  function celebrateTrophy(player) {
+    playTone(659.25, 0.22, 'sine', 0.10);
+    setTimeout(() => playTone(987.77, 0.36, 'sine', 0.10), 110);
+    spawnParticle(0, 2.8, -26.3, 'confetti', 16, 2.1);
+    spawnParticle(player.x, player.y + 1.9, player.z, 'sparkle', 6, 1.6);
+  }
+
+  function triggerHorn(player) {
+    const tones = [[340, 420], [290, 365], [440, 554]];
+    const [f1, f2] = tones[hornIdx % tones.length];
+    playTone(f1, 0.24, 'sawtooth', 0.06);
+    playTone(f2, 0.24, 'sawtooth', 0.05);
+    spawnParticle(player.x, player.y + 1.9, player.z, 'note', 1, 1.2);
+  }
+
+  function tuneGarage(player, resetFn) {
+    hornIdx = (hornIdx + 1) % 3;
+    triggerHorn(player);
+    resetFn?.();
+    spawnParticle(24.5, 2.0, 26.5, 'sparkle', 8, 1.5);
   }
 
   function tossFountainSparkle() {
-    playTone(880, 0.3, 'sine', 0.08);
-    playTone(1174.66, 0.38, 'sine', 0.06);
-    spawnParticle(0, PLAZA_Y + 2.1, 12, 'sparkle', 9, 2.2);
+    playTone(880, 0.28, 'sine', 0.08);
+    playTone(1174.66, 0.36, 'sine', 0.06);
+    spawnParticle(0, PLAZA_Y + 2.4, -1.0, 'sparkle', 10, 2.2);
   }
 
   function sitAt(spot, player) {
-    if (sittingSpot) {
+    if (sittingSpot === spot) {
       sittingSpot = null;
-      pcActive = false;
       return false;
     }
     sittingSpot = spot;
-    pcActive = false;
     player.x = spot.x;
     player.z = spot.z;
     player.y = spot.seatY;
@@ -243,19 +308,26 @@ export function createActivities(scene, worldData) {
 
   function standUp() {
     sittingSpot = null;
-    pcActive = false;
   }
 
-  function update(dt, player, time) {
-    if (Math.random() < dt * 2.4) {
-      spawnParticle(0, PLAZA_Y + 2.6, 12, 'sparkle', 1, 1.3);
+  function update(dt, player) {
+    // Smoothly restore BGM volume after piano note ducking
+    if (bgmDuckTimer > 0) {
+      bgmDuckTimer = Math.max(0, bgmDuckTimer - dt);
+      if (bgmDuckTimer === 0 && !bgmMuted && !jukeboxPlaying) {
+        bgm.volume = BGM_BASE_VOL;
+      }
+    }
+
+    if (Math.random() < dt * 2.2) {
+      spawnParticle(0, PLAZA_Y + 2.8, -1.0, 'sparkle', 1, 1.3);
     }
 
     // Soccer ball kick & bounce physics
     const dx = soccer.x - player.x;
     const dz = soccer.z - player.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 1.28 && dist > 0.01 && Math.abs(player.y - (soccer.y - soccer.r)) < 1.6) {
+    if (dist < 1.32 && dist > 0.01 && Math.abs(player.y - (soccer.y - soccer.r)) < 1.6) {
       const nx = dx / dist;
       const nz = dz / dist;
       soccer.vx = nx * 9.5;
@@ -275,21 +347,23 @@ export function createActivities(scene, worldData) {
       if (soccer.vy < -1.2) soccer.vy = -soccer.vy * 0.48;
       else soccer.vy = 0;
     }
-    const drag = Math.max(0, 1 - dt * 1.4);
+    const drag = Math.max(0, 1 - dt * 1.45);
     soccer.vx *= drag;
     soccer.vz *= drag;
-    if (soccer.x < -14.8 || soccer.x > -6.2) {
-      soccer.x = Math.max(-14.8, Math.min(-6.2, soccer.x));
-      if (Math.abs(soccer.z - goalZ) < 1.55) {
-        spawnParticle(soccer.x, soccer.y + 1.0, soccer.z, 'sparkle', 7, 2.0);
+    const minX = pitchX - 4.9, maxX = pitchX + 4.9;
+    const minZ = pitchZ - 3.1, maxZ = pitchZ + 3.1;
+    if (soccer.x < minX || soccer.x > maxX) {
+      soccer.x = Math.max(minX, Math.min(maxX, soccer.x));
+      if (Math.abs(soccer.z - pitchZ) < 1.55) {
+        spawnParticle(soccer.x, soccer.y + 1.1, soccer.z, 'confetti', 10, 2.2);
         playTone(659.25, 0.25, 'triangle', 0.09);
-        soccer.x = -10.5; soccer.z = goalZ; soccer.vx = 0; soccer.vz = 0;
+        soccer.x = pitchX; soccer.z = pitchZ; soccer.vx = 0; soccer.vz = 0;
       } else {
         soccer.vx *= -0.75;
       }
     }
-    if (soccer.z < 14.2 || soccer.z > 20.6) {
-      soccer.z = Math.max(14.2, Math.min(20.6, soccer.z));
+    if (soccer.z < minZ || soccer.z > maxZ) {
+      soccer.z = Math.max(minZ, Math.min(maxZ, soccer.z));
       soccer.vz *= -0.75;
     }
     ballMesh.position.set(soccer.x, soccer.y, soccer.z);
@@ -310,10 +384,6 @@ export function createActivities(scene, worldData) {
         particles.splice(i, 1);
       }
     }
-
-    if (jukeboxPlaying && Math.hypot(player.x + 31, player.z + 4) < 8) {
-      player.squash = Math.abs(Math.sin(time * 7.2)) * 0.14;
-    }
   }
 
   return {
@@ -322,13 +392,18 @@ export function createActivities(scene, worldData) {
     setPianoOpen,
     toggleJukebox,
     orderCafeTreat,
-    togglePCDesk,
-    ringGalleryChime,
+    celebrateStage,
+    celebrateTrophy,
+    triggerHorn,
+    tuneGarage,
     tossFountainSparkle,
     sitAt,
     standUp,
     spawnParticle,
+    unlockBgm,
+    toggleBgm,
+    isBgmMuted: () => bgmMuted,
     update,
-    getState: () => ({ jukeboxPlaying, pcActive, pianoOpen, sittingSpot })
+    getState: () => ({ jukeboxPlaying, pianoOpen, sittingSpot, bgmMuted })
   };
 }

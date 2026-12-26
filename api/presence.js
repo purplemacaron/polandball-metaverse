@@ -6,6 +6,7 @@ const TTL_MS = 18000;
 const MAX_CHAT = 24;
 const VALID_EU = new Set(['PL', 'DE', 'CZ', 'FR', 'UA', 'GB', 'IT', 'SE', 'LT']);
 const VALID_EXPR = new Set(['Happy', 'Joy', 'Neutral', 'Angry', 'Sad', 'Shocked', 'Wink', 'Sleepy']);
+const VALID_PROPS = new Set(['', 'tophat_monocle', 'tophat', 'monocle', 'sunglasses', 'baguette', 'plunger', 'beret', 'santa']);
 
 const memRooms = new Map(); // roomId -> { players: Map, chat: Array }
 
@@ -138,6 +139,7 @@ export default async function handler(req, res) {
     const country = VALID_EU.has(body.country) ? body.country : 'PL';
     const nick = cleanText(body.nick, 18) || 'Poland';
     const expr = VALID_EXPR.has(body.expr) ? body.expr : 'Happy';
+    const prop = VALID_PROPS.has(body.prop) ? body.prop : '';
     const activity = cleanText(body.activity || '', 20);
     const ridingId = cleanText(body.ridingId || '', 24);
 
@@ -150,6 +152,7 @@ export default async function handler(req, res) {
       z: num(body.z, -80, 120),
       yaw: num(body.yaw, -100, 100),
       expr,
+      prop,
       activity,
       ridingId,
       ts: now

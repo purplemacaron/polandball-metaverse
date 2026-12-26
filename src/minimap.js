@@ -1,12 +1,12 @@
 import { FLAG_DOT } from './polandball.js';
 
-const MM_X0 = -76, MM_X1 = 76, MM_Z0 = -64, MM_Z1 = 108;
+const MM_X0 = -52, MM_X1 = 52, MM_Z0 = -44, MM_Z1 = 54;
 const MM_W = MM_X1 - MM_X0;
 const MM_H = MM_Z1 - MM_Z0;
 
 export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
   const ctx = canvas.getContext('2d');
-  let zoomed = true;
+  let zoomed = false;
   let ripple = null;
 
   function getTransform(player) {
@@ -17,7 +17,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
       return { cx: (MM_X0 + MM_X1) * 0.5, cz: (MM_Z0 + MM_Z1) * 0.5, scale: s };
     }
     const base = Math.min(W / MM_W, H / MM_H);
-    const scale = base * 1.55;
+    const scale = base * 1.48;
     const hw = (W * 0.5) / scale;
     const hh = (H * 0.5) / scale;
     return {
@@ -27,12 +27,13 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     };
   }
 
-  let latestPlayer = { x: 0, z: 22 };
+  let latestPlayer = { x: 0, z: 8 };
   canvas.addEventListener('click', (e) => {
     e.stopPropagation();
     const r = canvas.getBoundingClientRect();
     const mx = ((e.clientX - r.left) / r.width) * canvas.width;
     const my = ((e.clientY - r.top) / r.height) * canvas.height;
+    if (Math.hypot(mx - canvas.width * 0.5, my - canvas.height * 0.5) > canvas.width * 0.5) return;
     const tr = getTransform(latestPlayer);
     const wx = tr.cx + (mx - canvas.width * 0.5) / tr.scale;
     const wz = tr.cz + (my - canvas.height * 0.5) / tr.scale;
@@ -45,7 +46,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     return zoomed;
   }
 
-  function draw({ player, camYaw, npcs, remotePlayers, vehicles, tram, time, dt }) {
+  function draw({ player, camYaw, npcs, remotePlayers, vehicles, time, dt }) {
     latestPlayer = player;
     if (ripple) {
       ripple.t += dt;
@@ -53,6 +54,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     }
     const W = canvas.width;
     const H = canvas.height;
+    const R = Math.min(W, H) * 0.5;
     const tr = getTransform(player);
     const tx = (wx) => W * 0.5 + (wx - tr.cx) * tr.scale;
     const ty = (wz) => H * 0.5 + (wz - tr.cz) * tr.scale;
@@ -63,33 +65,46 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
 
     compassEl.style.transform = `translateX(-50%) rotate(0deg)`;
     ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W * 0.5, H * 0.5, R - 2, 0, Math.PI * 2);
+    ctx.clip();
 
-    // Warm paved urban ground backdrop (NO bare green void!)
-    ctx.fillStyle = '#c8beac';
+    // Alpine mountain ring rim background
+    ctx.fillStyle = '#5e7366';
     ctx.fillRect(0, 0, W, H);
 
-    // Intentional manicured park lawns
-    for (const lw of worldData.PARK_LAWNS) rect(lw.x0, lw.z0, lw.x1, lw.z1, '#6ba64e');
+    // Lush valley meadow inside mountain ring
+    ctx.fillStyle = '#6da653';
+    ctx.beginPath();
+    ctx.arc(tx(0), ty(2), 51 * tr.scale, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Plazas & paths
-    for (const pl of worldData.CITY_PLAZAS) rect(pl.x0, pl.z0, pl.x1, pl.z1, '#d8ceb9');
-    for (const p of worldData.CITY_PATHS) rect(p.x0, p.z0, p.x1, p.z1, '#e1d5bc');
+    // Central cobblestone plaza & paths
+    for (const pl of worldData.CITY_PLAZAS) rect(pl.x0, pl.z0, pl.x1, pl.z1, '#e0d6c2');
+    for (const p of worldData.CITY_PATHS) rect(p.x0, p.z0, p.x1, p.z1, '#e6ddcb');
 
-    // Vistula River (NO boats, NO piers)
-    rect(MM_X0 - 40, worldData.RIVER_Z0 - 1.5, MM_X1 + 40, worldData.RIVER_Z1 + 1.5, '#b2a896');
-    rect(MM_X0 - 40, worldData.RIVER_Z0 + 0.5, MM_X1 + 40, worldData.RIVER_Z1 - 0.5, '#3b7ea3');
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.36)';
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 6; i++) {
-      const sx = MM_X0 + ((i * 29 + time * 4.5) % (MM_W + 24)) - 12;
-      const sz = worldData.RIVER_Z0 + 7 + (i % 3) * 10;
+    // SW Mini Soccer pitch
+    rect(-14.8, 21.3, -4.2, 27.7, '#4f9340');
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(tx(-14.8), ty(21.3), 10.6 * tr.scale, 6.4 * tr.scale);
+
+    // Scenic Alpine Stream + Stone Arch Bridge
+    rect(MM_X0 - 20, worldData.STREAM_Z0, MM_X1 + 20, worldData.STREAM_Z1, '#38bdf8');
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 5; i++) {
+      const sx = MM_X0 + ((i * 22 + time * 4) % (MM_W + 16)) - 8;
+      const sz = worldData.STREAM_Z0 + 1.8 + (i % 2) * 2.2;
       ctx.beginPath();
       ctx.moveTo(tx(sx), ty(sz));
-      ctx.lineTo(tx(sx + 12), ty(sz));
+      ctx.lineTo(tx(sx + 8), ty(sz));
       ctx.stroke();
     }
+    rect(-4.1, worldData.STREAM_Z0 - 1.5, 4.1, worldData.STREAM_Z1 + 1.5, '#cbd5e1');
 
-    // Full interconnected roads + lane dashes
+    // Paved Ring Road + lane dashes
     for (const rd of worldData.CITY_ROADS) {
       const hw = (rd.dir === 'EW' ? rd.len : rd.wid) * 0.5;
       const hh = (rd.dir === 'EW' ? rd.wid : rd.len) * 0.5;
@@ -98,7 +113,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.save();
     ctx.strokeStyle = 'rgba(241, 245, 249, 0.55)';
     ctx.lineWidth = Math.max(1.1, 0.32 * tr.scale);
-    ctx.setLineDash([4.2 * (tr.scale / 2.2), 4.2 * (tr.scale / 2.2)]);
+    ctx.setLineDash([4.2, 4.2]);
     for (const rd of worldData.CITY_ROADS) {
       ctx.beginPath();
       if (rd.dir === 'EW') {
@@ -116,48 +131,51 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
       rect(ix - sx * 0.5, iz - sz * 0.5, ix + sx * 0.5, iz + sz * 0.5, '#3f4654');
     }
 
-    // Bridges
-    rect(-30.4, 44, -21.6, 88, '#454c5a');
-    rect(13.6, 44, 22.4, 88, '#454c5a');
-    rect(19.2, 44, 20.0, 88, '#cbd5e1');
-
-    // All stylized city buildings (PKiN, towers, Kamienice, Royal Castle)
-    for (const b of worldData.MAP_BUILDINGS) {
-      rect(b.x0 + 0.9, b.z0 + 0.9, b.x1 + 0.9, b.z1 + 0.9, 'rgba(15,23,42,0.18)');
-      rect(b.x0, b.z0, b.x1, b.z1, b.col);
-    }
-
-    // 3 Open-plan walk-in venues + gold door marker
+    // All 7 100%-enterable functional buildings + gold doorway marker
+    const shortLabels = {
+      museum: '미술관',
+      chronicles: '실록',
+      atelier: '소품',
+      studio: 'PC실',
+      stage: '무대',
+      cafe: '카페',
+      garage: '차고'
+    };
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     for (const sh of worldData.SHOPS) {
+      rect(sh.x0 + 0.7, sh.z0 + 0.7, sh.x1 + 0.7, sh.z1 + 0.7, 'rgba(15,23,42,0.22)');
       rect(sh.x0, sh.z0, sh.x1, sh.z1, sh.mapColor);
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.6;
       ctx.strokeRect(tx(sh.x0), ty(sh.z0), (sh.x1 - sh.x0) * tr.scale, (sh.z1 - sh.z0) * tr.scale);
       ctx.fillStyle = '#fde047';
       ctx.beginPath();
-      ctx.arc(tx(sh.door[0]), ty(sh.door[1]), 4.2, 0, Math.PI * 2);
+      ctx.arc(tx(sh.door[0]), ty(sh.door[1]), 4.0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${Math.max(10, Math.round(3.1 * tr.scale))}px sans-serif`;
+      ctx.fillText(shortLabels[sh.id] || '', tx(sh.cx), ty(sh.cz));
     }
 
-    // Fountain
+    // Central Fountain
     ctx.fillStyle = '#38bdf8';
     ctx.beginPath();
-    ctx.arc(tx(0), ty(12), Math.max(4.5, 3.0 * tr.scale), 0, Math.PI * 2);
+    ctx.arc(tx(0), ty(-1.0), Math.max(4.5, 2.3 * tr.scale), 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#f8fafc';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     // Trees
-    ctx.fillStyle = '#4c8c3a';
+    ctx.fillStyle = '#3d7c30';
     for (const t of worldData.TREE_COORDS) {
       ctx.beginPath();
-      ctx.arc(tx(t.x), ty(t.z), Math.max(2.3, 1.45 * tr.scale), 0, Math.PI * 2);
+      ctx.arc(tx(t.x), ty(t.z), Math.max(2.3, 1.35 * tr.scale), 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Tram & Vehicles
-    rect(18.6, tram.z - 4.2, 20.6, tram.z + 4.2, '#f5b81d');
+    // Vehicles
     for (const v of vehicles) {
       ctx.save();
       ctx.translate(tx(v.x), ty(v.z));
@@ -175,12 +193,12 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
       const nx = tx(n.x), ny = ty(n.z);
       const [c1, c2] = FLAG_DOT[n.country] || ['#d91438', '#fff'];
       ctx.fillStyle = c2;
-      ctx.beginPath(); ctx.arc(nx, ny, 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(nx, ny, 3.6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.arc(nx, ny, 3.4, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(nx, ny, 3.6, Math.PI, Math.PI * 2); ctx.fill();
     }
 
-    // Remote real players (gold ring)
+    // Remote real players
     for (const r of remotePlayers.values()) {
       const rx = tx(r.x), ry = ty(r.z);
       const [c1, c2] = FLAG_DOT[r.country] || ['#d91438', '#fff'];
@@ -197,7 +215,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
       ctx.strokeStyle = `rgba(250, 204, 21, ${(1 - p).toFixed(2)})`;
       ctx.lineWidth = 3.0;
       ctx.beginPath();
-      ctx.arc(tx(ripple.wx), ty(ripple.wz), 8 + p * 28, 0, Math.PI * 2);
+      ctx.arc(tx(ripple.wx), ty(ripple.wz), 8 + p * 26, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -206,13 +224,13 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(Math.atan2(-Math.sin(camYaw), Math.cos(camYaw)));
-    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 50);
+    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 48);
     grad.addColorStop(0, 'rgba(253, 224, 71, 0.42)');
     grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.arc(0, 0, 50, -Math.PI * 0.5 - 0.5, -Math.PI * 0.5 + 0.5);
+    ctx.arc(0, 0, 48, -Math.PI * 0.5 - 0.5, -Math.PI * 0.5 + 0.5);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -233,6 +251,14 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+    ctx.restore();
+
+    // Subtle crisp circular inner bezel ring
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.arc(W * 0.5, H * 0.5, R - 2.5, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   return { draw, toggleZoom };
