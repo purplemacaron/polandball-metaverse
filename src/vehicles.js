@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { buildCarMesh } from './models.js';
-import { cloneTripoAsset } from './assets.js';
 import { ROAD_Y, PLAZA_Y } from './world.js';
 
-// Ring-road corners (clockwise loop for smooth traffic, NO tram/boats/bridges!)
-const RING_MIN_X = -16.5;
-const RING_MAX_X =  16.5;
-const RING_MIN_Z = -15.5;
-const RING_MAX_Z =  13.5;
+// Wide Outer Ring Boulevard (generous spacing, never blocks any building doorway!)
+const RING_MIN_X = -32.0;
+const RING_MAX_X =  32.0;
+const RING_MIN_Z = -28.0;
+const RING_MAX_Z =  26.0;
 
 function sampleRingLoop(s, laneOffset = 0) {
   const x0 = RING_MIN_X - laneOffset;
@@ -20,97 +19,70 @@ function sampleRingLoop(s, laneOffset = 0) {
   let d = ((s % perim) + perim) % perim;
 
   if (d < lenEW) {
-    // North edge going East (+X)
     return { x: x0 + d, z: z0, yaw: Math.PI * 0.5 };
   }
   d -= lenEW;
   if (d < lenNS) {
-    // East edge going South (+Z)
     return { x: x1, z: z0 + d, yaw: 0 };
   }
   d -= lenNS;
   if (d < lenEW) {
-    // South edge going West (-X)
     return { x: x1 - d, z: z1, yaw: -Math.PI * 0.5 };
   }
   d -= lenEW;
-  // West edge going North (-Z)
   return { x: x0, z: z1 - d, yaw: Math.PI };
-}
-
-function buildTaxiCap() {
-  const g = new THREE.Group();
-  const cap = new THREE.Mesh(
-    new THREE.BoxGeometry(0.72, 0.24, 0.34),
-    new THREE.MeshStandardMaterial({
-      color: 0xfde047,
-      emissive: 0xfacc15,
-      emissiveIntensity: 0.45,
-      roughness: 0.35
-    })
-  );
-  cap.position.set(0, 1.56, 0);
-  g.add(cap);
-  return g;
 }
 
 export function createVehicles(scene) {
   const specs = [
-    // 3 drivable player hero vehicles parked cleanly beside the Plaza & Garage apron
+    // 3 drivable open-top stylized hero vehicles (Polandball sits cleanly inside cockpit!)
     {
-      id: 'hatchback', type: 'car', kind: 'hatchback', tripo: 'car_hatchback',
-      x: 23.2, y: ROAD_Y, z: 15.6, yaw: Math.PI * 0.5,
-      spawn: { x: 23.2, y: ROAD_Y, z: 15.6, yaw: Math.PI * 0.5 },
-      maxSpeed: 15.5, seatY: 1.02, seatZ: -0.05, colR: 1.45, mapCol: '#d92038', r: 2.0, auto: null
+      id: 'hatchback', type: 'car', kind: 'hatchback',
+      x: 41.5, y: ROAD_Y, z: 30.8, yaw: Math.PI * 0.5,
+      spawn: { x: 41.5, y: ROAD_Y, z: 30.8, yaw: Math.PI * 0.5 },
+      maxSpeed: 18.0, seatY: 0.56, seatZ: -0.18, colR: 1.5, mapCol: '#d92d3a', r: 2.0, auto: null
     },
     {
-      id: 'sedanSports', type: 'car', kind: 'sedanSports', tripo: 'car_sports',
-      x: 30.8, y: ROAD_Y, z: 15.6, yaw: -Math.PI * 0.5,
-      spawn: { x: 30.8, y: ROAD_Y, z: 15.6, yaw: -Math.PI * 0.5 },
-      maxSpeed: 18.5, seatY: 0.96, seatZ: -0.05, colR: 1.5, mapCol: '#2563eb', r: 2.2, auto: null
+      id: 'sedanSports', type: 'car', kind: 'sedanSports',
+      x: 50.5, y: ROAD_Y, z: 30.8, yaw: -Math.PI * 0.5,
+      spawn: { x: 50.5, y: ROAD_Y, z: 30.8, yaw: -Math.PI * 0.5 },
+      maxSpeed: 21.5, seatY: 0.52, seatZ: -0.18, colR: 1.55, mapCol: '#3b82f6', r: 2.2, auto: null
     },
     {
-      id: 'kart', type: 'car', kind: 'kart', tripo: 'car_kart',
-      x: 8.2, y: PLAZA_Y, z: 5.4, yaw: -Math.PI * 0.65,
-      spawn: { x: 8.2, y: PLAZA_Y, z: 5.4, yaw: -Math.PI * 0.65 },
-      maxSpeed: 16.0, seatY: 0.48, seatZ: -0.15, colR: 1.2, mapCol: '#f59e0b', r: 1.6, auto: null
+      id: 'kart', type: 'car', kind: 'kart',
+      x: 13.5, y: PLAZA_Y, z: 9.5, yaw: -Math.PI * 0.65,
+      spawn: { x: 13.5, y: PLAZA_Y, z: 9.5, yaw: -Math.PI * 0.65 },
+      maxSpeed: 18.5, seatY: 0.42, seatZ: -0.16, colR: 1.2, mapCol: '#d92d3a', r: 1.6, auto: null
     },
-    // 3 autonomous boardable traffic vehicles looping smoothly around the ring road
+    // 3 autonomous boardable stylized boulevard traffic vehicles
     {
-      id: 'bus', type: 'bus', kind: 'bus', tripo: 'bus_city',
-      x: -4, y: ROAD_Y, z: RING_MIN_Z, yaw: Math.PI * 0.5,
-      maxSpeed: 13.0, seatY: 2.25, seatZ: 0.5, colR: 2.0, mapCol: '#dc2626', r: 3.1,
-      auto: { s: 12, speed: 6.2, lane: 1.15, dir: 1 }
-    },
-    {
-      id: 'taxi', type: 'car', kind: 'taxi', tripo: 'car_hatchback', tintHex: 0xf5b81d, tintStrength: 0.68, taxiCap: true,
-      x: 16.5, y: ROAD_Y, z: 2, yaw: 0,
-      maxSpeed: 15.5, seatY: 1.02, seatZ: -0.05, colR: 1.45, mapCol: '#facc15', r: 2.0,
-      auto: { s: 48, speed: 7.6, lane: -1.15, dir: -1 }
+      id: 'bus', type: 'bus', kind: 'bus',
+      x: -18, y: ROAD_Y, z: RING_MIN_Z, yaw: Math.PI * 0.5,
+      maxSpeed: 14.5, seatY: 2.65, seatZ: 0.5, colR: 2.0, mapCol: '#d92d3a', r: 3.1,
+      auto: { s: 14, speed: 7.4, lane: 1.55, dir: 1 }
     },
     {
-      id: 'sedan', type: 'car', kind: 'sedan', tripo: 'car_hatchback', tintHex: 0x4a7fa8, tintStrength: 0.64,
-      x: -16.5, y: ROAD_Y, z: -2, yaw: Math.PI,
-      maxSpeed: 16.0, seatY: 1.02, seatZ: -0.05, colR: 1.45, mapCol: '#60a5fa', r: 2.0,
-      auto: { s: 90, speed: 7.0, lane: 1.15, dir: 1 }
+      id: 'taxi', type: 'car', kind: 'taxi',
+      x: 32.0, y: ROAD_Y, z: 4, yaw: 0,
+      maxSpeed: 17.5, seatY: 1.44, seatZ: -0.05, colR: 1.45, mapCol: '#e5b832', r: 2.0,
+      auto: { s: 96, speed: 8.8, lane: -1.55, dir: -1 }
+    },
+    {
+      id: 'sedan', type: 'car', kind: 'sedan',
+      x: -32.0, y: ROAD_Y, z: -6, yaw: Math.PI,
+      maxSpeed: 17.5, seatY: 1.40, seatZ: -0.05, colR: 1.45, mapCol: '#64748b', r: 2.0,
+      auto: { s: 175, speed: 8.2, lane: 1.55, dir: 1 }
     }
   ];
 
   const list = specs.map((sp) => {
-    let mesh = cloneTripoAsset(sp.tripo, {
-      tintHex: sp.tintHex,
-      tintStrength: sp.tintStrength
-    });
-    if (mesh && sp.taxiCap) mesh.add(buildTaxiCap());
-    if (!mesh) mesh = buildCarMesh(sp.kind);
-
+    const mesh = buildCarMesh(sp.kind);
     if (sp.auto) {
       const p = sampleRingLoop(sp.auto.s, sp.auto.lane);
       sp.x = p.x;
       sp.z = p.z;
       sp.yaw = sp.auto.dir > 0 ? p.yaw : p.yaw + Math.PI;
     }
-
     mesh.position.set(sp.x, sp.y, sp.z);
     mesh.rotation.y = sp.yaw;
     scene.add(mesh);
@@ -120,13 +92,12 @@ export function createVehicles(scene) {
   function update(dt, riding, playerPos) {
     for (const v of list) {
       if (v === riding || !v.auto) continue;
-      // Gently pause traffic if player is standing right in front of vehicle
       let blocked = false;
       if (playerPos) {
         const dx = playerPos.x - v.x;
         const dz = playerPos.z - v.z;
         const dist = Math.hypot(dx, dz);
-        if (dist < (v.type === 'bus' ? 5.8 : 4.2)) {
+        if (dist < (v.type === 'bus' ? 6.4 : 4.6)) {
           const fx = Math.sin(v.yaw);
           const fz = Math.cos(v.yaw);
           if ((dx * fx + dz * fz) / Math.max(0.01, dist) > 0.55) blocked = true;

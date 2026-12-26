@@ -63,16 +63,16 @@ function getBallGeometry() {
   clean.computeVertexNormals();
   sharedBallGeo = clean;
 
-  // Sleek subtle charcoal cartoon outline (thinner & cleaner than before)
+  // Crisp refined charcoal cartoon outline
   sharedOutlineGeo = clean.clone();
   const op = sharedOutlineGeo.attributes.position;
   const on = sharedOutlineGeo.attributes.normal;
   for (let i = 0; i < op.count; i++) {
     op.setXYZ(
       i,
-      op.getX(i) + on.getX(i) * 0.028,
-      op.getY(i) + on.getY(i) * 0.028,
-      op.getZ(i) + on.getZ(i) * 0.028
+      op.getX(i) + on.getX(i) * 0.021,
+      op.getY(i) + on.getY(i) * 0.021,
+      op.getZ(i) + on.getZ(i) * 0.021
     );
   }
   return sharedBallGeo;
@@ -151,7 +151,8 @@ export function getFlagTexture(code) {
   const BLU_GB = [1, 33, 105];
   const RED_GB = [200, 16, 46];
 
-  const aa = 0.012;
+  const aa = 0.011;
+  const invDiagNorm = 1 / Math.hypot(1, 0.72); // slope m = 0.72 for crisp Union Jack diagonals
 
   for (let py = 0; py < H; py++) {
     const v = 1 - py / (H - 1);
@@ -162,56 +163,66 @@ export function getFlagTexture(code) {
       const u = px / (W - 1);
       const lon = (u - 0.5) * Math.PI * 2;
       const x = Math.sin(lon) * cl;
-      const z = Math.cos(lon) * cl;
 
       let rgb = RED_PL;
       if (code === 'PL') {
-        // Classic Polandball upside-down flag (red top, white bottom)
+        // Classic Countryball canon: red top, white bottom
         rgb = mixRGB(WHITE, RED_PL, smoothstep(-aa, aa, y));
       } else if (code === 'DE') {
-        rgb = mixRGB(GLD_DE, RED_DE, smoothstep(-0.30 - aa, -0.30 + aa, y));
-        rgb = mixRGB(rgb, BLK_DE, smoothstep(0.30 - aa, 0.30 + aa, y));
+        rgb = mixRGB(GLD_DE, RED_DE, smoothstep(-0.31 - aa, -0.31 + aa, y));
+        rgb = mixRGB(rgb, BLK_DE, smoothstep(0.31 - aa, 0.31 + aa, y));
       } else if (code === 'UA') {
         rgb = mixRGB(YEL_UA, BLU_UA, smoothstep(-aa, aa, y));
       } else if (code === 'LT') {
-        rgb = mixRGB(RED_LT, GRN_LT, smoothstep(-0.30 - aa, -0.30 + aa, y));
-        rgb = mixRGB(rgb, YEL_LT, smoothstep(0.30 - aa, 0.30 + aa, y));
+        rgb = mixRGB(RED_LT, GRN_LT, smoothstep(-0.31 - aa, -0.31 + aa, y));
+        rgb = mixRGB(rgb, YEL_LT, smoothstep(0.31 - aa, 0.31 + aa, y));
       } else if (code === 'CZ') {
+        // Seamless 3D hoist wedge on left (-X) over crisp white-top / red-bottom
         const base = mixRGB(RED_CZ, WHITE, smoothstep(-aa, aa, y));
-        const tx = Math.sin(lon);
-        const triDist = (0.05 - tx) * 1.15 - Math.abs(y);
-        const inFront = smoothstep(Math.PI * 0.56, Math.PI * 0.52, Math.abs(lon));
-        const mask = smoothstep(-0.02, 0.02, triDist) * inFront;
+        const triDist = (0.06 - x) - Math.abs(y) * 1.08;
+        const mask = smoothstep(-aa * 1.4, aa * 1.4, triDist);
         rgb = mixRGB(base, BLU_CZ, mask);
       } else if (code === 'FR') {
-        if (z > -0.45) {
-          rgb = mixRGB(WHITE, BLU_FR, smoothstep(-0.30 + aa, -0.30 - aa, x));
-          rgb = mixRGB(rgb, RED_FR, smoothstep(0.30 - aa, 0.30 + aa, x));
-        } else {
-          rgb = mixRGB(BLU_FR, RED_FR, smoothstep(-aa, aa, x));
-        }
+        // Seamless 3D vertical planes: blue (-X) | white (center) | red (+X)
+        rgb = mixRGB(WHITE, BLU_FR, smoothstep(-0.32 + aa, -0.32 - aa, x));
+        rgb = mixRGB(rgb, RED_FR, smoothstep(0.32 - aa, 0.32 + aa, x));
       } else if (code === 'IT') {
-        if (z > -0.45) {
-          rgb = mixRGB(WHITE, GRN_IT, smoothstep(-0.30 + aa, -0.30 - aa, x));
-          rgb = mixRGB(rgb, RED_IT, smoothstep(0.30 - aa, 0.30 + aa, x));
-        } else {
-          rgb = mixRGB(GRN_IT, RED_IT, smoothstep(-aa, aa, x));
-        }
+        // Seamless 3D vertical planes: green (-X) | white (center) | red (+X)
+        rgb = mixRGB(WHITE, GRN_IT, smoothstep(-0.32 + aa, -0.32 - aa, x));
+        rgb = mixRGB(rgb, RED_IT, smoothstep(0.32 - aa, 0.32 + aa, x));
       } else if (code === 'SE') {
-        const cx = Math.abs(x + 0.16);
-        const hBar = smoothstep(0.175, 0.155, Math.abs(y));
-        const vBar = smoothstep(0.175, 0.155, cx) * smoothstep(-0.05, 0.05, z);
+        // Seamless 3D Nordic cross wrapping cleanly around all 360 degrees
+        const hBar = smoothstep(0.165 + aa, 0.165 - aa, Math.abs(y));
+        const vBar = smoothstep(0.165 + aa, 0.165 - aa, Math.abs(x + 0.16));
         rgb = mixRGB(BLU_SE, YEL_SE, Math.max(hBar, vBar));
       } else if (code === 'GB') {
-        const fx = lon / 1.15;
-        const fy = lat / 0.85;
-        const d1 = Math.abs(fx - fy * 1.15);
-        const d2 = Math.abs(fx + fy * 1.15);
-        const inDiag = smoothstep(1.95, 1.85, Math.abs(lon));
-        const diagW = Math.max(smoothstep(0.22, 0.19, d1), smoothstep(0.22, 0.19, d2)) * inDiag;
-        const diagR = Math.max(smoothstep(0.11, 0.085, d1), smoothstep(0.11, 0.085, d2)) * inDiag;
-        const crossW = Math.max(smoothstep(0.23, 0.20, Math.abs(fx)), smoothstep(0.27, 0.24, Math.abs(fy)));
-        const crossR = Math.max(smoothstep(0.14, 0.115, Math.abs(fx)), smoothstep(0.16, 0.135, Math.abs(fy)));
+        // Accurate, seam-free 3D-projected Union Jack (proper counterchanged saltires + St. George's cross)
+        const s1 = (y - 0.72 * x) * invDiagNorm; // signed distance to / diagonal
+        const s2 = (y + 0.72 * x) * invDiagNorm; // signed distance to \ diagonal
+        const diagW = Math.max(
+          smoothstep(0.135 + aa, 0.135 - aa, Math.abs(s1)),
+          smoothstep(0.135 + aa, 0.135 - aa, Math.abs(s2))
+        );
+        // Counterchanged St. Patrick's red half-saltires
+        const pat1 = (x >= 0 ? (s1 <= 0 && s1 >= -0.068) : (s1 >= 0 && s1 <= 0.068)) ? 1 : 0;
+        const pat2 = (x < 0 ? (s2 <= 0 && s2 >= -0.068) : (s2 >= 0 && s2 <= 0.068)) ? 1 : 0;
+        // Soft anti-aliased edge on red saltires
+        const pat1AA = x >= 0
+          ? smoothstep(-0.068 - aa, -0.068 + aa, s1) * smoothstep(aa, -aa, s1)
+          : smoothstep(-aa, aa, s1) * smoothstep(0.068 + aa, 0.068 - aa, s1);
+        const pat2AA = x < 0
+          ? smoothstep(-0.068 - aa, -0.068 + aa, s2) * smoothstep(aa, -aa, s2)
+          : smoothstep(-aa, aa, s2) * smoothstep(0.068 + aa, 0.068 - aa, s2);
+        const diagR = Math.max(pat1AA, pat2AA, (pat1 || pat2) * 0.0);
+
+        const crossW = Math.max(
+          smoothstep(0.205 + aa, 0.205 - aa, Math.abs(x)),
+          smoothstep(0.205 + aa, 0.205 - aa, Math.abs(y))
+        );
+        const crossR = Math.max(
+          smoothstep(0.122 + aa, 0.122 - aa, Math.abs(x)),
+          smoothstep(0.122 + aa, 0.122 - aa, Math.abs(y))
+        );
         rgb = mixRGB(BLU_GB, WHITE, diagW);
         rgb = mixRGB(rgb, RED_GB, diagR);
         rgb = mixRGB(rgb, WHITE, crossW);
@@ -228,7 +239,7 @@ export function getFlagTexture(code) {
   ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   flagTexCache.set(code, tex);
   return tex;
 }
@@ -591,13 +602,11 @@ export function createCountryball(country = 'PL', expr = 'Happy', prop = undefin
   root.add(pivot);
 
   const bodyGeo = getBallGeometry();
-  const bodyMat = new THREE.MeshPhysicalMaterial({
+  const bodyMat = new THREE.MeshStandardMaterial({
     map: getFlagTexture(country),
-    roughness: 0.34,
-    metalness: 0.01,
-    clearcoat: 0.36,
-    clearcoatRoughness: 0.28,
-    envMapIntensity: 0.65
+    roughness: 0.56,
+    metalness: 0.0,
+    envMapIntensity: 0.35
   });
   const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
   bodyMesh.castShadow = true;

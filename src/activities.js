@@ -169,13 +169,15 @@ export function createActivities(scene, worldData) {
     }
   }
 
-  // --- South-West Mini Soccer Pitch (Open Lawn, clear of roads & buildings) ---
-  const pitchX = -9.5;
-  const pitchZ = 24.5;
+  // --- South-West Mini Soccer Pitch (Spacious Open Lawn, clear of roads & buildings) ---
+  const pitchX = -16.0;
+  const pitchZ = 41.0;
+  const pitchW = 14.0;
+  const pitchH = 9.0;
   const pitchY = 0.04;
   const turf = new THREE.Mesh(
-    new THREE.PlaneGeometry(10.6, 6.4),
-    new THREE.MeshStandardMaterial({ color: 0x4f9340, roughness: 0.92 })
+    new THREE.PlaneGeometry(pitchW, pitchH),
+    new THREE.MeshStandardMaterial({ color: 0x4f9442, roughness: 0.90 })
   );
   turf.rotation.x = -Math.PI * 0.5;
   turf.position.set(pitchX, pitchY, pitchZ);
@@ -183,32 +185,36 @@ export function createActivities(scene, worldData) {
   scene.add(turf);
 
   const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.85 });
-  const midLine = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 6.0), lineMat);
+  const midLine = new THREE.Mesh(new THREE.PlaneGeometry(0.16, pitchH - 0.5), lineMat);
   midLine.rotation.x = -Math.PI * 0.5;
   midLine.position.set(pitchX, pitchY + 0.01, pitchZ);
   scene.add(midLine);
+  const centerRing = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.50, 28), lineMat);
+  centerRing.rotation.x = -Math.PI * 0.5;
+  centerRing.position.set(pitchX, pitchY + 0.012, pitchZ);
+  scene.add(centerRing);
 
   const goalMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.35 });
   const netMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.5, wireframe: true });
-  for (const gx of [pitchX - 4.9, pitchX + 4.9]) {
+  for (const gx of [pitchX - pitchW * 0.46, pitchX + pitchW * 0.46]) {
     const gGrp = new THREE.Group();
     const s = gx < pitchX ? -1 : 1;
-    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.9, 8), goalMat);
-    p1.position.set(0, 0.95, -1.6);
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.0, 8), goalMat);
+    p1.position.set(0, 1.0, -1.8);
     const p2 = p1.clone();
-    p2.position.set(0, 0.95, 1.6);
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.28, 8), goalMat);
+    p2.position.set(0, 1.0, 1.8);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.68, 8), goalMat);
     bar.rotation.x = Math.PI * 0.5;
-    bar.position.set(0, 1.9, 0);
-    const net = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.9, 3.2), netMat);
-    net.position.set(s * 0.48, 0.95, 0);
+    bar.position.set(0, 2.0, 0);
+    const net = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.0, 3.6), netMat);
+    net.position.set(s * 0.50, 1.0, 0);
     gGrp.add(p1, p2, bar, net);
     gGrp.position.set(gx, pitchY, pitchZ);
     scene.add(gGrp);
   }
 
-  const ballMesh = buildSoccerBall(0.44);
-  const soccer = { x: pitchX, y: pitchY + 0.44, z: pitchZ, vx: 0, vy: 0, vz: 0, r: 0.44, mesh: ballMesh };
+  const ballMesh = buildSoccerBall(0.46);
+  const soccer = { x: pitchX, y: pitchY + 0.46, z: pitchZ, vx: 0, vy: 0, vz: 0, r: 0.46, mesh: ballMesh };
   ballMesh.position.set(soccer.x, soccer.y, soccer.z);
   scene.add(ballMesh);
 
@@ -222,7 +228,7 @@ export function createActivities(scene, worldData) {
         playTone(melody[jukeboxStep % melody.length], 0.34, 'sine', 0.085);
         if (jukeboxStep % 2 === 0) playTone(melody[jukeboxStep % melody.length] * 0.5, 0.25, 'triangle', 0.055);
         jukeboxStep++;
-        spawnParticle(33.5, 2.3, 3.8, 'note', 1, 1.35);
+        spawnParticle(54.5, 2.3, 2.2, 'note', 1, 1.35);
       }, 360);
       spawnParticle(player.x, player.y + 1.8, player.z, 'note', 3, 1.4);
     } else if (jukeboxTimer) {
@@ -252,7 +258,7 @@ export function createActivities(scene, worldData) {
   function orderCafeTreat(player) {
     playTone(587.33, 0.22, 'sine', 0.08);
     playTone(783.99, 0.28, 'sine', 0.06);
-    spawnParticle(-28.6, 2.0, 27.5, 'dust', 6, 1.0);
+    spawnParticle(-48.5, 2.0, 44.0, 'dust', 6, 1.0);
     spawnParticle(player.x, player.y + 1.6, player.z, 'sparkle', 6, 1.4);
   }
 
@@ -260,14 +266,14 @@ export function createActivities(scene, worldData) {
     playTone(523.25, 0.16, 'triangle', 0.11);
     setTimeout(() => playTone(659.25, 0.16, 'triangle', 0.11), 90);
     setTimeout(() => playTone(783.99, 0.32, 'triangle', 0.13), 180);
-    spawnParticle(30.6, 2.5, 0, 'confetti', 18, 2.4);
+    spawnParticle(52.2, 2.6, -2.0, 'confetti', 18, 2.4);
     spawnParticle(player.x, player.y + 2.0, player.z, 'sparkle', 6, 1.8);
   }
 
   function celebrateTrophy(player) {
     playTone(659.25, 0.22, 'sine', 0.10);
     setTimeout(() => playTone(987.77, 0.36, 'sine', 0.10), 110);
-    spawnParticle(0, 2.8, -26.3, 'confetti', 16, 2.1);
+    spawnParticle(-10.5, 2.8, -42.2, 'confetti', 16, 2.1);
     spawnParticle(player.x, player.y + 1.9, player.z, 'sparkle', 6, 1.6);
   }
 
@@ -283,13 +289,13 @@ export function createActivities(scene, worldData) {
     hornIdx = (hornIdx + 1) % 3;
     triggerHorn(player);
     resetFn?.();
-    spawnParticle(24.5, 2.0, 26.5, 'sparkle', 8, 1.5);
+    spawnParticle(45.5, 2.0, 44.0, 'sparkle', 8, 1.5);
   }
 
   function tossFountainSparkle() {
     playTone(880, 0.28, 'sine', 0.08);
     playTone(1174.66, 0.36, 'sine', 0.06);
-    spawnParticle(0, PLAZA_Y + 2.4, -1.0, 'sparkle', 10, 2.2);
+    spawnParticle(0, PLAZA_Y + 2.6, -1.0, 'sparkle', 10, 2.2);
   }
 
   function sitAt(spot, player) {
@@ -350,11 +356,11 @@ export function createActivities(scene, worldData) {
     const drag = Math.max(0, 1 - dt * 1.45);
     soccer.vx *= drag;
     soccer.vz *= drag;
-    const minX = pitchX - 4.9, maxX = pitchX + 4.9;
-    const minZ = pitchZ - 3.1, maxZ = pitchZ + 3.1;
+    const minX = pitchX - pitchW * 0.46, maxX = pitchX + pitchW * 0.46;
+    const minZ = pitchZ - pitchH * 0.46, maxZ = pitchZ + pitchH * 0.46;
     if (soccer.x < minX || soccer.x > maxX) {
       soccer.x = Math.max(minX, Math.min(maxX, soccer.x));
-      if (Math.abs(soccer.z - pitchZ) < 1.55) {
+      if (Math.abs(soccer.z - pitchZ) < 1.75) {
         spawnParticle(soccer.x, soccer.y + 1.1, soccer.z, 'confetti', 10, 2.2);
         playTone(659.25, 0.25, 'triangle', 0.09);
         soccer.x = pitchX; soccer.z = pitchZ; soccer.vx = 0; soccer.vz = 0;

@@ -52,7 +52,7 @@ export function makeMiniFlagSVG(code) {
   else if (code === 'FR') inner = `<rect width="7" height="20" fill="#0055a4"/><rect x="7" width="6" height="20" fill="#fff"/><rect x="13" width="7" height="20" fill="#eb3e34"/>`;
   else if (code === 'UA') inner = `<rect width="20" height="11" fill="#005bbb"/><rect y="11" width="20" height="9" fill="#ffd500"/>`;
   else if (code === 'LT') inner = `<rect width="20" height="7" fill="#fdb913"/><rect y="7" width="20" height="6" fill="#006a44"/><rect y="13" width="20" height="7" fill="#c1272d"/>`;
-  else if (code === 'GB') inner = `<rect width="20" height="20" fill="#012169"/><path d="M0 0L20 20M20 0L0 20" stroke="#fff" stroke-width="3"/><path d="M10 0V20M0 10H20" stroke="#fff" stroke-width="4.5"/><path d="M10 0V20M0 10H20" stroke="#c8102e" stroke-width="2.5"/>`;
+  else if (code === 'GB') inner = `<rect width="20" height="20" fill="#012169"/><path d="M0 0L20 20M20 0L0 20" stroke="#fff" stroke-width="3.2"/><path d="M0 0L20 20M20 0L0 20" stroke="#c8102e" stroke-width="1.2"/><path d="M10 0V20M0 10H20" stroke="#fff" stroke-width="4.6"/><path d="M10 0V20M0 10H20" stroke="#c8102e" stroke-width="2.6"/>`;
   else if (code === 'IT') inner = `<rect width="7" height="20" fill="#009246"/><rect x="7" width="6" height="20" fill="#fff"/><rect x="13" width="7" height="20" fill="#ce2b37"/>`;
   else if (code === 'SE') inner = `<rect width="20" height="20" fill="#006aa7"/><rect x="6" width="3.5" height="20" fill="#fecc02"/><rect y="8.25" width="20" height="3.5" fill="#fecc02"/>`;
   const cid = `fl_${code}_${Math.floor(Math.random() * 1e7)}`;
@@ -363,11 +363,47 @@ export function createUI({
       : `<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6M8 11h6"/>`;
   });
 
-  // --- Modal 1: Zoomable World Map Collaboration Lightbox ---
-  let artScale = 1, artPanX = 0, artPanY = 0, artDragging = false, artLX = 0, artLY = 0;
-  function applyArtTransform() {
-    artImg.style.transform = `translate(${artPanX}px, ${artPanY}px) scale(${artScale})`;
+  // --- Modal 1: Precision Full-Viewport World Map Collaboration Lightbox ---
+  const artZoomPct = document.getElementById('art-zoom-pct');
+  let artScale = 1, artPanX = 0, artPanY = 0;
+  const artPointers = new Map();
+  let artPinchDist = 0;
+
+  function clampArtPan() {
+    const stageRect = artStage.getBoundingClientRect();
+    const baseW = artImg.offsetWidth || stageRect.width;
+    const baseH = artImg.offsetHeight || stageRect.height;
+    const maxX = Math.max(0, (baseW * artScale - stageRect.width) * 0.5 + 32);
+    const maxY = Math.max(0, (baseH * artScale - stageRect.height) * 0.5 + 32);
+    if (artScale <= 1.01) {
+      artPanX = 0;
+      artPanY = 0;
+    } else {
+      artPanX = Math.max(-maxX, Math.min(maxX, artPanX));
+      artPanY = Math.max(-maxY, Math.min(maxY, artPanY));
+    }
   }
+
+  function applyArtTransform() {
+    clampArtPan();
+    artImg.style.transform = `translate3d(${artPanX.toFixed(1)}px, ${artPanY.toFixed(1)}px, 0) scale(${artScale.toFixed(3)})`;
+    if (artZoomPct) artZoomPct.textContent = `${Math.round(artScale * 100)}%`;
+  }
+
+  function zoomArtAt(nextScale, clientX = null, clientY = null) {
+    const clamped = Math.max(1.0, Math.min(5.0, nextScale));
+    const ratio = clamped / artScale;
+    if (clientX != null && clientY != null && ratio !== 1) {
+      const r = artStage.getBoundingClientRect();
+      const ox = clientX - (r.left + r.width * 0.5);
+      const oy = clientY - (r.top + r.height * 0.5);
+      artPanX = ox - (ox - artPanX) * ratio;
+      artPanY = oy - (oy - artPanY) * ratio;
+    }
+    artScale = clamped;
+    applyArtTransform();
+  }
+
   function selectArt(artId) {
     const art = COLLAB_ARTWORKS.find((a) => a.id === artId) || COLLAB_ARTWORKS[2];
     artImg.src = art.url;
@@ -383,24 +419,61 @@ export function createUI({
     artViewer.classList.remove('hidden');
   }
   artTabs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => selectArt(b.dataset.art)));
-  document.getElementById('art-zoom-in').addEventListener('click', () => { artScale = Math.min(4.5, artScale * 1.35); applyArtTransform(); });
-  document.getElementById('art-zoom-out').addEventListener('click', () => { artScale = Math.max(0.75, artScale / 1.35); applyArtTransform(); });
+  document.getElementById('art-zoom-in').addEventListener('click', () => zoomArtAt(artScale * 1.4));
+  document.getElementById('art-zoom-out').addEventListener('click', () => zoomArtAt(artScale / 1.4));
   document.getElementById('art-zoom-reset').addEventListener('click', () => { artScale = 1; artPanX = 0; artPanY = 0; applyArtTransform(); });
   document.getElementById('art-close').addEventListener('click', () => artViewer.classList.add('hidden'));
   artViewer.addEventListener('click', (e) => { if (e.target === artViewer) artViewer.classList.add('hidden'); });
+
   artStage.addEventListener('wheel', (e) => {
     e.preventDefault();
-    artScale = Math.max(0.75, Math.min(4.5, artScale * (e.deltaY < 0 ? 1.16 : 0.86)));
-    applyArtTransform();
+    zoomArtAt(artScale * (e.deltaY < 0 ? 1.2 : 0.84), e.clientX, e.clientY);
   }, { passive: false });
-  artStage.addEventListener('pointerdown', (e) => { artDragging = true; artLX = e.clientX; artLY = e.clientY; artStage.setPointerCapture(e.pointerId); });
-  artStage.addEventListener('pointermove', (e) => {
-    if (!artDragging) return;
-    artPanX += e.clientX - artLX; artPanY += e.clientY - artLY;
-    artLX = e.clientX; artLY = e.clientY;
-    applyArtTransform();
+
+  artStage.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    if (artScale > 1.25) {
+      artScale = 1; artPanX = 0; artPanY = 0;
+      applyArtTransform();
+    } else {
+      zoomArtAt(2.6, e.clientX, e.clientY);
+    }
   });
-  artStage.addEventListener('pointerup', () => { artDragging = false; });
+
+  artStage.addEventListener('pointerdown', (e) => {
+    artPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    artStage.setPointerCapture(e.pointerId);
+    if (artPointers.size === 2) {
+      const [a, b] = Array.from(artPointers.values());
+      artPinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  artStage.addEventListener('pointermove', (e) => {
+    const prev = artPointers.get(e.pointerId);
+    if (!prev) return;
+    if (artPointers.size === 1) {
+      if (artScale > 1.01) {
+        artPanX += e.clientX - prev.x;
+        artPanY += e.clientY - prev.y;
+        applyArtTransform();
+      }
+      prev.x = e.clientX; prev.y = e.clientY;
+    } else if (artPointers.size >= 2) {
+      prev.x = e.clientX; prev.y = e.clientY;
+      const [a, b] = Array.from(artPointers.values());
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (artPinchDist > 8) {
+        zoomArtAt(artScale * (d / artPinchDist), (a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
+      }
+      artPinchDist = d;
+    }
+  });
+  const endArtPtr = (e) => {
+    artPointers.delete(e.pointerId);
+    if (artPointers.size < 2) artPinchDist = 0;
+  };
+  artStage.addEventListener('pointerup', endArtPtr);
+  artStage.addEventListener('pointercancel', endArtPtr);
 
   // --- Modal 2: ArcaLive Countryball Channel Rules & Chronicles ---
   function renderLore(tab = 'rules') {

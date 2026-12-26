@@ -1,7 +1,6 @@
 import './style.css';
 import * as THREE from 'three';
 import { buildWorld, PLAZA_Y } from './world.js';
-import { preloadTripoAssets } from './assets.js';
 import { createCountryball, EXPR_LIST } from './polandball.js';
 import { createVehicles } from './vehicles.js';
 import { createActivities } from './activities.js';
@@ -90,47 +89,49 @@ async function boot() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.98;
+  renderer.toneMappingExposure = 1.03;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9ec6eb);
-  scene.fog = new THREE.FogExp2(0xd9e4ee, 0.0042);
+  scene.background = new THREE.Color(0x8ec5ef);
+  scene.fog = new THREE.Fog(0xd8eaf8, 108, 255);
 
   const envTex = buildSkyEnvironment(renderer);
   if (envTex) {
     scene.environment = envTex;
-    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.62;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.50;
   }
 
-  const camera = new THREE.PerspectiveCamera(54, window.innerWidth / Math.max(1, window.innerHeight), 0.25, 420);
+  const camera = new THREE.PerspectiveCamera(54, window.innerWidth / Math.max(1, window.innerHeight), 0.25, 520);
 
-  // Cohesive golden-afternoon alpine sunlight
-  const hemi = new THREE.HemisphereLight(0xfef9ec, 0x5c6d4e, 0.78);
+  // Cohesive crisp sunlit stylized game lighting
+  const hemi = new THREE.HemisphereLight(0xf6fbff, 0x678a52, 0.88);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff1d6, 1.72);
-  sun.position.set(52, 62, 48);
+  const sun = new THREE.DirectionalLight(0xfff4dd, 1.62);
+  sun.position.set(78, 96, 72);
   sun.castShadow = true;
   const shadowRes = isMobile ? 1024 : 2048;
   sun.shadow.mapSize.set(shadowRes, shadowRes);
-  sun.shadow.camera.near = 10;
-  sun.shadow.camera.far = 210;
-  sun.shadow.camera.left = -64;
-  sun.shadow.camera.right = 64;
-  sun.shadow.camera.top = 64;
-  sun.shadow.camera.bottom = -64;
+  sun.shadow.camera.near = 15;
+  sun.shadow.camera.far = 310;
+  sun.shadow.camera.left = -98;
+  sun.shadow.camera.right = 98;
+  sun.shadow.camera.top = 98;
+  sun.shadow.camera.bottom = -98;
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
 
-  const fill = new THREE.DirectionalLight(0xb5d6f7, 0.36);
-  fill.position.set(-48, 32, -44);
+  const fill = new THREE.DirectionalLight(0xbde0fc, 0.34);
+  fill.position.set(-70, 44, -64);
   scene.add(fill);
 
-  // Preload all 9 Genspark Tripo GLBs (graceful fallback to procedural models if any fail)
-  await preloadTripoAssets();
+  // Wait briefly for crisp Korean webfont before painting 3D architectural signs (1.2s offline guard)
+  if (document.fonts && document.fonts.ready) {
+    await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
+  }
 
   const worldData = buildWorld(scene);
   const vehicles = createVehicles(scene);
@@ -147,7 +148,7 @@ async function boot() {
     id: profile.id,
     x: 0,
     y: PLAZA_Y,
-    z: 8.4,
+    z: 11.5,
     vx: 0,
     vy: 0,
     vz: 0,
@@ -364,6 +365,7 @@ async function boot() {
     player.y = worldData.getGroundY(rx, rz);
     player.vx = 0; player.vy = 0; player.vz = 0;
     player.activity = '';
+    worldData.snapRoofs(player);
     activities.spawnParticle(rx, player.y + 1.0, rz, 'sparkle', 5, 1.3);
     return [rx, rz];
   }
@@ -400,8 +402,8 @@ async function boot() {
     onPropChange: (nextProp) => applyProp(nextProp),
     onToggleOverview: () => {
       overviewMode = !overviewMode;
-      targetCamDist = overviewMode ? 36 : 11.4;
-      camPitch = overviewMode ? 0.65 : 0.22;
+      targetCamDist = overviewMode ? 56 : 12.2;
+      camPitch = overviewMode ? 0.68 : 0.22;
     },
     onToggleMapZoom: () => minimap.toggleZoom(),
     onToggleBgm: () => activities.toggleBgm(),
@@ -454,11 +456,11 @@ async function boot() {
       else ui.openHub();
     } else if (e.code === 'KeyV') {
       overviewMode = !overviewMode;
-      targetCamDist = overviewMode ? 36 : 11.4;
-      camPitch = overviewMode ? 0.65 : 0.22;
+      targetCamDist = overviewMode ? 56 : 12.2;
+      camPitch = overviewMode ? 0.68 : 0.22;
     } else if (e.code === 'KeyR') {
       overviewMode = false;
-      camYaw = 0.08; camPitch = 0.22; targetCamDist = 11.4;
+      camYaw = 0.08; camPitch = 0.22; targetCamDist = 12.2;
     } else if (e.code === 'Space') {
       if (player.riding) {
         activities.triggerHorn(player);
@@ -495,7 +497,7 @@ async function boot() {
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     overviewMode = false;
-    targetCamDist = Math.max(5.5, Math.min(40, targetCamDist + e.deltaY * 0.014));
+    targetCamDist = Math.max(5.5, Math.min(64, targetCamDist + e.deltaY * 0.016));
   }, { passive: false });
 
   // Multi-touch 1-finger orbit + 2-finger pinch-to-zoom
@@ -526,7 +528,7 @@ async function boot() {
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (lastPinchDist > 8) {
         overviewMode = false;
-        targetCamDist = Math.max(5.5, Math.min(40, targetCamDist - (d - lastPinchDist) * 0.045));
+        targetCamDist = Math.max(5.5, Math.min(64, targetCamDist - (d - lastPinchDist) * 0.055));
       }
       lastPinchDist = d;
     }
@@ -718,6 +720,39 @@ async function boot() {
       n.ball.root.position.set(n.x, n.y, n.z);
       n.ball.root.rotation.y = n.yaw;
       n.ball.pivot.position.y = moving ? Math.abs(Math.sin(n.hopPhase)) * 0.16 : 0;
+    }
+
+    // Gentle ball-to-ball separation so no two countryballs ever clip/merge into each other
+    for (let i = 0; i < npcs.length; i++) {
+      const a = npcs[i];
+      // Separate from player
+      if (!player.riding) {
+        const dx = a.x - player.x, dz = a.z - player.z;
+        const d = Math.hypot(dx, dz);
+        const minD = 1.95;
+        if (d < minD && d > 1e-3) {
+          const push = (minD - d) * 0.45;
+          const [rx, rz] = worldData.resolveMove(a.x + (dx / d) * push, a.z + (dz / d) * push, 0.78);
+          a.x = rx; a.z = rz;
+          a.y = worldData.getGroundY(rx, rz);
+          a.ball.root.position.set(a.x, a.y, a.z);
+        }
+      }
+      // Separate from other NPCs
+      for (let j = i + 1; j < npcs.length; j++) {
+        const b = npcs[j];
+        const dx = a.x - b.x, dz = a.z - b.z;
+        const d = Math.hypot(dx, dz);
+        const minD = 1.80;
+        if (d < minD && d > 1e-3) {
+          const push = (minD - d) * 0.35;
+          const nx = dx / d, nz = dz / d;
+          const [ax, az] = worldData.resolveMove(a.x + nx * push, a.z + nz * push, 0.78);
+          const [bx, bz] = worldData.resolveMove(b.x - nx * push, b.z - nz * push, 0.78);
+          a.x = ax; a.z = az; a.y = worldData.getGroundY(ax, az); a.ball.root.position.set(a.x, a.y, a.z);
+          b.x = bx; b.z = bz; b.y = worldData.getGroundY(bx, bz); b.ball.root.position.set(b.x, b.y, b.z);
+        }
+      }
     }
   }
 
