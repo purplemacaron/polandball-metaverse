@@ -4,16 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Polandball Metaverse</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23fff' stroke='%23111' stroke-width='2.2'/><path d='M2 16A14 14 0 0 1 30 16Z' fill='%23dd0c39'/></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23fff' stroke='%2316181f' stroke-width='2.2'/><path d='M2 16A14 14 0 0 1 30 16Z' fill='%23da1638'/></svg>" />
 </head>
 <body>
   <canvas id="world"></canvas>
 
-  <!-- Real-Player-Only Overhead Nicknames & Speech Bubbles (NPCs are silent & nameless!) -->
+  <!-- Real-Player-Only Borderless Overhead Nicknames & Speech Bubbles (NPCs are silent & nameless!) -->
   <div id="name-layer"></div>
   <div id="bubble-layer"></div>
 
-  <!-- Top-Right: ONLY the clean compact Minimap + Compass -->
+  <!-- Top-Right: Clean Compact Minimap + Compass -->
   <div class="minimap-wrap game-glass safe-tr">
     <canvas id="minimap" width="360" height="360"></canvas>
     <svg id="compass-needle" width="13" height="17" viewBox="0 0 14 18" aria-hidden="true">
@@ -22,10 +22,10 @@
     </svg>
   </div>
 
-  <!-- Interactive Grand Piano Octave Strip (hidden unless seated at piano) -->
+  <!-- Interactive Grand Piano Octave Strip (hidden unless playing piano) -->
   <div id="piano-bar" class="hidden game-glass safe-b"></div>
 
-  <!-- Bottom-Right: Single Unified Minimal Hub + Contextual Action + Mobile Jump -->
+  <!-- Bottom-Right: Single Unified Minimal Hub + Unified E-Key Contextual Action + Mobile Jump -->
   <div class="hub-root safe-br">
     <div id="hub-drawer" class="closed game-glass">
       <div class="hub-tabs">
@@ -46,7 +46,7 @@
         </button>
       </div>
 
-      <!-- Tab 1: Pure Eye-Only Expressions (4x2, zero FX props) -->
+      <!-- Tab 1: Pure Eye-Only Expressions (4x2) -->
       <div id="pane-emote"></div>
 
       <!-- Tab 2: Real-Player-Only Chat -->
@@ -62,11 +62,16 @@
         </div>
       </div>
 
-      <!-- Tab 3: Profile (Nickname + EU Country Flag) & Camera/Map Icons -->
+      <!-- Tab 3: Profile (Korean IME Nickname + EU Flags + Overview/Map/Share Icons) -->
       <div id="pane-profile" class="hidden">
         <div class="profile-nick-wrap">
           <span id="profile-flag-preview"></span>
           <input id="nick-input" type="text" maxlength="18" autocomplete="off" placeholder="Nickname" />
+          <button id="btn-nick-save" type="button" aria-label="save nickname">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </button>
         </div>
         <div id="country-grid" class="country-grid"></div>
         <div class="world-btn-row">
@@ -80,11 +85,17 @@
               <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/>
             </svg>
           </button>
+          <button id="btn-share-room" type="button" aria-label="copy room link" class="world-icon-btn game-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+            </svg>
+          </button>
         </div>
       </div>
     </div>
 
-    <button id="btn-action" type="button" aria-label="action" class="hidden game-glass game-btn"></button>
+    <button id="btn-action" type="button" aria-label="interact (E)" class="hidden game-glass game-btn"></button>
 
     <div class="thumb-row">
       <button id="btn-touch-jump" type="button" aria-label="jump" class="game-glass game-btn">

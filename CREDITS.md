@@ -1,13 +1,8 @@
-# 3D Model Credits (CC0 1.0 Public Domain)
+# Credits & Architecture
 
-All external 3D models bundled in `public/models/` are licensed under **CC0 1.0 Universal (Public Domain Dedication)**. No copyrighted or non-commercial assets are used.
+All 3D characters, vehicles, buildings, trees, street furniture, and interior props in **Polandball Metaverse (Warsaw 3D)** are crafted procedurally in **Three.js** with a unified, cohesive stylized PBR game art style (zero mixed external GLB assets).
 
-- **Kenney.nl** (CC0 1.0)
-  - Car Kit (`car-hatchback.glb`, `car-sedan-sports.glb`, `car-taxi.glb`, `car-sedan.glb`, `car-suv.glb`, `car-kart.glb`) via `CagriCatik/RaceTrack`
-  - Furniture, Nature & Reading Room Kits (`coffee-machine.glb`, `sofa.glb`, `lamp-floor.glb`, `tree-pine.glb`, `table-round.glb`, `chair-cushion.glb`, `bench-cushion.glb`, `bookcase.glb`, `potted-plant.glb`, `lamp-table.glb`, `rug.glb`) via `Hype-yolo/claude-motion-skill`
-- **Mint.gg Free 3D Models** (CC0 1.0)
-  - `tram-modern.glb`, `bus-city.glb`, `fountain.glb`, `tree-oak.glb`, `bench.glb`, `lamp.glb`, `flower-pot.glb`, `soccer-ball.glb`, `arcade.glb`, `piano.glb`, `jukebox.glb`, `donut.glb`, `croissant.glb` via `mintdotgg/free-3d-models` (embedded textures optimized to max 512px)
-- **Quaternius** (CC0 1.0)
-  - `shiba.glb` via `Hype-yolo/claude-motion-skill`
-
-Countryball meshes, spherical European flags, 3D accessories, Warsaw architecture, and PBR shaders are procedurally crafted with Three.js.
+## Open-Source Libraries
+- **[Three.js](https://threejs.org/)** (MIT License) — WebGL2 PBR rendering, `RoundedBoxGeometry`, procedural canvas textures, shadows, and lighting.
+- **[Trystero](https://github.com/dmotz/trystero)** (MIT License) — Serverless WebRTC peer-to-peer multiplayer discovery and room state sync.
+- **[Vite](https://vitejs.dev/)** (MIT License) — Development server and production bundler.

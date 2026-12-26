@@ -1,15 +1,22 @@
 // Vercel Serverless Function: Real-time lightweight multiplayer presence & chat sync.
-// Uses optional Upstash Redis / Vercel KV (KV_REST_API_URL or UPSTASH_REDIS_REST_URL)
-// and falls back seamlessly to warm-instance in-memory state with zero external deps.
+// Supports optional Upstash Redis / Vercel KV (KV_REST_API_URL or UPSTASH_REDIS_REST_URL)
+// with seamless warm-instance in-memory room fallback.
 
 const TTL_MS = 18000;
 const MAX_CHAT = 24;
 const VALID_EU = new Set(['PL', 'DE', 'CZ', 'FR', 'UA', 'GB', 'IT', 'SE', 'LT']);
 const VALID_EXPR = new Set(['Happy', 'Joy', 'Neutral', 'Angry', 'Sad', 'Shocked', 'Wink', 'Sleepy']);
-const VALID_ACC = new Set(['', 'hussar', 'rogat', 'plunger', 'pickel', 'beret', 'tophat', 'crown']);
 
-const memPlayers = new Map();
-let memChat = [];
+const memRooms = new Map(); // roomId -> { players: Map, chat: Array }
+
+function getRoom(roomId) {
+  let rm = memRooms.get(roomId);
+  if (!rm) {
+    rm = { players: new Map(), chat: [] };
+    memRooms.set(roomId, rm);
+  }
+  return rm;
+}
 
 function getKvConfig() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
@@ -20,10 +27,7 @@ function getKvConfig() {
 async function kvCmd(kv, cmd) {
   const res = await fetch(kv.url, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${kv.token}`,
-      'Content-Type': 'application/json'
-    },
+    headers: { Authorization: `Bearer ${kv.token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(cmd)
   });
   if (!res.ok) throw new Error(`KV HTTP ${res.status}`);
@@ -35,26 +39,32 @@ function cleanText(v, maxLen) {
   return String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, maxLen);
 }
 
+function cleanRoom(v) {
+  return String(v ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'warsaw-plaza-v2';
+}
+
 function num(v, min, max) {
   const n = Number(v);
   if (!Number.isFinite(n)) return 0;
   return Math.max(min, Math.min(max, n));
 }
 
-function pruneMemory(now) {
-  for (const [id, p] of memPlayers.entries()) {
-    if (now - p.ts > TTL_MS) memPlayers.delete(id);
+function pruneMemory(rm, now) {
+  for (const [id, p] of rm.players.entries()) {
+    if (now - p.ts > TTL_MS) rm.players.delete(id);
   }
-  if (memChat.length > MAX_CHAT) memChat = memChat.slice(-MAX_CHAT);
+  if (rm.chat.length > MAX_CHAT) rm.chat = rm.chat.slice(-MAX_CHAT);
 }
 
-async function readRoomState(now) {
+async function readRoomState(roomId, now) {
   const kv = getKvConfig();
   if (kv) {
     try {
+      const pKey = `pb:${roomId}:players`;
+      const cKey = `pb:${roomId}:chat`;
       const [rawPlayers, rawChat] = await Promise.all([
-        kvCmd(kv, ['HGETALL', 'pb:players']),
-        kvCmd(kv, ['LRANGE', 'pb:chat', -MAX_CHAT, -1])
+        kvCmd(kv, ['HGETALL', pKey]),
+        kvCmd(kv, ['LRANGE', cKey, -MAX_CHAT, -1])
       ]);
       const players = [];
       if (Array.isArray(rawPlayers)) {
@@ -62,37 +72,41 @@ async function readRoomState(now) {
           try {
             const p = JSON.parse(rawPlayers[i + 1]);
             if (now - p.ts <= TTL_MS) players.push(p);
-            else kvCmd(kv, ['HDEL', 'pb:players', rawPlayers[i]]).catch(() => {});
+            else kvCmd(kv, ['HDEL', pKey, rawPlayers[i]]).catch(() => {});
           } catch {}
         }
       }
       const chat = Array.isArray(rawChat)
         ? rawChat.map((s) => { try { return JSON.parse(s); } catch { return null; } }).filter(Boolean)
         : [];
-      return { players, chat, mode: 'kv' };
+      return { room: roomId, players, chat, mode: 'kv' };
     } catch {}
   }
-  pruneMemory(now);
-  return { players: Array.from(memPlayers.values()), chat: memChat, mode: 'memory' };
+  const rm = getRoom(roomId);
+  pruneMemory(rm, now);
+  return { room: roomId, players: Array.from(rm.players.values()), chat: rm.chat, mode: 'memory' };
 }
 
-async function writePlayer(player, chatMsg) {
+async function writePlayer(roomId, player, chatMsg) {
   const kv = getKvConfig();
   if (kv) {
     try {
-      await kvCmd(kv, ['HSET', 'pb:players', player.id, JSON.stringify(player)]);
-      await kvCmd(kv, ['EXPIRE', 'pb:players', 120]);
+      const pKey = `pb:${roomId}:players`;
+      const cKey = `pb:${roomId}:chat`;
+      await kvCmd(kv, ['HSET', pKey, player.id, JSON.stringify(player)]);
+      await kvCmd(kv, ['EXPIRE', pKey, 120]);
       if (chatMsg) {
-        await kvCmd(kv, ['RPUSH', 'pb:chat', JSON.stringify(chatMsg)]);
-        await kvCmd(kv, ['LTRIM', 'pb:chat', -MAX_CHAT, -1]);
-        await kvCmd(kv, ['EXPIRE', 'pb:chat', 3600]);
+        await kvCmd(kv, ['RPUSH', cKey, JSON.stringify(chatMsg)]);
+        await kvCmd(kv, ['LTRIM', cKey, -MAX_CHAT, -1]);
+        await kvCmd(kv, ['EXPIRE', cKey, 3600]);
       }
       return;
     } catch {}
   }
-  memPlayers.set(player.id, player);
-  if (chatMsg) memChat.push(chatMsg);
-  pruneMemory(player.ts);
+  const rm = getRoom(roomId);
+  rm.players.set(player.id, player);
+  if (chatMsg) rm.chat.push(chatMsg);
+  pruneMemory(rm, player.ts);
 }
 
 export default async function handler(req, res) {
@@ -101,13 +115,12 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
-  if (req.method === 'OPTIONS') {
-    return res.status(204).end();
-  }
+  if (req.method === 'OPTIONS') return res.status(204).end();
 
   const now = Date.now();
   if (req.method === 'GET') {
-    const state = await readRoomState(now);
+    const roomId = cleanRoom(req.query?.room);
+    const state = await readRoomState(roomId, now);
     return res.status(200).json({ ok: true, now, ...state });
   }
 
@@ -116,17 +129,15 @@ export default async function handler(req, res) {
     if (typeof body === 'string') {
       try { body = JSON.parse(body); } catch { return res.status(400).json({ ok: false }); }
     }
-    if (!body || typeof body !== 'object') {
-      return res.status(400).json({ ok: false });
-    }
+    if (!body || typeof body !== 'object') return res.status(400).json({ ok: false });
 
     const id = cleanText(body.id, 48);
     if (!id) return res.status(400).json({ ok: false });
 
+    const roomId = cleanRoom(body.room);
     const country = VALID_EU.has(body.country) ? body.country : 'PL';
     const nick = cleanText(body.nick, 18) || 'Poland';
     const expr = VALID_EXPR.has(body.expr) ? body.expr : 'Happy';
-    const acc = VALID_ACC.has(body.acc || '') ? (body.acc || '') : '';
     const activity = cleanText(body.activity || '', 20);
     const ridingId = cleanText(body.ridingId || '', 24);
 
@@ -139,7 +150,6 @@ export default async function handler(req, res) {
       z: num(body.z, -80, 120),
       yaw: num(body.yaw, -100, 100),
       expr,
-      acc,
       activity,
       ridingId,
       ts: now
@@ -160,8 +170,8 @@ export default async function handler(req, res) {
       }
     }
 
-    await writePlayer(player, chatMsg);
-    const state = await readRoomState(now);
+    await writePlayer(roomId, player, chatMsg);
+    const state = await readRoomState(roomId, now);
     return res.status(200).json({ ok: true, now, ...state });
   }
 

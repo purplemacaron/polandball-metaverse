@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 
 export const EXPR_LIST = ['Happy', 'Joy', 'Neutral', 'Angry', 'Sad', 'Shocked', 'Wink', 'Sleepy'];
-export const ACC_LIST = ['', 'hussar', 'rogat', 'plunger', 'beret', 'tophat', 'pickel', 'crown'];
 
 export const FLAG_DOT = {
-  PL: ['#dd0c39', '#fafafa'],
-  DE: ['#18181b', '#dd0000'],
+  PL: ['#d91438', '#fafafa'],
+  DE: ['#18181b', '#d81e28'],
   CZ: ['#11457e', '#d7141a'],
   FR: ['#0055a4', '#ef4135'],
   UA: ['#005bbb', '#ffd500'],
@@ -15,7 +14,6 @@ export const FLAG_DOT = {
   LT: ['#fdb913', '#006a44']
 };
 
-// High-tessellation teardrop countryball geometry (authentic soft bottom bulge)
 let sharedBallGeo = null;
 let sharedOutlineGeo = null;
 let sharedShadowGeo = null;
@@ -25,30 +23,31 @@ const eyeGroupCache = new Map();
 
 function getBallGeometry() {
   if (sharedBallGeo) return sharedBallGeo;
-  // Clean SphereGeometry rotated around Y by -PI/2 so the equirectangular seam sits at -Z (back) and front (+Z) maps to u=0.5.
-  const clean = new THREE.SphereGeometry(1.0, 48, 36);
+  // High-tessellation teardrop sphere rotated -PI/2 around Y so equirectangular seam sits at -Z (back) and front (+Z) maps to u=0.5.
+  const clean = new THREE.SphereGeometry(1.0, 64, 48);
   clean.rotateY(-Math.PI * 0.5);
   const cp = clean.attributes.position;
   for (let i = 0; i < cp.count; i++) {
     const x = cp.getX(i);
     const y = cp.getY(i);
     const z = cp.getZ(i);
-    const widen = y < 0 ? 1.0 + Math.pow(-y, 1.4) * 0.09 : 1.0 - Math.pow(y, 1.8) * 0.03;
-    const sy = y < 0 ? y * 0.83 : y * 0.95;
-    cp.setXYZ(i, x * 1.04 * widen, sy + 0.83, z * 1.02 * widen);
+    const widen = y < 0 ? 1.0 + Math.pow(-y, 1.45) * 0.08 : 1.0 - Math.pow(y, 1.9) * 0.025;
+    const sy = y < 0 ? y * 0.84 : y * 0.96;
+    cp.setXYZ(i, x * 1.03 * widen, sy + 0.84, z * 1.01 * widen);
   }
   clean.computeVertexNormals();
   sharedBallGeo = clean;
 
+  // Sleek subtle charcoal cartoon outline (thinner & cleaner than before)
   sharedOutlineGeo = clean.clone();
   const op = sharedOutlineGeo.attributes.position;
   const on = sharedOutlineGeo.attributes.normal;
   for (let i = 0; i < op.count; i++) {
     op.setXYZ(
       i,
-      op.getX(i) + on.getX(i) * 0.044,
-      op.getY(i) + on.getY(i) * 0.044,
-      op.getZ(i) + on.getZ(i) * 0.044
+      op.getX(i) + on.getX(i) * 0.028,
+      op.getY(i) + on.getY(i) * 0.028,
+      op.getZ(i) + on.getZ(i) * 0.028
     );
   }
   return sharedBallGeo;
@@ -59,14 +58,14 @@ function getContactShadowResources() {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 128;
   const ctx = cv.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
-  g.addColorStop(0, 'rgba(10, 12, 18, 0.44)');
-  g.addColorStop(0.65, 'rgba(10, 12, 18, 0.16)');
-  g.addColorStop(1, 'rgba(10, 12, 18, 0.0)');
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 58);
+  g.addColorStop(0, 'rgba(14, 16, 22, 0.42)');
+  g.addColorStop(0.62, 'rgba(14, 16, 22, 0.16)');
+  g.addColorStop(1, 'rgba(14, 16, 22, 0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
   const tex = new THREE.CanvasTexture(cv);
-  sharedShadowGeo = new THREE.PlaneGeometry(2.3, 2.3);
+  sharedShadowGeo = new THREE.PlaneGeometry(2.26, 2.26);
   sharedShadowGeo.rotateX(-Math.PI * 0.5);
   sharedShadowMat = new THREE.MeshBasicMaterial({
     map: tex,
@@ -76,7 +75,25 @@ function getContactShadowResources() {
   return { geo: sharedShadowGeo, mat: sharedShadowMat };
 }
 
-// Crisp spherical flag generator (1024x512, European-only flags, clean front projection!)
+function clamp01(t) {
+  return t < 0 ? 0 : t > 1 ? 1 : t;
+}
+
+function smoothstep(e0, e1, v) {
+  const t = clamp01((v - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
+}
+
+function mixRGB(a, b, t) {
+  const k = clamp01(t);
+  return [
+    a[0] + (b[0] - a[0]) * k,
+    a[1] + (b[1] - a[1]) * k,
+    a[2] + (b[2] - a[2]) * k
+  ];
+}
+
+// Anti-aliased crisp spherical European-only flag generator (1024x512).
 export function getFlagTexture(code) {
   if (flagTexCache.has(code)) return flagTexCache.get(code);
   const W = 1024;
@@ -88,87 +105,98 @@ export function getFlagTexture(code) {
   const img = ctx.createImageData(W, H);
   const data = img.data;
 
-  // Map equirectangular (u,v) -> direction (x,y,z) where u=0.5 faces +Z (front)
+  const WHITE = [250, 250, 252];
+  const RED_PL = [218, 22, 56];
+  const BLK_DE = [24, 24, 28];
+  const RED_DE = [214, 24, 34];
+  const GLD_DE = [248, 200, 28];
+  const BLU_UA = [0, 91, 187];
+  const YEL_UA = [255, 213, 0];
+  const BLU_CZ = [17, 69, 126];
+  const RED_CZ = [215, 20, 26];
+  const BLU_FR = [0, 85, 164];
+  const RED_FR = [235, 62, 52];
+  const GRN_IT = [0, 146, 70];
+  const RED_IT = [206, 43, 55];
+  const YEL_LT = [253, 185, 19];
+  const GRN_LT = [0, 106, 68];
+  const RED_LT = [193, 39, 45];
+  const BLU_SE = [0, 106, 167];
+  const YEL_SE = [254, 204, 2];
+  const BLU_GB = [1, 33, 105];
+  const RED_GB = [200, 16, 46];
+
+  const aa = 0.012;
+
   for (let py = 0; py < H; py++) {
-    const v = 1 - py / (H - 1); // 0=south pole, 1=north pole
+    const v = 1 - py / (H - 1);
     const lat = (v - 0.5) * Math.PI;
     const cl = Math.cos(lat);
     const y = Math.sin(lat);
     for (let px = 0; px < W; px++) {
       const u = px / (W - 1);
-      const lon = (u - 0.5) * Math.PI * 2; // 0 = front (+Z)
+      const lon = (u - 0.5) * Math.PI * 2;
       const x = Math.sin(lon) * cl;
       const z = Math.cos(lon) * cl;
 
-      let r = 221, g = 12, b = 57;
+      let rgb = RED_PL;
       if (code === 'PL') {
         // Classic Polandball upside-down flag (red top, white bottom)
-        if (y >= 0) { r = 221; g = 12; b = 57; }
-        else { r = 250; g = 250; b = 252; }
+        rgb = mixRGB(WHITE, RED_PL, smoothstep(-aa, aa, y));
       } else if (code === 'DE') {
-        if (y > 0.30) { r = 24; g = 24; b = 28; }
-        else if (y > -0.30) { r = 216; g = 16; b = 20; }
-        else { r = 250; g = 204; b = 21; }
+        rgb = mixRGB(GLD_DE, RED_DE, smoothstep(-0.30 - aa, -0.30 + aa, y));
+        rgb = mixRGB(rgb, BLK_DE, smoothstep(0.30 - aa, 0.30 + aa, y));
       } else if (code === 'UA') {
-        if (y >= 0) { r = 0; g = 91; b = 187; }
-        else { r = 255; g = 213; b = 0; }
+        rgb = mixRGB(YEL_UA, BLU_UA, smoothstep(-aa, aa, y));
       } else if (code === 'LT') {
-        if (y > 0.30) { r = 253; g = 185; b = 19; }
-        else if (y > -0.30) { r = 0; g = 106; b = 68; }
-        else { r = 193; g = 39; b = 45; }
+        rgb = mixRGB(RED_LT, GRN_LT, smoothstep(-0.30 - aa, -0.30 + aa, y));
+        rgb = mixRGB(rgb, YEL_LT, smoothstep(0.30 - aa, 0.30 + aa, y));
       } else if (code === 'CZ') {
-        // Crisp spherical Czech chevron projecting forward from left (-X)
+        const base = mixRGB(RED_CZ, WHITE, smoothstep(-aa, aa, y));
         const tx = Math.sin(lon);
-        const ty = y;
-        if (Math.abs(ty) < (tx < 0.05 ? Math.min(1, (0.05 - tx) * 1.15) : -1) && Math.abs(lon) < Math.PI * 0.55) {
-          r = 17; g = 69; b = 126;
-        } else if (ty >= 0) {
-          r = 250; g = 250; b = 252;
-        } else {
-          r = 215; g = 20; b = 26;
-        }
+        const triDist = (0.05 - tx) * 1.15 - Math.abs(y);
+        const inFront = smoothstep(Math.PI * 0.56, Math.PI * 0.52, Math.abs(lon));
+        const mask = smoothstep(-0.02, 0.02, triDist) * inFront;
+        rgb = mixRGB(base, BLU_CZ, mask);
       } else if (code === 'FR') {
-        if (x < -0.30 && z > -0.45) { r = 0; g = 85; b = 164; }
-        else if (x > 0.30 && z > -0.45) { r = 239; g = 65; b = 53; }
-        else if (Math.abs(x) <= 0.30) { r = 250; g = 250; b = 252; }
-        else if (x < 0) { r = 0; g = 85; b = 164; }
-        else { r = 239; g = 65; b = 53; }
-      } else if (code === 'IT') {
-        if (x < -0.30 && z > -0.45) { r = 0; g = 146; b = 70; }
-        else if (x > 0.30 && z > -0.45) { r = 206; g = 43; b = 55; }
-        else if (Math.abs(x) <= 0.30) { r = 250; g = 250; b = 252; }
-        else if (x < 0) { r = 0; g = 146; b = 70; }
-        else { r = 206; g = 43; b = 55; }
-      } else if (code === 'SE') {
-        const cx = x + 0.16;
-        if (Math.abs(y) < 0.17 || (Math.abs(cx) < 0.17 && z > 0)) {
-          r = 254; g = 204; b = 2;
+        if (z > -0.45) {
+          rgb = mixRGB(WHITE, BLU_FR, smoothstep(-0.30 + aa, -0.30 - aa, x));
+          rgb = mixRGB(rgb, RED_FR, smoothstep(0.30 - aa, 0.30 + aa, x));
         } else {
-          r = 0; g = 106; b = 167;
+          rgb = mixRGB(BLU_FR, RED_FR, smoothstep(-aa, aa, x));
         }
+      } else if (code === 'IT') {
+        if (z > -0.45) {
+          rgb = mixRGB(WHITE, GRN_IT, smoothstep(-0.30 + aa, -0.30 - aa, x));
+          rgb = mixRGB(rgb, RED_IT, smoothstep(0.30 - aa, 0.30 + aa, x));
+        } else {
+          rgb = mixRGB(GRN_IT, RED_IT, smoothstep(-aa, aa, x));
+        }
+      } else if (code === 'SE') {
+        const cx = Math.abs(x + 0.16);
+        const hBar = smoothstep(0.175, 0.155, Math.abs(y));
+        const vBar = smoothstep(0.175, 0.155, cx) * smoothstep(-0.05, 0.05, z);
+        rgb = mixRGB(BLU_SE, YEL_SE, Math.max(hBar, vBar));
       } else if (code === 'GB') {
-        // Crisp Union Jack projected cleanly around the front hemisphere
         const fx = lon / 1.15;
         const fy = lat / 0.85;
         const d1 = Math.abs(fx - fy * 1.15);
         const d2 = Math.abs(fx + fy * 1.15);
-        if (Math.abs(fx) < 0.13 || Math.abs(fy) < 0.15) {
-          r = 200; g = 16; b = 46;
-        } else if (Math.abs(fx) < 0.22 || Math.abs(fy) < 0.26) {
-          r = 250; g = 250; b = 252;
-        } else if ((d1 < 0.10 || d2 < 0.10) && Math.abs(lon) < 1.9) {
-          r = 200; g = 16; b = 46;
-        } else if ((d1 < 0.21 || d2 < 0.21) && Math.abs(lon) < 1.9) {
-          r = 250; g = 250; b = 252;
-        } else {
-          r = 1; g = 33; b = 105;
-        }
+        const inDiag = smoothstep(1.95, 1.85, Math.abs(lon));
+        const diagW = Math.max(smoothstep(0.22, 0.19, d1), smoothstep(0.22, 0.19, d2)) * inDiag;
+        const diagR = Math.max(smoothstep(0.11, 0.085, d1), smoothstep(0.11, 0.085, d2)) * inDiag;
+        const crossW = Math.max(smoothstep(0.23, 0.20, Math.abs(fx)), smoothstep(0.27, 0.24, Math.abs(fy)));
+        const crossR = Math.max(smoothstep(0.14, 0.115, Math.abs(fx)), smoothstep(0.16, 0.135, Math.abs(fy)));
+        rgb = mixRGB(BLU_GB, WHITE, diagW);
+        rgb = mixRGB(rgb, RED_GB, diagR);
+        rgb = mixRGB(rgb, WHITE, crossW);
+        rgb = mixRGB(rgb, RED_GB, crossR);
       }
 
       const idx = (py * W + px) * 4;
-      data[idx] = r;
-      data[idx + 1] = g;
-      data[idx + 2] = b;
+      data[idx] = Math.round(rgb[0]);
+      data[idx + 1] = Math.round(rgb[1]);
+      data[idx + 2] = Math.round(rgb[2]);
       data[idx + 3] = 255;
     }
   }
@@ -180,9 +208,9 @@ export function getFlagTexture(code) {
   return tex;
 }
 
-// Pure 3D eye-only shapes projected onto the front face (+Z) of the sphere — ZERO FX props!
+// Pure 3D eye-only shapes projected smoothly onto the front face (+Z) of the ball.
 function makeEyeShape(expr, side) {
-  const s = side; // -1 left, +1 right
+  const s = side;
   const sh = new THREE.Shape();
   if (expr === 'Blink') {
     sh.moveTo(-0.18, 0.02);
@@ -193,7 +221,7 @@ function makeEyeShape(expr, side) {
   if (expr === 'Joy' || (expr === 'Wink' && s === 1)) {
     sh.moveTo(-0.17, -0.04);
     sh.quadraticCurveTo(0, 0.18, 0.17, -0.04);
-    return { white: null, stroke: sh, arcOnly: true };
+    return { white: null, stroke: sh };
   }
   if (expr === 'Happy' || (expr === 'Wink' && s === -1)) {
     sh.moveTo(-0.18, -0.06);
@@ -224,7 +252,6 @@ function makeEyeShape(expr, side) {
   } else if (expr === 'Shocked') {
     sh.absellipse(0, 0.02, 0.095, 0.095, 0, Math.PI * 2, false, 0);
   } else {
-    // Sleepy
     sh.moveTo(-0.18, 0.06);
     sh.lineTo(0.18, 0.06);
     sh.bezierCurveTo(0.17, -0.11, -0.17, -0.11, -0.18, 0.06);
@@ -237,16 +264,15 @@ function projectToBallSurface(geo, offsetX, offsetY, lift = 0.03) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) + offsetX;
     const y = pos.getY(i) + offsetY;
-    // Project smoothly onto the curved teardrop front (+Z)
     const r2 = Math.min(0.86, x * x + y * y);
-    const zBase = Math.sqrt(Math.max(0.05, 1.0 - r2)) * 1.02 + lift;
-    pos.setXYZ(i, x, y * 0.94 + 0.90, zBase + pos.getZ(i));
+    const zBase = Math.sqrt(Math.max(0.05, 1.0 - r2)) * 1.01 + lift;
+    pos.setXYZ(i, x, y * 0.96 + 0.90, zBase + pos.getZ(i));
   }
   geo.computeVertexNormals();
 }
 
 const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.0, side: THREE.DoubleSide });
-const eyeInkMat = new THREE.MeshBasicMaterial({ color: 0x111116, side: THREE.DoubleSide });
+const eyeInkMat = new THREE.MeshBasicMaterial({ color: 0x16181f, side: THREE.DoubleSide });
 
 function getEyeGroup(expr) {
   if (eyeGroupCache.has(expr)) return eyeGroupCache.get(expr).clone(true);
@@ -256,30 +282,30 @@ function getEyeGroup(expr) {
     const ox = side * 0.255;
     const oy = expr === 'Shocked' ? 0.14 : 0.12;
     if (def.white) {
-      const wGeo = new THREE.ShapeGeometry(def.white, 20);
-      projectToBallSurface(wGeo, ox, oy, 0.042);
+      const wGeo = new THREE.ShapeGeometry(def.white, 22);
+      projectToBallSurface(wGeo, ox, oy, 0.036);
       grp.add(new THREE.Mesh(wGeo, eyeWhiteMat));
 
-      const pts = def.white.getSpacedPoints(36);
+      const pts = def.white.getSpacedPoints(40);
       const curvePts = pts.map((p) => {
         const x = p.x + ox;
         const y = p.y + oy;
-        const z = Math.sqrt(Math.max(0.05, 1.0 - Math.min(0.86, x * x + y * y))) * 1.02 + 0.052;
-        return new THREE.Vector3(x, y * 0.94 + 0.90, z);
+        const z = Math.sqrt(Math.max(0.05, 1.0 - Math.min(0.86, x * x + y * y))) * 1.01 + 0.046;
+        return new THREE.Vector3(x, y * 0.96 + 0.90, z);
       });
       const curve = new THREE.CatmullRomCurve3(curvePts, true);
-      const tube = new THREE.TubeGeometry(curve, 36, 0.022, 6, true);
+      const tube = new THREE.TubeGeometry(curve, 40, 0.020, 6, true);
       grp.add(new THREE.Mesh(tube, eyeInkMat));
     } else if (def.stroke) {
-      const pts = def.stroke.getSpacedPoints(22);
+      const pts = def.stroke.getSpacedPoints(24);
       const curvePts = pts.map((p) => {
         const x = p.x + ox;
         const y = p.y + oy;
-        const z = Math.sqrt(Math.max(0.05, 1.0 - Math.min(0.86, x * x + y * y))) * 1.02 + 0.055;
-        return new THREE.Vector3(x, y * 0.94 + 0.90, z);
+        const z = Math.sqrt(Math.max(0.05, 1.0 - Math.min(0.86, x * x + y * y))) * 1.01 + 0.048;
+        return new THREE.Vector3(x, y * 0.96 + 0.90, z);
       });
       const curve = new THREE.CatmullRomCurve3(curvePts, false);
-      const tube = new THREE.TubeGeometry(curve, 22, 0.030, 6, false);
+      const tube = new THREE.TubeGeometry(curve, 24, 0.028, 6, false);
       grp.add(new THREE.Mesh(tube, eyeInkMat));
     }
   }
@@ -287,143 +313,10 @@ function getEyeGroup(expr) {
   return grp.clone(true);
 }
 
-// 7 Sculpted 3D Countryball Accessories (reused on both player & Boutique pedestals!)
-export function buildAccessoryMesh(acc) {
-  const g = new THREE.Group();
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf4c430, metalness: 0.86, roughness: 0.22 });
-  const inkMat = new THREE.MeshStandardMaterial({ color: 0x1e2026, roughness: 0.65, metalness: 0.15 });
-  const whiteFeather = new THREE.MeshStandardMaterial({ color: 0xfbfaf6, roughness: 0.45 });
-
-  if (acc === 'hussar') {
-    const featherMat = new THREE.MeshStandardMaterial({ color: 0xf6f3ea, roughness: 0.45, metalness: 0.08 });
-    for (const s of [-1, 1]) {
-      const wing = new THREE.Group();
-      const spar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.52, 8), goldMat);
-      spar.position.set(0, 0.74, 0);
-      spar.rotation.z = -s * 0.24;
-      wing.add(spar);
-      for (let i = 0; i < 6; i++) {
-        const len = 0.80 - i * 0.07;
-        const f = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.16, len), featherMat);
-        f.position.set(s * i * 0.065, 0.34 + i * 0.20, -len * 0.5 - 0.04);
-        f.rotation.x = 0.18;
-        wing.add(f);
-        const edge = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.04, len + 0.02), goldMat);
-        edge.position.set(s * i * 0.065, 0.42 + i * 0.20, -len * 0.5 - 0.04);
-        edge.rotation.x = 0.18;
-        wing.add(edge);
-      }
-      wing.position.set(s * 0.52, 0.92, -0.74);
-      wing.rotation.y = s * 0.30;
-      wing.castShadow = true;
-      g.add(wing);
-    }
-  } else if (acc === 'rogat') {
-    const capMat = new THREE.MeshStandardMaterial({ color: 0x3b593c, roughness: 0.78 });
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 0.18, 20), capMat);
-    band.position.y = 1.66;
-    g.add(band);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.20, 0.92), capMat);
-    top.position.set(0, 1.84, -0.02);
-    top.rotation.y = Math.PI * 0.25;
-    top.rotation.x = -0.14;
-    g.add(top);
-    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.04, 16, 1, false, -0.9, 1.8), inkMat);
-    visor.position.set(0, 1.56, 0.36);
-    visor.rotation.x = 0.28;
-    g.add(visor);
-    const eagle = new THREE.Mesh(new THREE.OctahedronGeometry(0.075), goldMat);
-    eagle.position.set(0, 1.72, 0.55);
-    g.add(eagle);
-  } else if (acc === 'plunger') {
-    const cupMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.45 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x450a0a, roughness: 0.65 });
-    const stickMat = new THREE.MeshStandardMaterial({ color: 0xa46c3d, roughness: 0.68 });
-    const cup = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), cupMat);
-    cup.position.y = 1.76;
-    g.add(cup);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.04, 8, 20), rimMat);
-    rim.rotation.x = Math.PI * 0.5;
-    rim.position.y = 1.74;
-    g.add(rim);
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.054, 1.05, 10), stickMat);
-    stick.position.y = 2.40;
-    g.add(stick);
-  } else if (acc === 'beret') {
-    const beretMat = new THREE.MeshStandardMaterial({ color: 0x1d2d63, roughness: 0.8 });
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.52, 0.16, 24), beretMat);
-    disc.position.set(-0.08, 1.66, 0);
-    disc.rotation.z = 0.22;
-    g.add(disc);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.16, 8), beretMat);
-    stem.position.set(-0.14, 1.80, 0);
-    g.add(stem);
-  } else if (acc === 'tophat') {
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.07, 24), inkMat);
-    brim.position.y = 1.64;
-    g.add(brim);
-    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.42, 0.72, 24), inkMat);
-    cyl.position.y = 2.02;
-    g.add(cyl);
-    const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.43, 0.10, 24), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5 }));
-    ribbon.position.y = 1.75;
-    g.add(ribbon);
-    const monocle = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.025, 8, 24), goldMat);
-    monocle.position.set(0.255, 1.02, 0.99);
-    g.add(monocle);
-  } else if (acc === 'pickel') {
-    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.68, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), inkMat);
-    helm.position.y = 1.24;
-    g.add(helm);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.20, 0.12, 12), goldMat);
-    base.position.y = 1.88;
-    g.add(base);
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.48, 12), goldMat);
-    spike.position.y = 2.16;
-    g.add(spike);
-  } else if (acc === 'crown') {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.46, 0.26, 16), goldMat);
-    band.position.y = 1.74;
-    g.add(band);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 6), goldMat);
-      tip.position.set(Math.cos(a) * 0.44, 1.98, Math.sin(a) * 0.44);
-      g.add(tip);
-      const gem = new THREE.Mesh(
-        new THREE.SphereGeometry(0.055, 8, 8),
-        new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xe11d48 : 0x2563eb, emissive: i % 2 === 0 ? 0x6b0b24 : 0x0f2d6b, emissiveIntensity: 0.4, roughness: 0.15 })
-      );
-      gem.position.set(Math.cos(a) * 0.49, 1.76, Math.sin(a) * 0.49);
-      g.add(gem);
-    }
-  }
-  return g;
-}
-
-function buildCoffeeProp() {
-  const g = new THREE.Group();
-  const cupMat = new THREE.MeshStandardMaterial({ color: 0xfaf7f2, roughness: 0.25 });
-  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.8 });
-  const lidMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.4 });
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.34, 14), cupMat);
-  cup.position.y = 0.17;
-  g.add(cup);
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.136, 0.15, 14), sleeveMat);
-  sleeve.position.y = 0.16;
-  g.add(sleeve);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.17, 0.05, 14), lidMat);
-  lid.position.y = 0.36;
-  g.add(lid);
-  g.position.set(0.95, 0.62, 0.48);
-  g.rotation.z = -0.14;
-  return g;
-}
-
 /**
- * Create a complete articulated 3D Countryball entity (body, outline, eyes, accessories, cafe prop, shadow).
+ * Pure, natural stylized 3D Countryball (ZERO glued-on wings, hats, or props).
  */
-export function createCountryball(country = 'PL', expr = 'Happy', acc = '') {
+export function createCountryball(country = 'PL', expr = 'Happy') {
   const root = new THREE.Group();
   const pivot = new THREE.Group();
   root.add(pivot);
@@ -431,30 +324,23 @@ export function createCountryball(country = 'PL', expr = 'Happy', acc = '') {
   const bodyGeo = getBallGeometry();
   const bodyMat = new THREE.MeshPhysicalMaterial({
     map: getFlagTexture(country),
-    roughness: 0.36,
-    metalness: 0.02,
-    clearcoat: 0.46,
-    clearcoatRoughness: 0.24,
-    envMapIntensity: 0.72
+    roughness: 0.34,
+    metalness: 0.01,
+    clearcoat: 0.36,
+    clearcoatRoughness: 0.28,
+    envMapIntensity: 0.65
   });
   const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
   bodyMesh.castShadow = true;
   bodyMesh.receiveShadow = true;
   pivot.add(bodyMesh);
 
-  const outlineMat = new THREE.MeshBasicMaterial({ color: 0x111116, side: THREE.BackSide });
+  const outlineMat = new THREE.MeshBasicMaterial({ color: 0x16181f, side: THREE.BackSide });
   const outlineMesh = new THREE.Mesh(sharedOutlineGeo, outlineMat);
   pivot.add(outlineMesh);
 
   const eyeHolder = new THREE.Group();
   pivot.add(eyeHolder);
-
-  const accHolder = new THREE.Group();
-  pivot.add(accHolder);
-
-  const coffeeProp = buildCoffeeProp();
-  coffeeProp.visible = false;
-  pivot.add(coffeeProp);
 
   const { geo: sGeo, mat: sMat } = getContactShadowResources();
   const shadowDisc = new THREE.Mesh(sGeo, sMat);
@@ -463,7 +349,6 @@ export function createCountryball(country = 'PL', expr = 'Happy', acc = '') {
 
   let curCountry = '';
   let curExpr = '';
-  let curAcc = null;
 
   function setCountry(c) {
     if (c === curCountry) return;
@@ -479,21 +364,8 @@ export function createCountryball(country = 'PL', expr = 'Happy', acc = '') {
     eyeHolder.add(getEyeGroup(e));
   }
 
-  function setAcc(a) {
-    const val = a || '';
-    if (val === curAcc) return;
-    curAcc = val;
-    while (accHolder.children.length) accHolder.remove(accHolder.children[0]);
-    if (val) accHolder.add(buildAccessoryMesh(val));
-  }
-
-  function setCoffee(show) {
-    coffeeProp.visible = Boolean(show);
-  }
-
   setCountry(country);
   setExpr(expr);
-  setAcc(acc);
 
-  return { root, pivot, shadowDisc, setCountry, setExpr, setAcc, setCoffee };
+  return { root, pivot, shadowDisc, setCountry, setExpr };
 }

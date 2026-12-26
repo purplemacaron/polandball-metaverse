@@ -1,10 +1,25 @@
-// Real-player-only metaverse presence & chat sync (BroadcastChannel + Vercel /api/presence).
-// NPCs NEVER use this channel and NEVER emit chat messages.
+// Real-player-only cross-device metaverse sync:
+// 1) Trystero WebRTC P2P (zero-server global multiplayer across devices on Vercel!)
+// 2) BroadcastChannel (instant same-browser multi-tab sync)
+// 3) Vercel /api/presence (serverless fallback with optional Upstash/KV)
+// NPCs NEVER use this network and NEVER speak or show nicknames.
 
-const STORAGE_ID = 'pb_mv_id_v1';
-const STORAGE_NICK = 'pb_mv_nick_v1';
-const STORAGE_COUNTRY = 'pb_mv_country_v1';
+import { joinRoom } from 'trystero';
+
+const STORAGE_ID = 'pb_mv_id_v2';
+const STORAGE_NICK = 'pb_mv_nick_v2';
+const STORAGE_COUNTRY = 'pb_mv_country_v2';
 export const EU_COUNTRIES = ['PL', 'DE', 'CZ', 'FR', 'UA', 'GB', 'IT', 'SE', 'LT'];
+
+function getRoomId() {
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    const raw = (sp.get('room') || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+    return raw || 'warsaw-plaza-v2';
+  } catch {
+    return 'warsaw-plaza-v2';
+  }
+}
 
 function getOrCreateId() {
   try {
@@ -39,36 +54,20 @@ export function saveLocalProfile(nick, country) {
 }
 
 export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
-  const remotePlayers = new Map(); // id -> state + interpolation targets
+  const roomId = getRoomId();
+  const remotePlayers = new Map();
   const seenChatIds = new Set();
-  let apiEnabled = true;
+  const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+  let apiEnabled = !isLocalHost; // Avoid noisy 404 on static vite preview; active on Vercel deployments!
   let apiFailures = 0;
-  let lastSyncMs = 0;
+  let lastApiMs = 0;
+  let lastP2PMs = 0;
   let pendingChat = null;
-
-  let bc = null;
-  try {
-    if (typeof BroadcastChannel !== 'undefined') {
-      bc = new BroadcastChannel('polandball-metaverse');
-      bc.onmessage = (ev) => {
-        const msg = ev.data;
-        if (!msg || msg.id === profile.id) return;
-        if (msg.type === 'state') {
-          upsertRemote(msg.payload);
-        } else if (msg.type === 'chat' && msg.payload) {
-          deliverChat(msg.payload);
-        } else if (msg.type === 'bye') {
-          remotePlayers.delete(msg.id);
-          onRemoteUpdate?.(remotePlayers);
-        }
-      };
-    }
-  } catch {}
 
   function deliverChat(c) {
     if (!c || !c.msgId || seenChatIds.has(c.msgId)) return;
     seenChatIds.add(c.msgId);
-    if (seenChatIds.size > 120) {
+    if (seenChatIds.size > 160) {
       const first = seenChatIds.values().next().value;
       seenChatIds.delete(first);
     }
@@ -80,46 +79,99 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
     const now = performance.now();
     const existing = remotePlayers.get(p.id);
     if (existing) {
-      existing.tx = p.x;
-      existing.ty = p.y;
-      existing.tz = p.z;
-      existing.tyaw = p.yaw;
-      existing.nick = p.nick || existing.nick;
+      existing.tx = Number(p.x) || 0;
+      existing.ty = Number(p.y) || 0;
+      existing.tz = Number(p.z) || 0;
+      existing.tyaw = Number(p.yaw) || 0;
+      existing.nick = String(p.nick || existing.nick).slice(0, 18);
       existing.country = EU_COUNTRIES.includes(p.country) ? p.country : existing.country;
       existing.expr = p.expr || 'Happy';
-      existing.acc = p.acc || '';
       existing.activity = p.activity || '';
       existing.ridingId = p.ridingId || '';
       existing.lastSeen = now;
     } else {
       remotePlayers.set(p.id, {
         id: p.id,
-        nick: p.nick || 'Poland',
+        nick: String(p.nick || 'Poland').slice(0, 18),
         country: EU_COUNTRIES.includes(p.country) ? p.country : 'PL',
-        x: p.x,
-        y: p.y,
-        z: p.z,
-        yaw: p.yaw,
-        tx: p.x,
-        ty: p.y,
-        tz: p.z,
-        tyaw: p.yaw,
+        x: Number(p.x) || 0,
+        y: Number(p.y) || 0,
+        z: Number(p.z) || 0,
+        yaw: Number(p.yaw) || 0,
+        tx: Number(p.x) || 0,
+        ty: Number(p.y) || 0,
+        tz: Number(p.z) || 0,
+        tyaw: Number(p.yaw) || 0,
         expr: p.expr || 'Happy',
-        acc: p.acc || '',
         activity: p.activity || '',
         ridingId: p.ridingId || '',
         lastSeen: now,
         bubbleText: '',
         bubbleTimer: 0,
-        hopPhase: 0,
-        squash: 0,
-        lean: 0,
-        blinkT: 0,
-        nextBlink: 2.5
+        hopPhase: 0
       });
     }
     onRemoteUpdate?.(remotePlayers);
   }
+
+  // 1) Trystero Serverless WebRTC P2P Room (real cross-device multiplayer on live deployments!)
+  let room = null;
+  let userState = null;
+  let chatAction = null;
+  if (!isLocalHost) {
+    try {
+      room = joinRoom({
+        appId: 'purplemacaron/polandball-metaverse',
+        identity: 'none',
+        relayUrls: ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net']
+      }, roomId);
+      userState = room.makeUserState('player', {
+        id: profile.id,
+        nick: profile.nick,
+        country: profile.country,
+        x: 0,
+        y: 0.12,
+        z: 21.8,
+        yaw: 0.25,
+        expr: 'Happy',
+        activity: '',
+        ridingId: ''
+      });
+      userState.onChange((val, ctx) => {
+        if (ctx?.self) return;
+        if (ctx?.removed || !val) {
+          if (val?.id) remotePlayers.delete(val.id);
+          onRemoteUpdate?.(remotePlayers);
+          return;
+        }
+        upsertRemote(val);
+      });
+      chatAction = room.makeAction('chat');
+      chatAction.onMessage((data) => {
+        if (data && data.id !== profile.id) deliverChat(data);
+      });
+    } catch {
+      room = null;
+    }
+  }
+
+  // 2) Instant same-browser BroadcastChannel sync
+  let bc = null;
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      bc = new BroadcastChannel('polandball-metaverse');
+      bc.onmessage = (ev) => {
+        const msg = ev.data;
+        if (!msg || msg.id === profile.id) return;
+        if (msg.type === 'state') upsertRemote(msg.payload);
+        else if (msg.type === 'chat' && msg.payload) deliverChat(msg.payload);
+        else if (msg.type === 'bye') {
+          remotePlayers.delete(msg.id);
+          onRemoteUpdate?.(remotePlayers);
+        }
+      };
+    }
+  } catch {}
 
   function sendChat(text) {
     const clean = String(text || '').trim().slice(0, 80);
@@ -134,9 +186,8 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
       ts: Date.now()
     };
     seenChatIds.add(msgId);
-    try {
-      bc?.postMessage({ type: 'chat', id: profile.id, payload });
-    } catch {}
+    try { bc?.postMessage({ type: 'chat', id: profile.id, payload }); } catch {}
+    try { chatAction?.send(payload)?.catch?.(() => {}); } catch {}
     pendingChat = { text: clean, chatId: msgId };
     return payload;
   }
@@ -151,17 +202,17 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
       z: Number(localState.z.toFixed(2)),
       yaw: Number(localState.yaw.toFixed(2)),
       expr: localState.expr,
-      acc: localState.acc || '',
       activity: localState.activity || '',
       ridingId: localState.ridingId || ''
     };
 
-    // Instant cross-tab BroadcastChannel sync every ~100ms
-    try {
-      bc?.postMessage({ type: 'state', id: profile.id, payload });
-    } catch {}
+    try { bc?.postMessage({ type: 'state', id: profile.id, payload }); } catch {}
 
-    // Prune stale remote players (15s timeout)
+    if (userState && nowMs - lastP2PMs >= 140) {
+      lastP2PMs = nowMs;
+      try { userState.set(payload)?.catch?.(() => {}); } catch {}
+    }
+
     let pruned = false;
     for (const [id, r] of remotePlayers.entries()) {
       if (nowMs - r.lastSeen > 15000) {
@@ -171,10 +222,9 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
     }
     if (pruned) onRemoteUpdate?.(remotePlayers);
 
-    // Serverless Vercel /api/presence polling (~480ms, silent fallback if static host)
     if (!apiEnabled) return;
-    if (!pendingChat && nowMs - lastSyncMs < 480) return;
-    lastSyncMs = nowMs;
+    if (!pendingChat && nowMs - lastApiMs < 650) return;
+    lastApiMs = nowMs;
 
     const chatToSend = pendingChat;
     pendingChat = null;
@@ -183,7 +233,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          chatToSend ? { ...payload, chat: chatToSend.text, chatId: chatToSend.chatId } : payload
+          chatToSend ? { ...payload, room: roomId, chat: chatToSend.text, chatId: chatToSend.chatId } : { ...payload, room: roomId }
         )
       });
       if (!res.ok) {
@@ -207,7 +257,14 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
 
   window.addEventListener('beforeunload', () => {
     try { bc?.postMessage({ type: 'bye', id: profile.id }); } catch {}
+    try { room?.leave?.(); } catch {}
   });
 
-  return { remotePlayers, sync, sendChat };
+  return {
+    roomId,
+    remotePlayers,
+    getPeerCount: () => remotePlayers.size + 1,
+    sync,
+    sendChat
+  };
 }
