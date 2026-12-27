@@ -4,7 +4,7 @@
 
 const TTL_MS = 18000;
 const MAX_CHAT = 24;
-const VALID_EU = new Set(['PL', 'DE', 'CZ', 'FR', 'UA', 'GB', 'IT', 'SE', 'LT']);
+const VALID_COUNTRIES = new Set(['PL', 'CH', 'UN', 'KR', 'US', 'GB', 'FR', 'DE', 'JP', 'CZ', 'IT', 'UA', 'SE', 'CA', 'BR', 'ES']);
 const VALID_EXPR = new Set(['Happy', 'Joy', 'Neutral', 'Angry', 'Sad', 'Shocked', 'Wink', 'Sleepy']);
 const VALID_PROPS = new Set(['', 'tophat_monocle', 'tophat', 'monocle', 'sunglasses', 'baguette', 'plunger', 'beret', 'santa']);
 
@@ -41,7 +41,7 @@ function cleanText(v, maxLen) {
 }
 
 function cleanRoom(v) {
-  return String(v ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'warsaw-plaza-v2';
+  return String(v ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'geneva-plaza-v5';
 }
 
 function num(v, min, max) {
@@ -135,9 +135,9 @@ export default async function handler(req, res) {
     const id = cleanText(body.id, 48);
     if (!id) return res.status(400).json({ ok: false });
 
-    const roomId = cleanRoom(body.room);
-    const country = VALID_EU.has(body.country) ? body.country : 'PL';
-    const nick = cleanText(body.nick, 18) || 'Poland';
+    const roomId = cleanRoom(body.room || req.query?.room);
+    const country = VALID_COUNTRIES.has(body.country) ? body.country : 'PL';
+    const nick = cleanText(body.nick, 18) || '폴란드';
     const expr = VALID_EXPR.has(body.expr) ? body.expr : 'Happy';
     const prop = VALID_PROPS.has(body.prop) ? body.prop : '';
     const activity = cleanText(body.activity || '', 20);
@@ -147,9 +147,9 @@ export default async function handler(req, res) {
       id,
       nick,
       country,
-      x: num(body.x, -90, 90),
+      x: num(body.x, -120, 120),
       y: num(body.y, -2, 30),
-      z: num(body.z, -80, 120),
+      z: num(body.z, -120, 120),
       yaw: num(body.yaw, -100, 100),
       expr,
       prop,

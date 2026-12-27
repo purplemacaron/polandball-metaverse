@@ -1,67 +1,129 @@
-import { EXPR_LIST, PROP_LIST, PROP_META } from './polandball.js';
-import { EU_COUNTRIES } from './network.js';
+import {
+  EXPR_LIST,
+  PROP_LIST,
+  PROP_META,
+  COUNTRY_LIST,
+  COUNTRY_NAMES,
+  NPC_DIALOGUES
+} from './polandball.js';
 import { COLLAB_ARTWORKS } from './world.js';
 
 let faceSvgSeq = 0;
+let flagSvgSeq = 0;
 
 export function makeFaceSVG(expr) {
   let eyes = '';
   if (expr === 'Happy') {
-    eyes = `<path d="M13 25 C13 17 26 17 26 25 Q19.5 22.8 13 25Z" fill="#fff" stroke="#16181f" stroke-width="2.6" stroke-linejoin="round"/>
-            <path d="M30 25 C30 17 43 17 43 25 Q36.5 22.8 30 25Z" fill="#fff" stroke="#16181f" stroke-width="2.6" stroke-linejoin="round"/>`;
+    eyes = `<path d="M13 25 C13 17 26 17 26 25 Q19.5 22.8 13 25Z" fill="#fff" stroke="#16181f" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M30 25 C30 17 43 17 43 25 Q36.5 22.8 30 25Z" fill="#fff" stroke="#16181f" stroke-width="2.4" stroke-linejoin="round"/>`;
   } else if (expr === 'Joy') {
-    eyes = `<path d="M13 24 Q19.5 16 26 24" fill="none" stroke="#16181f" stroke-width="3.6" stroke-linecap="round"/>
-            <path d="M30 24 Q36.5 16 43 24" fill="none" stroke="#16181f" stroke-width="3.6" stroke-linecap="round"/>`;
+    eyes = `<path d="M13 24 Q19.5 16 26 24" fill="none" stroke="#16181f" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M30 24 Q36.5 16 43 24" fill="none" stroke="#16181f" stroke-width="3.4" stroke-linecap="round"/>`;
   } else if (expr === 'Neutral') {
-    eyes = `<ellipse cx="19.5" cy="23.5" rx="6.0" ry="7.2" fill="#fff" stroke="#16181f" stroke-width="2.6"/>
-            <ellipse cx="36.5" cy="23.5" rx="6.0" ry="7.2" fill="#fff" stroke="#16181f" stroke-width="2.6"/>`;
+    eyes = `<ellipse cx="19.5" cy="23.5" rx="6.0" ry="7.2" fill="#fff" stroke="#16181f" stroke-width="2.4"/>
+            <ellipse cx="36.5" cy="23.5" rx="6.0" ry="7.2" fill="#fff" stroke="#16181f" stroke-width="2.4"/>`;
   } else if (expr === 'Angry') {
-    eyes = `<path d="M13 18.5 L26 24 C25.5 29 14.5 29 13 18.5Z" fill="#fff" stroke="#16181f" stroke-width="2.6" stroke-linejoin="round"/>
-            <path d="M43 18.5 L30 24 C30.5 29 41.5 29 43 18.5Z" fill="#fff" stroke="#16181f" stroke-width="2.6" stroke-linejoin="round"/>`;
+    eyes = `<path d="M13 18.5 L26 24 C25.5 29 14.5 29 13 18.5Z" fill="#fff" stroke="#16181f" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M43 18.5 L30 24 C30.5 29 41.5 29 43 18.5Z" fill="#fff" stroke="#16181f" stroke-width="2.4" stroke-linejoin="round"/>`;
   } else if (expr === 'Sad') {
-    eyes = `<path d="M13 24 L26 18.5 C26.5 27.5 14 29 13 24Z" fill="#fff" stroke="#16181f" stroke-width="2.6" stroke-linejoin="round"/>
-            <path d="M43 24 L30 18.5 C29.5 27.5 42 29 43 24Z" fill="#fff" stroke="#16181f" stroke-width="2.6" stroke-linejoin="round"/>`;
+    eyes = `<path d="M13 24 L26 18.5 C26.5 27.5 14 29 13 24Z" fill="#fff" stroke="#16181f" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M43 24 L30 18.5 C29.5 27.5 42 29 43 24Z" fill="#fff" stroke="#16181f" stroke-width="2.4" stroke-linejoin="round"/>`;
   } else if (expr === 'Shocked') {
-    eyes = `<circle cx="20" cy="24" r="3.4" fill="#fff" stroke="#16181f" stroke-width="2.2"/>
-            <circle cx="36" cy="24" r="3.4" fill="#fff" stroke="#16181f" stroke-width="2.2"/>`;
+    eyes = `<circle cx="20" cy="24" r="3.4" fill="#fff" stroke="#16181f" stroke-width="2.1"/>
+            <circle cx="36" cy="24" r="3.4" fill="#fff" stroke="#16181f" stroke-width="2.1"/>`;
   } else if (expr === 'Wink') {
-    eyes = `<path d="M13 25 C13 17 26 17 26 25 Q19.5 22.8 13 25Z" fill="#fff" stroke="#16181f" stroke-width="2.6" stroke-linejoin="round"/>
-            <path d="M30 23 Q36.5 16.5 43 23" fill="none" stroke="#16181f" stroke-width="3.6" stroke-linecap="round"/>`;
+    eyes = `<path d="M13 25 C13 17 26 17 26 25 Q19.5 22.8 13 25Z" fill="#fff" stroke="#16181f" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M30 23 Q36.5 16.5 43 23" fill="none" stroke="#16181f" stroke-width="3.4" stroke-linecap="round"/>`;
   } else {
-    eyes = `<path d="M13 22 L26 22 C26 27.5 13 27.5 13 22Z" fill="#fff" stroke="#16181f" stroke-width="2.6" stroke-linejoin="round"/>
-            <path d="M30 22 L43 22 C43 27.5 30 27.5 30 22Z" fill="#fff" stroke="#16181f" stroke-width="2.6" stroke-linejoin="round"/>`;
+    eyes = `<path d="M13 22 L26 22 C26 27.5 13 27.5 13 22Z" fill="#fff" stroke="#16181f" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M30 22 L43 22 C43 27.5 30 27.5 30 22Z" fill="#fff" stroke="#16181f" stroke-width="2.4" stroke-linejoin="round"/>`;
   }
   const uid = `pb_${expr}_${++faceSvgSeq}`;
+  // Clean outline-free sphere icon
   return `<svg viewBox="0 0 56 56" width="100%" height="100%" style="display:block">
-    <defs><clipPath id="${uid}"><path d="M4 31 C4 12 13 6 28 6 C43 6 52 12 52 31 C52 45 43 50 28 50 C13 50 4 45 4 31Z"/></clipPath></defs>
+    <defs><clipPath id="${uid}"><circle cx="28" cy="28" r="23"/></clipPath></defs>
     <g clip-path="url(#${uid})">
-      <rect x="0" y="0" width="56" height="31" fill="#da1638"/>
-      <rect x="0" y="31" width="56" height="25" fill="#fafafa"/>
-      <ellipse cx="19" cy="13" rx="10" ry="4.5" fill="#fff" opacity="0.22" transform="rotate(-14 19 13)"/>
+      <rect x="0" y="0" width="56" height="29" fill="#d52b1e"/>
+      <rect x="0" y="29" width="56" height="27" fill="#f7f7f7"/>
+      <ellipse cx="19" cy="13" rx="9" ry="4" fill="#fff" opacity="0.22" transform="rotate(-14 19 13)"/>
     </g>
-    <path d="M4 31 C4 12 13 6 28 6 C43 6 52 12 52 31 C52 45 43 50 28 50 C13 50 4 45 4 31Z" fill="none" stroke="#16181f" stroke-width="3.0"/>
     ${eyes}
   </svg>`;
 }
 
+// 16 Geneva International Flag SVGs — crisp, outline-free circular badges
 export function makeMiniFlagSVG(code) {
   let inner = '';
-  if (code === 'PL') inner = `<rect width="20" height="11" fill="#da1638"/><rect y="11" width="20" height="9" fill="#fff"/>`;
-  else if (code === 'DE') inner = `<rect width="20" height="7" fill="#18181b"/><rect y="7" width="20" height="6" fill="#d61822"/><rect y="13" width="20" height="7" fill="#f8c81c"/>`;
-  else if (code === 'CZ') inner = `<rect width="20" height="11" fill="#fff"/><rect y="11" width="20" height="9" fill="#d7141a"/><polygon points="0,0 11,11 0,20" fill="#11457e"/>`;
-  else if (code === 'FR') inner = `<rect width="7" height="20" fill="#0055a4"/><rect x="7" width="6" height="20" fill="#fff"/><rect x="13" width="7" height="20" fill="#eb3e34"/>`;
-  else if (code === 'UA') inner = `<rect width="20" height="11" fill="#005bbb"/><rect y="11" width="20" height="9" fill="#ffd500"/>`;
-  else if (code === 'LT') inner = `<rect width="20" height="7" fill="#fdb913"/><rect y="7" width="20" height="6" fill="#006a44"/><rect y="13" width="20" height="7" fill="#c1272d"/>`;
-  else if (code === 'GB') inner = `<rect width="20" height="20" fill="#012169"/><path d="M0 0L20 20M20 0L0 20" stroke="#fff" stroke-width="3.2"/><path d="M0 0L20 20M20 0L0 20" stroke="#c8102e" stroke-width="1.2"/><path d="M10 0V20M0 10H20" stroke="#fff" stroke-width="4.6"/><path d="M10 0V20M0 10H20" stroke="#c8102e" stroke-width="2.6"/>`;
-  else if (code === 'IT') inner = `<rect width="7" height="20" fill="#009246"/><rect x="7" width="6" height="20" fill="#fff"/><rect x="13" width="7" height="20" fill="#ce2b37"/>`;
-  else if (code === 'SE') inner = `<rect width="20" height="20" fill="#006aa7"/><rect x="6" width="3.5" height="20" fill="#fecc02"/><rect y="8.25" width="20" height="3.5" fill="#fecc02"/>`;
-  const cid = `fl_${code}_${Math.floor(Math.random() * 1e7)}`;
-  return `<svg class="mini-flag" viewBox="0 0 20 20"><defs><clipPath id="${cid}"><circle cx="10" cy="10" r="9"/></clipPath></defs><g clip-path="url(#${cid})">${inner}</g><circle cx="10" cy="10" r="9" fill="none" stroke="rgba(22,24,31,0.65)" stroke-width="1.2"/></svg>`;
+  if (code === 'PL') {
+    inner = `<rect width="20" height="10.5" fill="#d52b1e"/><rect y="10.5" width="20" height="9.5" fill="#f8fafc"/>`;
+  } else if (code === 'CH') {
+    inner = `<rect width="20" height="20" fill="#d52b1e"/><rect x="8" y="4.2" width="4" height="11.6" fill="#fff"/><rect x="4.2" y="8" width="11.6" height="4" fill="#fff"/>`;
+  } else if (code === 'UN') {
+    inner = `<rect width="20" height="20" fill="#4b92db"/>
+      <circle cx="10" cy="10" r="4.8" fill="none" stroke="#fff" stroke-width="1.05"/>
+      <circle cx="10" cy="10" r="2.2" fill="none" stroke="#fff" stroke-width="0.9"/>
+      <line x1="10" y1="5.2" x2="10" y2="14.8" stroke="#fff" stroke-width="0.85"/>
+      <line x1="5.2" y1="10" x2="14.8" y2="10" stroke="#fff" stroke-width="0.85"/>
+      <path d="M4.2 13.4 A7.0 7.0 0 0 0 15.8 13.4" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round"/>`;
+  } else if (code === 'KR') {
+    inner = `<rect width="20" height="20" fill="#fff"/>
+      <path d="M6.2 10 A3.8 3.8 0 0 1 13.8 10 A1.9 1.9 0 0 1 10 10 A1.9 1.9 0 0 0 6.2 10Z" fill="#cd2e3a"/>
+      <path d="M13.8 10 A3.8 3.8 0 0 1 6.2 10 A1.9 1.9 0 0 1 10 10 A1.9 1.9 0 0 0 13.8 10Z" fill="#0047a0"/>
+      <line x1="3.4" y1="6.4" x2="5.6" y2="4.2" stroke="#18181b" stroke-width="1.2"/>
+      <line x1="14.4" y1="4.2" x2="16.6" y2="6.4" stroke="#18181b" stroke-width="1.2"/>
+      <line x1="3.4" y1="13.6" x2="5.6" y2="15.8" stroke="#18181b" stroke-width="1.2"/>
+      <line x1="14.4" y1="15.8" x2="16.6" y2="13.6" stroke="#18181b" stroke-width="1.2"/>`;
+  } else if (code === 'US') {
+    inner = `<rect width="20" height="20" fill="#fff"/>
+      <rect y="0" width="20" height="2.2" fill="#b22234"/>
+      <rect y="4.2" width="20" height="2.2" fill="#b22234"/>
+      <rect y="8.4" width="20" height="2.2" fill="#b22234"/>
+      <rect y="12.6" width="20" height="2.2" fill="#b22234"/>
+      <rect y="16.8" width="20" height="2.4" fill="#b22234"/>
+      <rect width="10.2" height="10.6" fill="#3c3b6e"/>
+      <circle cx="3.2" cy="3.3" r="0.8" fill="#fff"/><circle cx="6.8" cy="3.3" r="0.8" fill="#fff"/>
+      <circle cx="5.0" cy="5.5" r="0.8" fill="#fff"/>
+      <circle cx="3.2" cy="7.7" r="0.8" fill="#fff"/><circle cx="6.8" cy="7.7" r="0.8" fill="#fff"/>`;
+  } else if (code === 'GB') {
+    inner = `<rect width="20" height="20" fill="#012169"/>
+      <path d="M0 0L20 20M20 0L0 20" stroke="#fff" stroke-width="3.2"/>
+      <path d="M0 0L20 20M20 0L0 20" stroke="#c8102e" stroke-width="1.2"/>
+      <path d="M10 0V20M0 10H20" stroke="#fff" stroke-width="4.6"/>
+      <path d="M10 0V20M0 10H20" stroke="#c8102e" stroke-width="2.6"/>`;
+  } else if (code === 'FR') {
+    inner = `<rect width="6.7" height="20" fill="#0055a4"/><rect x="6.7" width="6.6" height="20" fill="#fff"/><rect x="13.3" width="6.7" height="20" fill="#ef4135"/>`;
+  } else if (code === 'DE') {
+    inner = `<rect width="20" height="6.7" fill="#18181b"/><rect y="6.7" width="20" height="6.6" fill="#dd0000"/><rect y="13.3" width="20" height="6.7" fill="#ffce00"/>`;
+  } else if (code === 'JP') {
+    inner = `<rect width="20" height="20" fill="#fff"/><circle cx="10" cy="10" r="4.6" fill="#bc002d"/>`;
+  } else if (code === 'CZ') {
+    inner = `<rect width="20" height="10" fill="#fff"/><rect y="10" width="20" height="10" fill="#d7141a"/><polygon points="0,0 10.5,10 0,20" fill="#11457e"/>`;
+  } else if (code === 'IT') {
+    inner = `<rect width="6.7" height="20" fill="#009246"/><rect x="6.7" width="6.6" height="20" fill="#fff"/><rect x="13.3" width="6.7" height="20" fill="#ce2b37"/>`;
+  } else if (code === 'UA') {
+    inner = `<rect width="20" height="10" fill="#005bbb"/><rect y="10" width="20" height="10" fill="#ffd500"/>`;
+  } else if (code === 'SE') {
+    inner = `<rect width="20" height="20" fill="#006aa7"/><rect x="6" width="3.5" height="20" fill="#fecc02"/><rect y="8.25" width="20" height="3.5" fill="#fecc02"/>`;
+  } else if (code === 'CA') {
+    inner = `<rect width="5.2" height="20" fill="#d80621"/><rect x="5.2" width="9.6" height="20" fill="#fff"/><rect x="14.8" width="5.2" height="20" fill="#d80621"/>
+      <polygon points="10,5.2 11.1,8.2 13.4,7.6 12.2,10.2 13.5,11.6 10.7,11.6 10.7,14.5 9.3,14.5 9.3,11.6 6.5,11.6 7.8,10.2 6.6,7.6 8.9,8.2" fill="#d80621"/>`;
+  } else if (code === 'BR') {
+    inner = `<rect width="20" height="20" fill="#009c3b"/><polygon points="10,3.2 17.6,10 10,16.8 2.4,10" fill="#ffdf00"/><circle cx="10" cy="10" r="3.4" fill="#002776"/><path d="M7.0 9.4 Q10 8.5 13.0 10.7" fill="none" stroke="#fff" stroke-width="0.9"/>`;
+  } else if (code === 'ES') {
+    inner = `<rect width="20" height="5" fill="#aa151b"/><rect y="5" width="20" height="10" fill="#f1bf00"/><rect y="15" width="20" height="5" fill="#aa151b"/><rect x="5.2" y="7.5" width="2.8" height="4.8" rx="0.8" fill="#aa151b"/>`;
+  } else {
+    inner = `<rect width="20" height="10.5" fill="#d52b1e"/><rect y="10.5" width="20" height="9.5" fill="#f8fafc"/>`;
+  }
+  const cid = `fl_${code}_${++flagSvgSeq}`;
+  return `<svg class="mini-flag" viewBox="0 0 20 20"><defs><clipPath id="${cid}"><circle cx="10" cy="10" r="9.5"/></clipPath></defs><g clip-path="url(#${cid})">${inner}</g></svg>`;
 }
 
 export const ACTION_SVGS = {
   car:      `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2l.6-2.4A2 2 0 0 0 19.7 12H4.3a2 2 0 0 0-1.9 2.6L3 17h2"/><path d="M5 12l1.8-4.5A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.5L19 12"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg>`,
   exit:     `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
+  talk:     `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/></svg>`,
+  game:     `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="18" cy="13" r="1"/></svg>`,
+  race:     `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>`,
   coffee:   `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>`,
   music:    `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
   piano:    `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
@@ -79,20 +141,29 @@ export const ACTION_SVGS = {
 };
 
 const LORE_RULES = [
-  { badge: '작화', title: '1. 원 툴·직선 툴 금지', text: '컨트리볼은 마우스·펜 손그림의 맛이 핵심입니다. 원 그리기 도구나 직선 도구, 복사-붙여넣기 국기는 금지됩니다.' },
-  { badge: '작화', title: '2. 입·팔·다리·동공 금지', text: '표정은 순수하게 눈의 모양만으로 표현합니다. 입, 손발, 눈동자(동공)는 전통 폴란드볼 규칙상 사용하지 않습니다.' },
-  { badge: '고증', title: '3. 폴란드 역국기 & 정석 소품', text: '폴란드는 항상 빨간색이 위, 흰색이 아래인 역국기로 그립니다. 영국은 실크헷+단안경, 프랑스는 베레모·바게트 등 정석 소품을 활용합니다.' },
+  { badge: '작화', title: '1. 원 툴·직선 툴 금지', text: '마우스·펜 손그림 특유의 개성을 살리는 것이 핵심입니다. 원 그리기 도구나 직선 도구, 복사-붙여넣기 국기는 금지됩니다.' },
+  { badge: '작화', title: '2. 입·팔·다리·동공 금지', text: '표정은 순수하게 눈의 모양만으로 표현합니다. 입, 손발, 눈동자(동공)는 전통 규칙상 사용하지 않습니다.' },
+  { badge: '고증', title: '3. 폴란드 역국기 & 정석 소품', text: '폴란드는 항상 빨간색이 위, 흰색이 아래인 역국기로 표현합니다. 영국은 실크헷+단안경, 미국은 선글라스, 프랑스는 베레모·바게트 등 정석 소품을 활용합니다.' },
   { badge: '매너', title: '4. 친목·분란·저격 금지', text: '특정 유저 친목질, 정치·지역 분란, 타 작가 저격은 금지되며 상호 존중 속에서 자유롭게 창작·합작을 즐깁니다.' },
   { badge: '창작', title: '5. 과도한 도배·무단 전재 금지', text: '출처 없는 무단 전재와 중복 도배를 삼가고, 합작·이벤트에는 정해진 양식과 기한을 지켜 참여합니다.' }
 ];
 
 const LORE_CHRONICLES = [
   { badge: '태동기', title: '초대 주딱 SGSG & 채널 개설', text: '아카라이브 컨트리볼 채널이 문을 열고, 초대 주딱 SGSG 시절부터 기본 규정과 채널 위키, 창작 문화의 기틀이 세워졌습니다.' },
-  { badge: '2022–2023', title: '신년 세계지도 합작 & 1주1국', text: '유저들이 각자 맡은 나라의 컨트리볼을 손그림으로 모아 대형 세계지도를 완성하는 신년 합작과 1주1국 챌린지가 채널 대표 전통으로 자리 잡았습니다.' },
+  { badge: '2022–2023', title: '신년 세계지도 합작 & 1주1국', text: '유저들이 각자 맡은 나라를 손그림으로 모아 대형 세계지도를 완성하는 신년 합작과 1주1국 챌린지가 대표 전통으로 자리 잡았습니다.' },
   { badge: '명예', title: '명예의 전당 & SHOW ME THE BALL', text: '우수 만화와 고증 작품을 기리는 명예의 전당이 구축되었고, 창작 토너먼트 SHOW ME THE BALL 등 참여형 축제가 열렸습니다.' },
-  { badge: '2024', title: '2024 세계지도·지자체 합작', text: '대륙별 깨알 디테일이 대폭 늘어난 2024 신년 세계지도 합작과 국내·해외 지자체볼 합작, 채널 위키·컨볼콘 프로젝트가 이어졌습니다.' },
-  { badge: '2025', title: '2025 POLANDBALL WORLD MAP', text: '더 다채로운 화풍과 밈, 고증이 어우러진 2025 최신 세계지도 합작까지 완성되며 채널의 역사가 계속 쓰이고 있습니다.' }
+  { badge: '2024', title: '2024 세계지도 합작 & 위키 프로젝트', text: '대륙별 깨알 디테일이 대폭 늘어난 2024 신년 세계지도 합작과 국내·해외 지역 합작, 채널 위키 프로젝트가 이어졌습니다.' },
+  { badge: '2025', title: '2025 세계지도 합작 & 제네바 광장', text: '더 다채로운 화풍과 고증이 어우러진 2025 최신 세계지도 합작까지 완성되며 세계 각국이 모이는 제네바 광장에서 역사가 계속 쓰이고 있습니다.' }
 ];
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
 export function createUI({
   profile,
@@ -105,7 +176,9 @@ export function createUI({
   onToggleOverview,
   onToggleMapZoom,
   onToggleBgm,
-  onPianoNote
+  onPianoNote,
+  onCancelRace,
+  onSound
 }) {
   const hubDrawer = document.getElementById('hub-drawer');
   const btnHub = document.getElementById('btn-hub');
@@ -121,13 +194,26 @@ export function createUI({
   const btnNickSave = document.getElementById('btn-nick-save');
   const btnShareRoom = document.getElementById('btn-share-room');
   const flagPreview = document.getElementById('profile-flag-preview');
-  const countryGrid = document.getElementById('country-grid');
-  const propGrid = document.getElementById('prop-grid');
+  const peerCountLabel = document.getElementById('peer-count-label');
   const iconMapZoom = document.getElementById('icon-map-zoom');
   const btnAction = document.getElementById('btn-action');
   const nameLayer = document.getElementById('name-layer');
   const bubbleLayer = document.getElementById('bubble-layer');
   const pianoBar = document.getElementById('piano-bar');
+
+  // Race HUD
+  const raceHud = document.getElementById('race-hud');
+  const raceStatus = document.getElementById('race-status');
+  const raceTimer = document.getElementById('race-timer');
+  const btnRaceCancel = document.getElementById('btn-race-cancel');
+
+  // NPC Dialogue Bar
+  const npcDlg = document.getElementById('npc-dialogue');
+  const npcDlgFlag = document.getElementById('npc-dlg-flag');
+  const npcDlgName = document.getElementById('npc-dlg-name');
+  const npcDlgText = document.getElementById('npc-dlg-text');
+  const npcDlgNext = document.getElementById('npc-dlg-next');
+  const npcDlgClose = document.getElementById('npc-dlg-close');
 
   // Modals
   const artViewer = document.getElementById('art-viewer');
@@ -148,6 +234,22 @@ export function createUI({
   const doodleSize = document.getElementById('doodle-size');
   const doodleClear = document.getElementById('doodle-clear');
 
+  const atelierModal = document.getElementById('atelier-modal');
+  const atelierCountryGrid = document.getElementById('atelier-country-grid');
+  const atelierPropGrid = document.getElementById('atelier-prop-grid');
+
+  const quizModal = document.getElementById('quiz-modal');
+  const quizProgress = document.getElementById('quiz-progress');
+  const quizScoreEl = document.getElementById('quiz-score');
+  const quizFlagBox = document.getElementById('quiz-flag-box');
+  const quizFeedback = document.getElementById('quiz-feedback');
+  const quizOptions = document.getElementById('quiz-options');
+
+  const memoryModal = document.getElementById('memory-modal');
+  const memMovesEl = document.getElementById('mem-moves');
+  const memBestEl = document.getElementById('mem-best');
+  const memGrid = document.getElementById('memory-grid');
+
   const tabs = {
     emote: document.getElementById('tab-emote'),
     chat: document.getElementById('tab-chat'),
@@ -158,6 +260,7 @@ export function createUI({
   let hubTab = 'emote';
   let lastActionKey = '';
   let nickComposing = false;
+  let activeNpc = null;
 
   // --- BGM Mute Icon Button ---
   function setBgmMutedUI(muted) {
@@ -194,55 +297,32 @@ export function createUI({
     paneEmote.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.expr === expr));
   }
 
-  // --- Profile: Country Flag + Props + Korean IME Nickname ---
+  // --- Simplified Settings Tab ONLY (Nickname, View, Map Zoom, Share, Peer Count) ---
+  // Country & Costume switching is strictly inside Saint-Pierre Atelier (#atelier-modal)!
   nickInput.value = profile.nick;
   flagPreview.innerHTML = makeMiniFlagSVG(profile.country);
-  EU_COUNTRIES.forEach((code) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.country = code;
-    b.className = 'country-chip' + (code === profile.country ? ' active' : '');
-    b.innerHTML = makeMiniFlagSVG(code);
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      flagPreview.innerHTML = makeMiniFlagSVG(code);
-      countryGrid.querySelectorAll('button').forEach((el) => el.classList.toggle('active', el.dataset.country === code));
-      const cleanNick = nickInput.value.trim().slice(0, 18) || 'Poland';
-      onProfileChange(cleanNick, code);
-      // Authentic UK canon: auto-equip top hat + monocle if currently wearing no prop
-      if (code === 'GB' && !profile.prop) {
-        setPropUI('tophat_monocle');
-        onPropChange?.('tophat_monocle');
-      }
-    });
-    countryGrid.appendChild(b);
-  });
 
-  function setPropUI(propId) {
-    propGrid.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.prop === (propId || '')));
+  function setCountryUI(code) {
+    flagPreview.innerHTML = makeMiniFlagSVG(code);
+    atelierCountryGrid.querySelectorAll('button').forEach((el) => {
+      el.classList.toggle('active', el.dataset.country === code);
+    });
   }
 
-  PROP_LIST.forEach((propId) => {
-    const meta = PROP_META[propId];
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.prop = propId;
-    b.title = meta.label;
-    b.setAttribute('aria-label', meta.label);
-    b.className = 'prop-chip' + ((profile.prop || '') === propId ? ' active' : '');
-    b.textContent = meta.emoji;
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setPropUI(propId);
-      onPropChange?.(propId);
+  function setPropUI(propId) {
+    atelierPropGrid.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.prop === (propId || ''));
     });
-    propGrid.appendChild(b);
-  });
+  }
+
+  function setPeerCount(n) {
+    if (peerCountLabel) peerCountLabel.textContent = `접속 중 ${Math.max(1, n)}명`;
+  }
 
   function commitNick(applyFallback = false) {
     const raw = nickInput.value.trim().slice(0, 18);
     if (!raw && !applyFallback) return;
-    const nextNick = raw || 'Poland';
+    const nextNick = raw || COUNTRY_NAMES[profile.country] || '폴란드';
     if (applyFallback && !raw) nickInput.value = nextNick;
     onProfileChange(nextNick, profile.country);
     btnNickSave.classList.add('saved');
@@ -267,7 +347,7 @@ export function createUI({
   btnShareRoom.addEventListener('click', (e) => {
     e.stopPropagation();
     const url = new URL(window.location.href);
-    url.searchParams.set('room', roomId || 'countryball-ch-v3');
+    url.searchParams.set('room', roomId || 'geneva-plaza-v5');
     navigator.clipboard?.writeText(url.toString()).catch(() => {});
     btnShareRoom.classList.add('copied');
     setTimeout(() => btnShareRoom.classList.remove('copied'), 1200);
@@ -363,6 +443,72 @@ export function createUI({
       : `<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6M8 11h6"/>`;
   });
 
+  // --- Race HUD ---
+  btnRaceCancel.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onCancelRace?.();
+  });
+  function updateRaceHud(rs) {
+    if (!rs) return;
+    if (rs.active) {
+      raceHud.classList.remove('hidden');
+      raceStatus.textContent = `체크포인트 ${rs.idx}/${rs.total}`;
+      raceTimer.textContent = `${rs.elapsed.toFixed(1)}s`;
+      btnRaceCancel.style.display = 'inline-flex';
+    } else if (rs.finishFlash > 0) {
+      raceHud.classList.remove('hidden');
+      const bestStr = rs.best ? ` · 최고 ${rs.best.toFixed(1)}s` : '';
+      raceStatus.textContent = `완주!${bestStr}`;
+      raceTimer.textContent = `${rs.lastFinish.toFixed(1)}s`;
+      btnRaceCancel.style.display = 'none';
+    } else {
+      raceHud.classList.add('hidden');
+    }
+  }
+
+  // --- NPC Dialogue Bar (Pure Country Names ONLY — ZERO ~공/~볼!) ---
+  function renderNpcLine() {
+    if (!activeNpc) return;
+    const lines = NPC_DIALOGUES[activeNpc.country] || ['제네바 광장에서 만나 반가워요!'];
+    const idx = (activeNpc.dlgIdx || 0) % lines.length;
+    npcDlgFlag.innerHTML = makeMiniFlagSVG(activeNpc.country);
+    npcDlgName.textContent = COUNTRY_NAMES[activeNpc.country] || activeNpc.country;
+    npcDlgText.textContent = lines[idx];
+    npcDlgNext.textContent = idx + 1 < lines.length ? '다음 대화 (E)' : '대화 마치기 (E)';
+  }
+  function openNpcDialogue(npc) {
+    closeHub();
+    closeModals();
+    activeNpc = npc;
+    activeNpc.dlgIdx = 0;
+    activeNpc.talkFreeze = 8.0;
+    renderNpcLine();
+    npcDlg.classList.remove('hidden');
+    onSound?.(523.25, 0.14);
+  }
+  function advanceNpcDialogue() {
+    if (!activeNpc) return;
+    const lines = NPC_DIALOGUES[activeNpc.country] || ['제네바 광장에서 만나 반가워요!'];
+    activeNpc.dlgIdx = (activeNpc.dlgIdx || 0) + 1;
+    if (activeNpc.dlgIdx >= lines.length) {
+      closeNpcDialogue();
+      return;
+    }
+    activeNpc.talkFreeze = 8.0;
+    renderNpcLine();
+    onSound?.(587.33, 0.12);
+  }
+  function closeNpcDialogue() {
+    if (activeNpc) activeNpc.talkFreeze = 0.6;
+    activeNpc = null;
+    npcDlg.classList.add('hidden');
+  }
+  function isDialogueOpen() {
+    return !npcDlg.classList.contains('hidden');
+  }
+  npcDlgNext.addEventListener('click', (e) => { e.stopPropagation(); advanceNpcDialogue(); });
+  npcDlgClose.addEventListener('click', (e) => { e.stopPropagation(); closeNpcDialogue(); });
+
   // --- Modal 1: Precision Full-Viewport World Map Collaboration Lightbox ---
   const artZoomPct = document.getElementById('art-zoom-pct');
   let artScale = 1, artPanX = 0, artPanY = 0;
@@ -415,6 +561,7 @@ export function createUI({
   }
   function openArtViewer(artId = '2025') {
     closeHub();
+    closeNpcDialogue();
     selectArt(artId);
     artViewer.classList.remove('hidden');
   }
@@ -475,7 +622,7 @@ export function createUI({
   artStage.addEventListener('pointerup', endArtPtr);
   artStage.addEventListener('pointercancel', endArtPtr);
 
-  // --- Modal 2: ArcaLive Countryball Channel Rules & Chronicles ---
+  // --- Modal 2: Geneva Archives Rules & Chronicles ---
   function renderLore(tab = 'rules') {
     loreTabRules.classList.toggle('active', tab === 'rules');
     loreTabChron.classList.toggle('active', tab === 'chronicles');
@@ -488,6 +635,7 @@ export function createUI({
   }
   function openLoreModal(tab = 'rules') {
     closeHub();
+    closeNpcDialogue();
     renderLore(tab);
     loreModal.classList.remove('hidden');
   }
@@ -498,7 +646,7 @@ export function createUI({
 
   // --- Modal 3: Live 3D Studio Doodle Pad ---
   const padCtx = doodlePad.getContext('2d');
-  const palette = ['#18181b', '#da1638', '#2563eb', '#facc15', '#16a34a', '#faf6ee'];
+  const palette = ['#18181b', '#d52b1e', '#2563eb', '#facc15', '#16a34a', '#faf7f0'];
   let brushCol = palette[0];
   let drawing = false, lastDX = 0, lastDY = 0;
 
@@ -554,7 +702,7 @@ export function createUI({
   });
   doodlePad.addEventListener('pointerup', () => { drawing = false; });
   doodleClear.addEventListener('click', () => {
-    padCtx.fillStyle = '#faf6ee';
+    padCtx.fillStyle = '#faf7f0';
     padCtx.fillRect(0, 0, doodlePad.width, doodlePad.height);
     syncWorldFromPad();
   });
@@ -562,20 +710,245 @@ export function createUI({
   doodleModal.addEventListener('click', (e) => { if (e.target === doodleModal) doodleModal.classList.add('hidden'); });
   function openDoodleModal() {
     closeHub();
+    closeNpcDialogue();
     syncPadFromWorld();
     doodleModal.classList.remove('hidden');
   }
+
+  // --- Modal 4: Saint-Pierre Atelier Country & Costume Fitting Room ---
+  COUNTRY_LIST.forEach((code) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.country = code;
+    b.className = 'atelier-choice' + (code === profile.country ? ' active' : '');
+    b.innerHTML = `${makeMiniFlagSVG(code)}<span>${COUNTRY_NAMES[code]}</span>`;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setCountryUI(code);
+      const cleanNick = nickInput.value.trim().slice(0, 18) || COUNTRY_NAMES[code];
+      onProfileChange(cleanNick, code);
+      // Authentic UK canon: auto-equip top hat + monocle if currently wearing no prop
+      if (code === 'GB' && !profile.prop) {
+        setPropUI('tophat_monocle');
+        onPropChange?.('tophat_monocle');
+      }
+      onSound?.(659.25, 0.14);
+    });
+    atelierCountryGrid.appendChild(b);
+  });
+
+  PROP_LIST.forEach((propId) => {
+    const meta = PROP_META[propId];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.prop = propId;
+    b.className = 'atelier-choice' + ((profile.prop || '') === propId ? ' active' : '');
+    b.innerHTML = `<span>${meta.emoji}</span><span>${meta.label}</span>`;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPropUI(propId);
+      onPropChange?.(propId);
+      onSound?.(783.99, 0.14);
+    });
+    atelierPropGrid.appendChild(b);
+  });
+
+  function openAtelierModal() {
+    closeHub();
+    closeNpcDialogue();
+    setCountryUI(profile.country);
+    setPropUI(profile.prop);
+    atelierModal.classList.remove('hidden');
+  }
+  document.getElementById('atelier-close').addEventListener('click', () => atelierModal.classList.add('hidden'));
+  atelierModal.addEventListener('click', (e) => { if (e.target === atelierModal) atelierModal.classList.add('hidden'); });
+
+  // --- Modal 5: Mini-Game 1 — World Flag Quiz (10 Rounds) ---
+  let quizOrder = [];
+  let quizRound = 0;
+  let quizScore = 0;
+  let quizLocked = false;
+
+  function startQuizGame() {
+    quizOrder = shuffle(COUNTRY_LIST).slice(0, 10);
+    quizRound = 0;
+    quizScore = 0;
+    quizLocked = false;
+    renderQuizRound();
+  }
+
+  function renderQuizRound() {
+    if (quizRound >= quizOrder.length) {
+      quizProgress.textContent = `완료`;
+      quizScoreEl.textContent = `점수 ${quizScore} / ${quizOrder.length}`;
+      quizFlagBox.innerHTML = makeMiniFlagSVG('UN');
+      quizFeedback.textContent = quizScore >= 9
+        ? `완벽해요! ${quizScore}/${quizOrder.length}점 · 제네바 외교관 등급`
+        : `퀴즈 종료! ${quizScore}/${quizOrder.length}점을 기록했습니다.`;
+      quizOptions.innerHTML = '';
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'quiz-opt-btn';
+      again.style.gridColumn = 'span 2';
+      again.textContent = '다시 도전하기';
+      again.addEventListener('click', () => startQuizGame());
+      quizOptions.appendChild(again);
+      return;
+    }
+    quizLocked = false;
+    const answer = quizOrder[quizRound];
+    quizProgress.textContent = `${quizRound + 1} / ${quizOrder.length}`;
+    quizScoreEl.textContent = `점수 ${quizScore}`;
+    quizFlagBox.innerHTML = makeMiniFlagSVG(answer);
+    quizFeedback.textContent = '이 국기의 국가 이름을 선택하세요';
+
+    const distractors = shuffle(COUNTRY_LIST.filter((c) => c !== answer)).slice(0, 3);
+    const choices = shuffle([answer, ...distractors]);
+    quizOptions.innerHTML = '';
+    choices.forEach((code) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'quiz-opt-btn';
+      btn.textContent = COUNTRY_NAMES[code];
+      btn.addEventListener('click', () => {
+        if (quizLocked) return;
+        quizLocked = true;
+        if (code === answer) {
+          quizScore++;
+          btn.classList.add('correct');
+          quizFeedback.textContent = `정답! ${COUNTRY_NAMES[answer]}`;
+          onSound?.(783.99, 0.18);
+        } else {
+          btn.classList.add('wrong');
+          quizOptions.querySelectorAll('button').forEach((b) => {
+            if (b.textContent === COUNTRY_NAMES[answer]) b.classList.add('correct');
+          });
+          quizFeedback.textContent = `아쉬워요! 정답은 ${COUNTRY_NAMES[answer]}`;
+          onSound?.(220, 0.22);
+        }
+        quizScoreEl.textContent = `점수 ${quizScore}`;
+        setTimeout(() => {
+          quizRound++;
+          renderQuizRound();
+        }, 780);
+      });
+      quizOptions.appendChild(btn);
+    });
+  }
+
+  function openQuizModal() {
+    closeHub();
+    closeNpcDialogue();
+    startQuizGame();
+    quizModal.classList.remove('hidden');
+  }
+  document.getElementById('quiz-close').addEventListener('click', () => quizModal.classList.add('hidden'));
+  quizModal.addEventListener('click', (e) => { if (e.target === quizModal) quizModal.classList.add('hidden'); });
+
+  // --- Modal 6: Mini-Game 2 — Flag Memory Card Match (6 Pairs / 12 Cards) ---
+  const MEM_BEST_KEY = 'pb_mv_mem_best_v5';
+  let memBest = 0;
+  try { memBest = Number(localStorage.getItem(MEM_BEST_KEY)) || 0; } catch {}
+  let memDeck = [];
+  let memFlipped = [];
+  let memMoves = 0;
+  let memMatched = 0;
+  let memBusy = false;
+
+  function updateMemStats() {
+    memMovesEl.textContent = `시도 ${memMoves}`;
+    memBestEl.textContent = memBest ? `최고 ${memBest}회` : '최고 -';
+  }
+
+  function startMemoryGame() {
+    const picks = shuffle(COUNTRY_LIST).slice(0, 6);
+    memDeck = shuffle([...picks, ...picks]).map((code, idx) => ({ idx, code, flipped: false, matched: false }));
+    memFlipped = [];
+    memMoves = 0;
+    memMatched = 0;
+    memBusy = false;
+    updateMemStats();
+    renderMemoryGrid();
+  }
+
+  function renderMemoryGrid() {
+    memGrid.innerHTML = '';
+    memDeck.forEach((card) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mem-card' + (card.matched ? ' matched' : card.flipped ? ' flipped' : '');
+      if (card.flipped || card.matched) {
+        btn.innerHTML = `${makeMiniFlagSVG(card.code)}<span>${COUNTRY_NAMES[card.code]}</span>`;
+      } else {
+        btn.innerHTML = `<span style="font-size:18px;opacity:0.45">?</span>`;
+      }
+      btn.addEventListener('click', () => {
+        if (memBusy || card.flipped || card.matched) return;
+        card.flipped = true;
+        memFlipped.push(card);
+        onSound?.(523.25, 0.10);
+        renderMemoryGrid();
+        if (memFlipped.length === 2) {
+          memMoves++;
+          const [a, b] = memFlipped;
+          if (a.code === b.code) {
+            a.matched = true;
+            b.matched = true;
+            memFlipped = [];
+            memMatched++;
+            onSound?.(783.99, 0.18);
+            if (memMatched === 6) {
+              if (!memBest || memMoves < memBest) {
+                memBest = memMoves;
+                try { localStorage.setItem(MEM_BEST_KEY, String(memBest)); } catch {}
+              }
+              setTimeout(() => onSound?.(1046.5, 0.35), 140);
+            }
+            updateMemStats();
+            renderMemoryGrid();
+          } else {
+            memBusy = true;
+            updateMemStats();
+            setTimeout(() => {
+              a.flipped = false;
+              b.flipped = false;
+              memFlipped = [];
+              memBusy = false;
+              renderMemoryGrid();
+            }, 640);
+          }
+        }
+      });
+      memGrid.appendChild(btn);
+    });
+  }
+
+  function openMemoryModal() {
+    closeHub();
+    closeNpcDialogue();
+    startMemoryGame();
+    memoryModal.classList.remove('hidden');
+  }
+  document.getElementById('mem-restart').addEventListener('click', () => startMemoryGame());
+  document.getElementById('memory-close').addEventListener('click', () => memoryModal.classList.add('hidden'));
+  memoryModal.addEventListener('click', (e) => { if (e.target === memoryModal) memoryModal.classList.add('hidden'); });
 
   function closeModals() {
     artViewer.classList.add('hidden');
     loreModal.classList.add('hidden');
     doodleModal.classList.add('hidden');
+    atelierModal.classList.add('hidden');
+    quizModal.classList.add('hidden');
+    memoryModal.classList.add('hidden');
   }
   function isModalOpen() {
     return (
       !artViewer.classList.contains('hidden') ||
       !loreModal.classList.contains('hidden') ||
-      !doodleModal.classList.contains('hidden')
+      !doodleModal.classList.contains('hidden') ||
+      !atelierModal.classList.contains('hidden') ||
+      !quizModal.classList.contains('hidden') ||
+      !memoryModal.classList.contains('hidden')
     );
   }
 
@@ -585,7 +958,7 @@ export function createUI({
     lastActionKey = key;
     if (act) {
       btnAction.title = act.label || '';
-      btnAction.setAttribute('aria-label', act.label || 'interact (E)');
+      btnAction.setAttribute('aria-label', act.label || '상호작용 (E)');
       btnAction.innerHTML = `${ACTION_SVGS[act.icon] || ACTION_SVGS.fountain}<span class="action-key-badge">E</span>`;
       btnAction.classList.remove('hidden');
     } else {
@@ -692,13 +1065,23 @@ export function createUI({
     openArtViewer,
     openLoreModal,
     openDoodleModal,
+    openAtelierModal,
+    openQuizModal,
+    openMemoryModal,
+    openNpcDialogue,
+    advanceNpcDialogue,
+    closeNpcDialogue,
+    isDialogueOpen,
     closeModals,
     isModalOpen,
     isHubOpen: () => hubOpen,
     isTyping: () => document.activeElement === chatInput || document.activeElement === nickInput,
     setExprUI,
+    setCountryUI,
     setPropUI,
+    setPeerCount,
     setBgmMutedUI,
+    updateRaceHud,
     addChatMessage,
     updateAction,
     initPianoBar,

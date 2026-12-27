@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>컨트리볼 채널 메타버스 · Polandball Metaverse</title>
+  <title>제네바 메타버스 · Geneva World</title>
   <link rel="icon" type="image/webp" href="/favicon.webp" />
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/favicon.png" />
@@ -14,16 +14,23 @@
 <body>
   <canvas id="world"></canvas>
 
-  <!-- Real-Player-Only Borderless Overhead Nicknames & Speech Bubbles (NPCs are silent & nameless!) -->
+  <!-- Real-Player-Only Borderless Overhead Nicknames & Speech Bubbles -->
   <div id="name-layer"></div>
   <div id="bubble-layer"></div>
+
+  <!-- Top-Left: Active Time-Attack Race HUD (hidden when idle) -->
+  <div id="race-hud" class="hidden game-glass safe-tl">
+    <span id="race-status">체크포인트 0/7</span>
+    <strong id="race-timer">0.0s</strong>
+    <button id="btn-race-cancel" type="button" class="modal-icon-btn" aria-label="레이스 중단">×</button>
+  </div>
 
   <!-- Top-Right: Clean Circular Minimap + Compass + BGM Toggle -->
   <div class="minimap-wrap game-glass safe-tr">
     <canvas id="minimap" width="420" height="420"></canvas>
     <svg id="compass-needle" width="12" height="16" viewBox="0 0 14 18" aria-hidden="true">
-      <polygon points="7,0 11,9 7,7.5 3,9" fill="#d92d3a" stroke="#fff" stroke-width="0.9"/>
-      <polygon points="7,18 11,9 7,10.5 3,9" fill="#f8fafc" stroke="#181c24" stroke-width="0.6"/>
+      <polygon points="7,0 11,9 7,7.5 3,9" fill="#d52b1e"/>
+      <polygon points="7,18 11,9 7,10.5 3,9" fill="#f8fafc"/>
     </svg>
     <button id="btn-bgm" type="button" aria-label="배경음악 켜기/끄기 (M)" title="배경음악 (M)" class="game-glass game-btn">
       <svg id="icon-bgm" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
@@ -34,10 +41,23 @@
     </button>
   </div>
 
-  <!-- Interactive Grand Piano Octave Strip (hidden unless playing piano) -->
+  <!-- Bottom-Center: Interactive Grand Piano Octave Strip (hidden unless playing piano) -->
   <div id="piano-bar" class="hidden game-glass safe-b"></div>
 
-  <!-- Bottom-Right: Single Unified Minimal Hub + Unified E-Key Contextual Action + Mobile Jump -->
+  <!-- Bottom-Center: Minimalist NPC Dialogue Bar (Pure Country Names, ZERO ~공/~볼!) -->
+  <div id="npc-dialogue" class="hidden game-glass safe-b" role="dialog" aria-label="대화">
+    <div class="npc-dlg-head">
+      <span id="npc-dlg-flag"></span>
+      <strong id="npc-dlg-name">스위스</strong>
+      <button id="npc-dlg-close" type="button" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+    </div>
+    <p id="npc-dlg-text"></p>
+    <div class="npc-dlg-foot">
+      <button id="npc-dlg-next" type="button" class="modal-chip-btn npc-next-btn">다음 대화 (E)</button>
+    </div>
+  </div>
+
+  <!-- Bottom-Right: Single Unified Minimal Hub (pointer-events:none on wrapper so right-side camera drag NEVER blocks!) -->
   <div class="hub-root safe-br">
     <div id="hub-drawer" class="closed game-glass">
       <div class="hub-tabs">
@@ -51,7 +71,7 @@
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
           </svg>
         </button>
-        <button id="tab-profile" type="button" aria-label="프로필" class="hub-tab">
+        <button id="tab-profile" type="button" aria-label="설정" class="hub-tab">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/>
           </svg>
@@ -74,7 +94,7 @@
         </div>
       </div>
 
-      <!-- Tab 3: Profile (Korean IME Nickname + EU Flags + Props + Overview/Map/Share Icons) -->
+      <!-- Tab 3: Minimal Settings ONLY (Nickname, View, Map Zoom, Room Share — Costumes/Countries changed ONLY in Saint-Pierre Atelier!) -->
       <div id="pane-profile" class="hidden">
         <div class="profile-nick-wrap">
           <span id="profile-flag-preview"></span>
@@ -85,25 +105,27 @@
             </svg>
           </button>
         </div>
-        <div id="country-grid" class="country-grid"></div>
-        <div id="prop-grid" class="prop-grid" aria-label="소품 선택"></div>
         <div class="world-btn-row">
-          <button id="btn-cam-view" type="button" aria-label="전체 시점" class="world-icon-btn game-btn">
+          <button id="btn-cam-view" type="button" aria-label="전체 시점" title="시점 전환 (V)" class="world-icon-btn game-btn">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/>
             </svg>
           </button>
-          <button id="btn-map-zoom" type="button" aria-label="미니맵 확대" class="world-icon-btn game-btn">
+          <button id="btn-map-zoom" type="button" aria-label="미니맵 확대" title="미니맵 확대/축소" class="world-icon-btn game-btn">
             <svg id="icon-map-zoom" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6M8 11h6"/>
             </svg>
           </button>
-          <button id="btn-share-room" type="button" aria-label="방 링크 복사" class="world-icon-btn game-btn">
+          <button id="btn-share-room" type="button" aria-label="방 링크 복사" title="초대 링크 복사" class="world-icon-btn game-btn">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
               <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
             </svg>
           </button>
+        </div>
+        <div class="profile-meta-row">
+          <span id="peer-count-label">접속 중 1명</span>
+          <span class="profile-hint">외형·소품은 생피에르 아틀리에에서 변경</span>
         </div>
       </div>
     </div>
@@ -134,7 +156,7 @@
   </div>
 
   <!-- Modal 1: High-Precision Full-Viewport World Map Collaboration Viewer -->
-  <div id="art-viewer" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="컨트리볼 세계지도 합작">
+  <div id="art-viewer" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="세계지도 합작">
     <div class="modal-card art-card game-glass">
       <div class="modal-head">
         <div class="modal-tabs" id="art-tabs">
@@ -151,7 +173,7 @@
         </div>
       </div>
       <div class="art-stage" id="art-stage">
-        <img id="art-img" alt="컨트리볼 세계지도 합작" draggable="false" />
+        <img id="art-img" alt="세계지도 합작" draggable="false" />
       </div>
       <div class="art-caption">
         <strong id="art-title"></strong>
@@ -160,8 +182,8 @@
     </div>
   </div>
 
-  <!-- Modal 2: ArcaLive Countryball Channel Rules & Chronicles -->
-  <div id="lore-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="컨트리볼 채널 규정 및 실록">
+  <!-- Modal 2: Geneva Archives Rules & Chronicles -->
+  <div id="lore-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="규정 및 실록">
     <div class="modal-card lore-card game-glass">
       <div class="modal-head">
         <div class="modal-tabs">
@@ -192,8 +214,55 @@
     </div>
   </div>
 
+  <!-- Modal 4: Saint-Pierre Atelier Country & Costume Fitting Room (ONLY accessible inside the Atelier building!) -->
+  <div id="atelier-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="생피에르 아틀리에 피팅룸">
+    <div class="modal-card atelier-card game-glass">
+      <div class="modal-head">
+        <span class="modal-title">생피에르 아틀리에 · 국가 및 소품 변경</span>
+        <button type="button" id="atelier-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+      </div>
+      <div class="atelier-section-label">국가 선택 (16개국)</div>
+      <div id="atelier-country-grid" class="atelier-country-grid"></div>
+      <div class="atelier-section-label">소품 착용</div>
+      <div id="atelier-prop-grid" class="atelier-prop-grid"></div>
+    </div>
+  </div>
+
+  <!-- Modal 5: Mini-Game 1 — World Flag Quiz -->
+  <div id="quiz-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="세계 국기 퀴즈">
+    <div class="modal-card mini-card game-glass">
+      <div class="modal-head">
+        <span class="modal-title">세계 국기 퀴즈</span>
+        <div class="mini-stats">
+          <span id="quiz-progress">1 / 10</span>
+          <span id="quiz-score">점수 0</span>
+          <button type="button" id="quiz-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+        </div>
+      </div>
+      <div id="quiz-flag-box" class="quiz-flag-box"></div>
+      <div id="quiz-feedback" class="quiz-feedback">이 국기의 국가 이름을 선택하세요</div>
+      <div id="quiz-options" class="quiz-options"></div>
+    </div>
+  </div>
+
+  <!-- Modal 6: Mini-Game 2 — Flag Memory Card Match -->
+  <div id="memory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="국기 카드 짝맞추기">
+    <div class="modal-card mini-card game-glass">
+      <div class="modal-head">
+        <span class="modal-title">국기 카드 짝맞추기</span>
+        <div class="mini-stats">
+          <span id="mem-moves">시도 0</span>
+          <span id="mem-best">최고 -</span>
+          <button type="button" id="mem-restart" class="modal-chip-btn">다시하기</button>
+          <button type="button" id="memory-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+        </div>
+      </div>
+      <div id="memory-grid" class="memory-grid"></div>
+    </div>
+  </div>
+
   <div id="webgl-fail" class="hidden" style="display:none">
-    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#d92d3a" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#d52b1e" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
     <div id="webgl-fail-msg"></div>
   </div>
 

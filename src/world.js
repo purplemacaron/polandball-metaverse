@@ -23,34 +23,49 @@ import {
 import {
   getWoodTex,
   getStoneTex,
+  getStoneBumpTex,
+  getLimestoneWallTex,
+  getWallBumpTex,
   getRoofTileTex,
-  getPlasterTex,
+  getRoofBumpTex,
   getGrassTex,
-  getRoadTex,
+  getGrassBumpTex,
+  getPromenadeTex,
+  getPromenadeBumpTex,
   getNationalFlagTex,
-  getSignTexture,
   getBoardTexture,
-  getWindowTex
+  getWindowTex,
+  getShutterTex,
+  getWaterTex,
+  getMountainRockTex,
+  getFlowerClockTex
 } from './textures.js';
 import { buildPropMesh, PROP_LIST, PROP_META } from './polandball.js';
 
-export const WORLD_BOUND_R = 92.0;
-export const ROAD_Y = 0.03;
-export const INTER_Y = 0.038;
+export const WORLD_BOUND_R = 94.0;
+export const ROAD_Y = 0.035;
+export const INTER_Y = 0.042;
 export const PATH_Y = 0.055;
 export const PLAZA_Y = 0.08;
 export const STREAM_Z0 = 55.0;
-export const STREAM_Z1 = 62.0;
+export const STREAM_Z1 = 63.0;
 
-// Spacious 7.2m-wide paved ring boulevard + scenic East Bridge road to South Overlook
+// 100% Continuous Closed-Loop European Stone Promenades (ZERO dark asphalt roads, ZERO dead-end stubs!)
 export const CITY_ROADS = [
-  { cx: 0,     cz: -28.0, len: 124, wid: 7.2, dir: 'EW' },
-  { cx: 0,     cz:  26.0, len: 124, wid: 7.2, dir: 'EW' },
-  { cx: -32.0, cz:  -1.0, len: 100, wid: 7.2, dir: 'NS' },
-  { cx:  32.0, cz:  -1.0, len: 100, wid: 7.2, dir: 'NS' },
-  // Scenic southern overlook drive across the East Arch Bridge
-  { cx:  32.0, cz:  50.0, len:  46, wid: 7.2, dir: 'NS' },
-  { cx:   6.0, cz:  73.0, len:  60, wid: 6.4, dir: 'EW' }
+  // Inner Grand Ring Promenade around Place des Nations (x = ±32, z = -28 / +26)
+  { cx: 0,     cz: -28.0, len: 64.0, wid: 7.4, dir: 'EW' },
+  { cx: 0,     cz:  26.0, len: 64.0, wid: 7.4, dir: 'EW' },
+  { cx: -32.0, cz:  -1.0, len: 54.0, wid: 7.4, dir: 'NS' },
+  { cx:  32.0, cz:  -1.0, len: 54.0, wid: 7.4, dir: 'NS' },
+  // Continuous Twin Lakeside Bridge Avenues connecting North Ring -> South Lake Geneva Promenade (z = 73)
+  { cx: -32.0, cz:  49.5, len: 47.0, wid: 7.0, dir: 'NS' },
+  { cx:  32.0, cz:  49.5, len: 47.0, wid: 7.0, dir: 'NS' },
+  { cx:   0.0, cz:  73.0, len: 64.0, wid: 7.0, dir: 'EW' },
+  // Clean corner spur walkways connecting directly to NW/NE/SW/SE building forecourts (flush, no cutoff stubs!)
+  { cx: -40.0, cz: -28.0, len: 16.0, wid: 6.4, dir: 'EW' },
+  { cx:  40.0, cz: -28.0, len: 16.0, wid: 6.4, dir: 'EW' },
+  { cx: -40.0, cz:  26.0, len: 16.0, wid: 6.4, dir: 'EW' },
+  { cx:  40.0, cz:  26.0, len: 16.0, wid: 6.4, dir: 'EW' }
 ];
 
 export const INTERSECTIONS = [
@@ -58,7 +73,8 @@ export const INTERSECTIONS = [
   [ 32.0, -28.0, 7.6, 7.6],
   [-32.0,  26.0, 7.6, 7.6],
   [ 32.0,  26.0, 7.6, 7.6],
-  [ 32.0,  73.0, 7.6, 7.0]
+  [-32.0,  73.0, 7.4, 7.4],
+  [ 32.0,  73.0, 7.4, 7.4]
 ];
 
 export const CITY_PLAZAS = [
@@ -66,111 +82,110 @@ export const CITY_PLAZAS = [
 ];
 
 export const PARK_LAWNS = [
-  { x0: -78, z0: -72, x1: 78, z1: 54.6 },
-  { x0: -56, z0: 62.4, x1: 56, z1: 86 }
+  { x0: -80, z0: -74, x1: 80, z1: 54.6 },
+  { x0: -60, z0: 63.4, x1: 60, z1: 88 }
 ];
 
 export const CITY_PATHS = [
-  { x0: -4.4, z0: -38.2, x1: 4.4, z1: -18.8 },    // Museum grand promenade
-  { x0: -51.0, z0: -35.2, x1: -45.0, z1: -27.8 }, // Chronicles walk
-  { x0: -42.2, z0: -5.2, x1: -20.8, z1: 1.2 },    // Atelier west promenade
-  { x0: 45.0, z0: -35.2, x1: 51.0, z1: -27.8 },   // Studio walk
-  { x0: 20.8, z0: -5.2, x1: 41.2, z1: 1.2 },      // Stage east promenade
-  { x0: -51.5, z0: 25.8, x1: -44.5, z1: 33.8 },   // Cafe terrace walk
-  { x0: 38.5, z0: 25.8, x1: 56.0, z1: 33.8 },     // Garage motor apron
-  { x0: -4.4, z0: 16.8, x1: 4.4, z1: 55.5 },      // South bridge central promenade
-  { x0: -12.0, z0: 62.0, x1: 12.0, z1: 78.5 }     // South Overlook Gazebo terrace
+  { x0: -5.0, z0: -38.5, x1: 5.0, z1: -18.8 },     // Palais des Nations grand avenue
+  { x0: -52.5, z0: -35.5, x1: -43.5, z1: -24.8 },  // Archives forecourt
+  { x0: -42.5, z0: -5.4, x1: -20.8, z1: 1.4 },     // Saint-Pierre Atelier avenue
+  { x0: 43.5, z0: -35.5, x1: 52.5, z1: -24.8 },    // Leman Studio forecourt
+  { x0: 20.8, z0: -5.4, x1: 41.5, z1: 1.4 },       // Victoria Hall avenue
+  { x0: -52.5, z0: 22.8, x1: -43.5, z1: 33.8 },    // Bourg-de-Four Cafe terrace
+  { x0: 39.0, z0: 22.8, x1: 56.5, z1: 33.8 },      // Geneva Coach House apron
+  { x0: -4.6, z0: 16.8, x1: 4.6, z1: 55.5 },       // Central Pont du Mont-Blanc walk
+  { x0: -11.5, z0: 63.0, x1: 11.5, z1: 78.5 }      // Lake Geneva Overlook Gazebo terrace
 ];
 
-// All 7 100%-enterable functional European storybook buildings (ZERO solid filler boxes!)
+// 7 Authentic Geneva-Motif 2-Story European Buildings (100% Enterable Ground Floor!)
 export const SHOPS = [
   {
     id: 'museum',
-    name: '합작 미술관',
+    name: '팔레 데 나시옹 · 합작 미술관',
     cx: 0, cz: -46.0, w: 28, d: 16,
     x0: -14, z0: -54, x1: 14, z1: -38,
     doorSide: 'south', doorW: 6.4, door: [0, -38],
     spawnOut: [0, -34.2],
-    roofCol: 0x3a5b82, roofHex: '#3a5b82', wallCol: 0xf7f2e8,
-    style: 'museum'
+    roofCol: 0x3b4f6b, roofHex: '#3b4f6b', wallCol: 0xf4eee2, shutterCol: 0x3a4a5e,
+    style: 'palais'
   },
   {
     id: 'chronicles',
-    name: '채널 실록·규정관',
+    name: '제네바 기록관',
     cx: -48.0, cz: -42.0, w: 18, d: 14,
     x0: -57, z0: -49, x1: -39, z1: -35,
     doorSide: 'south', doorW: 4.8, door: [-48, -35],
-    spawnOut: [-48, -31.8],
-    roofCol: 0x9b4536, roofHex: '#9b4536', wallCol: 0xf5ead8,
-    style: 'gable'
+    spawnOut: [-48, -31.6],
+    roofCol: 0x8f4338, roofHex: '#8f4338', wallCol: 0xf2e6d4, shutterCol: 0x4b5848,
+    style: 'clocktower'
   },
   {
     id: 'atelier',
-    name: '소품 아틀리에',
+    name: '생피에르 아틀리에',
     cx: -50.0, cz: -2.0, w: 16, d: 16,
     x0: -58, z0: -10, x1: -42, z1: 6,
     doorSide: 'east', doorW: 5.0, door: [-42, -2],
-    spawnOut: [-38.5, -2],
-    roofCol: 0x6b567c, roofHex: '#6b567c', wallCol: 0xf8f0e4,
-    style: 'hip'
+    spawnOut: [-38.4, -2],
+    roofCol: 0x4f566b, roofHex: '#4f566b', wallCol: 0xf5e8d6, shutterCol: 0x3d5c54,
+    style: 'mansard'
   },
   {
     id: 'studio',
-    name: '컨볼 작업실',
+    name: '레만 작업실',
     cx: 48.0, cz: -42.0, w: 18, d: 14,
     x0: 39, z0: -49, x1: 57, z1: -35,
     doorSide: 'south', doorW: 4.8, door: [48, -35],
-    spawnOut: [48, -31.8],
-    roofCol: 0x356470, roofHex: '#356470', wallCol: 0xf2f4f6,
-    style: 'gable'
+    spawnOut: [48, -31.6],
+    roofCol: 0x3d5968, roofHex: '#3d5968', wallCol: 0xefeae0, shutterCol: 0x2f4352,
+    style: 'mansard'
   },
   {
     id: 'stage',
-    name: '쇼미더볼 무대',
+    name: '빅토리아 홀',
     cx: 50.0, cz: -2.0, w: 18, d: 16,
     x0: 41, z0: -10, x1: 59, z1: 6,
     doorSide: 'west', doorW: 5.2, door: [41, -2],
-    spawnOut: [37.5, -2],
-    roofCol: 0xb25830, roofHex: '#b25830', wallCol: 0xf7ecdc,
-    style: 'hip'
+    spawnOut: [37.4, -2],
+    roofCol: 0x5c4654, roofHex: '#5c4654', wallCol: 0xf6eedf, shutterCol: 0x72383e,
+    style: 'concert'
   },
   {
     id: 'cafe',
-    name: '피에로기 카페',
+    name: '카페 뒤 부르드푸르',
     cx: -48.0, cz: 40.0, w: 17, d: 13,
     x0: -56.5, z0: 33.5, x1: -39.5, z1: 46.5,
     doorSide: 'north', doorW: 4.8, door: [-48, 33.5],
-    spawnOut: [-48, 30.2],
-    roofCol: 0x4b7a52, roofHex: '#4b7a52', wallCol: 0xf8efe0,
+    spawnOut: [-48, 30.0],
+    roofCol: 0x4a6b53, roofHex: '#4a6b53', wallCol: 0xf7ebd8, shutterCol: 0x3a5a44,
     style: 'cafe'
   },
   {
     id: 'garage',
-    name: '컨볼 차고',
+    name: '제네바 차고',
     cx: 48.0, cz: 40.0, w: 18, d: 13,
     x0: 39, z0: 33.5, x1: 57, z1: 46.5,
     doorSide: 'north', doorW: 7.4, door: [48, 33.5],
-    spawnOut: [48, 30.2],
-    roofCol: 0xa6343a, roofHex: '#a6343a', wallCol: 0xefeae2,
-    style: 'garage'
+    spawnOut: [48, 30.0],
+    roofCol: 0x8e3a3c, roofHex: '#8e3a3c', wallCol: 0xede6da, shutterCol: 0x3b404c,
+    style: 'coachhouse'
   }
 ];
 
 export const MAP_BUILDINGS = [];
 
-// Generously spaced stylized town oaks framing boulevards, gardens & overlook park
 export const TREE_COORDS = [
   { x: -18.5, z: -16.0 }, { x: 18.5, z: -16.0 },
   { x: -18.5, z:  14.0 }, { x: 18.5, z:  14.0 },
-  { x: -25.0, z: -46.0 }, { x: 25.0, z: -46.0 },
-  { x: -64.0, z: -20.0 }, { x: -64.0, z: 16.0 },
-  { x:  64.0, z: -20.0 }, { x:  64.0, z: 16.0 },
+  { x: -24.5, z: -46.0 }, { x: 24.5, z: -46.0 },
+  { x: -65.0, z: -20.0 }, { x: -65.0, z: 16.0 },
+  { x:  65.0, z: -20.0 }, { x:  65.0, z: 16.0 },
   { x: -24.0, z: -12.0 }, { x: -24.0, z: 10.0 },
   { x:  24.0, z: -12.0 }, { x:  24.0, z: 10.0 },
-  { x: -26.0, z:  46.0 }, { x:  16.0, z: 42.0 },
-  { x: -20.0, z:  67.0 }, { x:  20.0, z: 67.0 },
-  { x: -34.0, z:  72.0 }, { x:  44.0, z: 67.0 },
-  { x: -14.0, z:  81.0 }, { x:  14.0, z: 81.0 }
+  { x: -24.0, z:  47.5 }, { x:  18.0, z: 42.0 },
+  { x: -22.0, z:  67.5 }, { x:  22.0, z: 67.5 },
+  { x: -42.0, z:  72.0 }, { x:  44.0, z: 69.0 },
+  { x: -14.0, z:  81.5 }, { x:  14.0, z: 81.5 }
 ];
 
 // Wall-free bidirectional navigation graph (every building connects ONLY via its doorway threshold!)
@@ -186,7 +201,7 @@ function buildWaypointGraph() {
     if (!nodes[b].neighbors.includes(a)) nodes[b].neighbors.push(a);
   };
 
-  // Central Grand Plaza ring (generously clears fountain at (0, -1), benches & planters)
+  // Central Place des Nations ring
   const pN  = add('plaza_n',   0.0, -14.0);
   const pNW = add('plaza_nw', -9.0,  -8.5);
   const pNE = add('plaza_ne',  9.0,  -8.5);
@@ -198,7 +213,7 @@ function buildWaypointGraph() {
   link(pN, pNW); link(pNW, pW); link(pW, pSW); link(pSW, pS);
   link(pS, pSE); link(pSE, pE); link(pE, pNE); link(pNE, pN);
 
-  // Outer Ring Boulevard intersections & mid-avenue nodes
+  // Continuous Stone Ring Promenade intersections
   const rN   = add('road_n',     0.0, -28.0);
   const rNW  = add('road_nw',  -32.0, -28.0);
   const rNE  = add('road_ne',   32.0, -28.0);
@@ -217,14 +232,14 @@ function buildWaypointGraph() {
   link(rN_W, rNW); link(rN_E, rNE); link(rS_W, rSW); link(rS_E, rSE);
   link(pN, rN); link(pS, rS); link(pW, rW); link(pE, rE);
 
-  // 1. Museum (door south at x=0, z=-38)
+  // 1. Palais des Nations Museum
   const mDoor = add('museum_door',  0.0, -38.0);
   const mMid  = add('museum_mid',   0.0, -44.0);
   const mL    = add('museum_l',    -7.0, -47.0);
   const mR    = add('museum_r',     7.0, -47.0);
   link(rN, mDoor); link(mDoor, mMid); link(mMid, mL); link(mMid, mR);
 
-  // 2. Chronicles & Rules Hall (door south at x=-48, z=-35) — cleanly rings reading table at (-48, -40.5)
+  // 2. Geneva Archives (Chronicles & Rules)
   const cDoor = add('chron_door', -48.0, -35.0);
   const cSW   = add('chron_sw',   -52.0, -38.0);
   const cSE   = add('chron_se',   -44.0, -38.0);
@@ -233,47 +248,50 @@ function buildWaypointGraph() {
   link(rN_W, cDoor); link(cDoor, cSW); link(cDoor, cSE);
   link(cSW, cNW); link(cSE, cNE); link(cNW, cNE);
 
-  // 3. Props Atelier (door east at x=-42, z=-2) — wide aisle between pedestals at lx=-4.2 & +1.0
+  // 3. Saint-Pierre Atelier (Props & Country Fitting)
   const aDoor = add('atelier_door', -42.0, -2.0);
   const aMid  = add('atelier_mid',  -46.8, -2.0);
   const aN    = add('atelier_n',    -46.8, -6.2);
   const aS    = add('atelier_s',    -46.8,  2.2);
   link(rW, aDoor); link(aDoor, aMid); link(aMid, aN); link(aMid, aS);
 
-  // 4. PC & Doodle Studio (door south at x=48, z=-35) — wide center aisle between desks at lx=±5.0
+  // 4. Leman Studio (PC + Doodle + Flag Quiz)
   const stDoor = add('studio_door', 48.0, -35.0);
   const stMid  = add('studio_mid',  48.0, -41.0);
   const stBack = add('studio_back', 48.0, -45.5);
   link(rN_E, stDoor); link(stDoor, stMid); link(stMid, stBack);
 
-  // 5. SHOW ME THE BALL Stage (door west at x=41, z=-2)
+  // 5. Victoria Hall Stage
   const sgDoor = add('stage_door', 41.0, -2.0);
   const sgMid  = add('stage_mid',  47.5, -2.0);
   const sgN    = add('stage_n',    47.5, -5.0);
   const sgS    = add('stage_s',    47.5,  1.0);
   link(rE, sgDoor); link(sgDoor, sgMid); link(sgMid, sgN); link(sgMid, sgS);
 
-  // 6. Pierogi Cafe (door north at x=-48, z=33.5)
+  // 6. Cafe du Bourg-de-Four
   const cfDoor = add('cafe_door', -48.0, 33.5);
   const cfMid  = add('cafe_mid',  -48.0, 38.5);
   const cfC    = add('cafe_c',    -48.0, 41.2);
   link(rS_W, cfDoor); link(cfDoor, cfMid); link(cfMid, cfC);
 
-  // 7. Garage (door north at x=48, z=33.5)
+  // 7. Geneva Garage
   const gDoor = add('garage_door', 48.0, 33.5);
   const gMid  = add('garage_mid',  48.0, 39.0);
   link(rS_E, gDoor); link(gDoor, gMid);
 
-  // South Promenade, Twin Arch Bridges & Alpine Overlook Park
-  const sWalk  = add('south_walk',  0.0, 40.0);
-  const bN     = add('bridge_n',    0.0, 51.5);
-  const bS     = add('bridge_s',    0.0, 66.0);
-  const pkW    = add('park_w',     -9.5, 67.5);
-  const pkE    = add('park_e',      9.5, 67.5);
-  const ebN    = add('ebridge_n',  32.0, 51.5);
-  const ebS    = add('ebridge_s',  32.0, 73.0);
+  // Continuous South Promenade, Triple Arch Bridges & Lake Geneva Overlook
+  const sWalk  = add('south_walk',   0.0, 40.0);
+  const bN     = add('bridge_n',     0.0, 51.5);
+  const bS     = add('bridge_s',     0.0, 67.0);
+  const pkW    = add('park_w',     -10.0, 73.0);
+  const pkE    = add('park_e',      10.0, 73.0);
+  const wbN    = add('wbridge_n',  -32.0, 51.5);
+  const wbS    = add('wbridge_s',  -32.0, 73.0);
+  const ebN    = add('ebridge_n',   32.0, 51.5);
+  const ebS    = add('ebridge_s',   32.0, 73.0);
   link(rS, sWalk); link(sWalk, bN); link(bN, bS);
   link(bS, pkW); link(bS, pkE);
+  link(rSW, wbN); link(wbN, wbS); link(wbS, pkW);
   link(rSE, ebN); link(ebN, ebS); link(pkE, ebS);
 
   return nodes;
@@ -286,8 +304,8 @@ export const COLLAB_ARTWORKS = [
     id: '2023',
     year: '2023',
     title: '2023 신년 세계지도 합작',
-    subtitle: '컨트리볼 채널 제1회 대형 세계지도 합작',
-    desc: '채널 유저들이 각국 컨트리볼을 손그림으로 모아 완성한 2023년 신년 세계지도 합작입니다.',
+    subtitle: '제1회 대형 세계지도 합작',
+    desc: '각국 대표들이 손그림으로 완성한 2023년 신년 세계지도 합작입니다.',
     url: '/art/map_2023.webp',
     aspect: 1280 / 828
   },
@@ -295,8 +313,8 @@ export const COLLAB_ARTWORKS = [
     id: '2024',
     year: '2024',
     title: '2024 신년 세계지도 합작',
-    subtitle: '2024년 컨트리볼 채널 세계지도 합작',
-    desc: '각 대륙과 해양의 고증·소품·밈이 어우러진 2024년 신년 세계지도 합작입니다.',
+    subtitle: '2024년 세계지도 합작',
+    desc: '각 대륙과 해양의 고증과 소품이 어우러진 2024년 신년 세계지도 합작입니다.',
     url: '/art/map_2024.webp',
     aspect: 1280 / 963
   },
@@ -304,7 +322,7 @@ export const COLLAB_ARTWORKS = [
     id: '2025',
     year: '2025',
     title: '2025 POLANDBALL WORLD MAP',
-    subtitle: '2025년 최신 컨트리볼 채널 세계지도 합작',
+    subtitle: '2025년 최신 세계지도 합작',
     desc: '다채로운 화풍과 디테일이 집약된 2025년 신년 세계지도 합작입니다.',
     url: '/art/map_2025.webp',
     aspect: 1280 / 1018
@@ -312,9 +330,10 @@ export const COLLAB_ARTWORKS = [
 ];
 
 export function bridgeHeight(x, z) {
-  const onMainBridge = Math.abs(x) < 4.7 && z >= STREAM_Z0 - 2.4 && z <= STREAM_Z1 + 2.4;
-  const onEastBridge = Math.abs(x - 32.0) < 4.4 && z >= STREAM_Z0 - 2.4 && z <= STREAM_Z1 + 2.4;
-  if (onMainBridge || onEastBridge) {
+  const onMain  = Math.abs(x) < 4.8 && z >= STREAM_Z0 - 2.4 && z <= STREAM_Z1 + 2.4;
+  const onEast  = Math.abs(x - 32.0) < 4.2 && z >= STREAM_Z0 - 2.4 && z <= STREAM_Z1 + 2.4;
+  const onWest  = Math.abs(x + 32.0) < 4.2 && z >= STREAM_Z0 - 2.4 && z <= STREAM_Z1 + 2.4;
+  if (onMain || onEast || onWest) {
     const t = Math.max(0, Math.min(1, (z - (STREAM_Z0 - 2.4)) / (STREAM_Z1 - STREAM_Z0 + 4.8)));
     return Math.sin(t * Math.PI) * 1.25;
   }
@@ -325,7 +344,6 @@ export function getGroundY(x, z) {
   const bh = bridgeHeight(x, z);
   if (bh > 0.001) return Math.max(PATH_Y, bh + 0.04);
   if (x >= -21.0 && x <= 21.0 && z >= -19.0 && z <= 17.0) return PLAZA_Y;
-  // Raised wooden concert stage inside SHOW ME THE BALL Stage Hall
   if (x >= 50.6 && x <= 58.3 && z >= -9.1 && z <= 5.1) return 0.70;
   for (const sh of SHOPS) {
     if (x >= sh.x0 && x <= sh.x1 && z >= sh.z0 && z <= sh.z1) return 0.14;
@@ -345,52 +363,28 @@ export function buildWorld(scene) {
   const interactions = [];
   const discoLights = [];
   const fountainJets = [];
+  const jetEauDrops = [];
   const flags = [];
   const stageSpotLights = [];
   const clouds = [];
+  let clockHourHand = null;
+  let clockMinHand = null;
 
   const addCol = (cx, cz, hw, hd) => colliders.push({ minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd });
 
-  // --- Stylized Sunlit Sky Dome + Fluffy Drifting Clouds ---
-  const skyGeo = new THREE.SphereGeometry(260, 32, 20);
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    vertexShader: `
-      varying vec3 vWorldPos;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      varying vec3 vWorldPos;
-      void main() {
-        float h = clamp(normalize(vWorldPos).y, 0.0, 1.0);
-        vec3 horizon = vec3(0.86, 0.93, 0.99);
-        vec3 midSky  = vec3(0.50, 0.76, 0.96);
-        vec3 zenith  = vec3(0.24, 0.54, 0.88);
-        vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.34, h));
-        col = mix(col, zenith, smoothstep(0.34, 0.92, h));
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `
-  });
-  scene.add(new THREE.Mesh(skyGeo, skyMat));
-
+  // --- Clean Fluffy Stylized Clouds Drifting Over Geneva ---
   for (let i = 0; i < 12; i++) {
-    const ang = (i / 12) * Math.PI * 2 + 0.25;
-    const rad = 55 + (i % 3) * 32;
-    const cl = buildStylizedCloud(1.3 + (i % 3) * 0.45);
-    const cy = 44 + (i % 4) * 6;
+    const ang = (i / 12) * Math.PI * 2 + 0.2;
+    const rad = 58 + (i % 3) * 32;
+    const cl = buildStylizedCloud(1.3 + (i % 3) * 0.42);
+    const cy = 46 + (i % 4) * 6;
     cl.position.set(Math.cos(ang) * rad, cy, Math.sin(ang) * rad);
     cl.rotation.y = ang + 1.1;
     scene.add(cl);
-    clouds.push({ mesh: cl, speed: 0.55 + (i % 3) * 0.22, baseZ: cl.position.z });
+    clouds.push({ mesh: cl, speed: 0.5 + (i % 3) * 0.2 });
   }
 
-  // --- Shared Doodle Easel Canvas (Live Painting in Studio!) ---
+  // --- Shared Doodle Easel Canvas ---
   const doodleCanvas = document.createElement('canvas');
   doodleCanvas.width = 512;
   doodleCanvas.height = 384;
@@ -398,70 +392,55 @@ export function buildWorld(scene) {
   const drawDefaultDoodle = () => {
     dCtx.fillStyle = '#faf7f0';
     dCtx.fillRect(0, 0, 512, 384);
-    dCtx.strokeStyle = '#ded7c8';
-    dCtx.lineWidth = 10;
-    dCtx.strokeRect(10, 10, 492, 364);
     dCtx.save();
     dCtx.translate(256, 192);
-    dCtx.beginPath();
-    dCtx.arc(0, 0, 94, 0, Math.PI * 2);
-    dCtx.fillStyle = '#ffffff';
-    dCtx.fill();
-    dCtx.beginPath();
-    dCtx.arc(0, 0, 94, Math.PI, 0, false);
-    dCtx.closePath();
-    dCtx.fillStyle = '#d92038';
-    dCtx.fill();
-    dCtx.lineWidth = 7;
-    dCtx.strokeStyle = '#18181b';
-    dCtx.beginPath();
-    dCtx.arc(0, 0, 94, 0, Math.PI * 2);
-    dCtx.stroke();
+    dCtx.beginPath(); dCtx.arc(0, 0, 92, 0, Math.PI * 2); dCtx.fillStyle = '#ffffff'; dCtx.fill();
+    dCtx.beginPath(); dCtx.arc(0, 0, 92, Math.PI, 0, false); dCtx.closePath(); dCtx.fillStyle = '#d52b1e'; dCtx.fill();
     dCtx.fillStyle = '#ffffff';
     for (const ex of [-28, 28]) {
-      dCtx.beginPath();
-      dCtx.ellipse(ex, -8, 16, 21, 0, 0, Math.PI * 2);
-      dCtx.fill();
-      dCtx.lineWidth = 5;
-      dCtx.stroke();
+      dCtx.beginPath(); dCtx.ellipse(ex, -8, 16, 20, 0, 0, Math.PI * 2); dCtx.fill();
+      dCtx.lineWidth = 4; dCtx.strokeStyle = '#18181b'; dCtx.stroke();
     }
     dCtx.restore();
     dCtx.fillStyle = '#242934';
     dCtx.font = 'bold 26px "Noto Sans KR", "Noto Sans CJK KR", sans-serif';
     dCtx.textAlign = 'center';
-    dCtx.fillText('손그림 낙서 보드 (E)', 256, 344);
+    dCtx.fillText('자유 손그림 보드 (E)', 256, 344);
   };
   drawDefaultDoodle();
   const doodleTex = new THREE.CanvasTexture(doodleCanvas);
   doodleTex.colorSpace = THREE.SRGBColorSpace;
 
-  // --- Base Ground & Smooth Painterly Valley Meadow (ZERO Minecraft Pixel Squares!) ---
-  const grassGeo = new THREE.CircleGeometry(190, 72);
+  // --- Base Sunlit Painterly Alpine Meadow ---
+  const grassGeo = new THREE.CircleGeometry(210, 72);
   grassGeo.rotateX(-Math.PI * 0.5);
-  const grassMat = new THREE.MeshStandardMaterial({
-    map: getGrassTex(28, 28),
-    roughness: 0.92,
-    metalness: 0.0
-  });
-  const grassFloor = new THREE.Mesh(grassGeo, grassMat);
+  const grassFloor = new THREE.Mesh(
+    grassGeo,
+    new THREE.MeshStandardMaterial({
+      map: getGrassTex(32, 32),
+      roughness: 0.90,
+      metalness: 0.0
+    })
+  );
   grassFloor.receiveShadow = true;
   scene.add(grassFloor);
 
-  // Subtle decorative wildflower & grass-tuft accents scattered on open meadows
-  const tuftMat = new THREE.MeshStandardMaterial({ color: 0x5c9c43, roughness: 0.85 });
+  // Decorative wildflower & botanical clusters on open lawns
+  const tuftMat = new THREE.MeshStandardMaterial({ color: 0x4f8e3d, roughness: 0.85 });
   const petalMats = [
-    new THREE.MeshStandardMaterial({ color: 0xfff8dc, roughness: 0.7 }),
-    new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.7 }),
-    new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.7 })
+    new THREE.MeshStandardMaterial({ color: 0xfff8dc, roughness: 0.65 }),
+    new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.65 }),
+    new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.65 }),
+    new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.65 })
   ];
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 48; i++) {
     const a = i * 2.39996;
-    const r = 38 + ((i * 19) % 44);
+    const r = 36 + ((i * 19) % 46);
     const fx = Math.cos(a) * r;
     const fz = Math.sin(a) * r;
-    if (Math.abs(fx) < 23 && fz > -22 && fz < 20) continue;
-    if (fz > STREAM_Z0 - 3 && fz < STREAM_Z1 + 3) continue;
-    if (Math.abs(fx - 32) < 5.5 || Math.abs(fx + 32) < 5.5 || Math.abs(fz - 26) < 5.5 || Math.abs(fz + 28) < 5.5) continue;
+    if (Math.abs(fx) < 24 && fz > -22 && fz < 20) continue;
+    if (fz > STREAM_Z0 - 4 && fz < STREAM_Z1 + 4) continue;
+    if (Math.abs(fx - 32) < 5.5 || Math.abs(fx + 32) < 5.5 || Math.abs(fz - 26) < 5.5 || Math.abs(fz + 28) < 5.5 || Math.abs(fz - 73) < 5.5) continue;
     let inShop = false;
     for (const sh of SHOPS) {
       if (fx > sh.x0 - 2.5 && fx < sh.x1 + 2.5 && fz > sh.z0 - 2.5 && fz < sh.z1 + 2.5) inShop = true;
@@ -469,20 +448,25 @@ export function buildWorld(scene) {
     if (inShop) continue;
     const patch = new THREE.Group();
     const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), tuftMat);
-    bush.scale.set(1.2, 0.55, 1.2);
-    bush.position.y = 0.16;
+    bush.scale.set(1.25, 0.50, 1.25);
+    bush.position.y = 0.14;
     patch.add(bush);
-    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 6), petalMats[i % petalMats.length]);
-    fl.position.set(0.12, 0.36, -0.08);
-    patch.add(fl);
+    for (let k = 0; k < 3; k++) {
+      const ka = k * 2.1 + i;
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 7, 6), petalMats[(i + k) % petalMats.length]);
+      fl.position.set(Math.cos(ka) * 0.22, 0.34, Math.sin(ka) * 0.22);
+      patch.add(fl);
+    }
     patch.position.set(fx, 0.02, fz);
     scene.add(patch);
   }
 
-  // --- Central Sunlit Cobblestone Grand Plaza ---
+  // --- Central Place des Nations Grand Textured Travertine Plaza ---
   const plazaMat = new THREE.MeshStandardMaterial({
-    map: getStoneTex('cobble', 12, 10),
-    roughness: 0.86,
+    map: getStoneTex('plaza', 10, 9),
+    bumpMap: getStoneBumpTex('plaza', 10, 9),
+    bumpScale: 0.11,
+    roughness: 0.80,
     metalness: 0.02
   });
   const plazaMesh = new THREE.Mesh(new THREE.BoxGeometry(42.0, 0.16, 36.0), plazaMat);
@@ -490,13 +474,15 @@ export function buildWorld(scene) {
   plazaMesh.receiveShadow = true;
   scene.add(plazaMesh);
 
-  // Decorative plaza limestone curb border
-  const curbMat = new THREE.MeshStandardMaterial({ color: 0xe3dac9, roughness: 0.80 });
+  const curbMat = new THREE.MeshStandardMaterial({
+    map: getStoneTex('ashlar', 14, 1),
+    bumpMap: getStoneBumpTex('ashlar', 14, 1),
+    bumpScale: 0.08,
+    roughness: 0.78
+  });
   for (const [cx, cz, sx, sz] of [
-    [0, -19.0, 42.6, 0.55],
-    [0,  17.0, 42.6, 0.55],
-    [-21.0, -1.0, 0.55, 36.6],
-    [ 21.0, -1.0, 0.55, 36.6]
+    [0, -19.0, 42.6, 0.55], [0, 17.0, 42.6, 0.55],
+    [-21.0, -1.0, 0.55, 36.6], [21.0, -1.0, 0.55, 36.6]
   ]) {
     const c = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.22, sz), curbMat);
     c.position.set(cx, PLAZA_Y, cz);
@@ -504,13 +490,16 @@ export function buildWorld(scene) {
     scene.add(c);
   }
 
-  // --- Wide Paved Ring Boulevard & Scenic Overlook Roads ---
+  // --- 100% Continuous Textured European Cobblestone Promenades (NO dark asphalt roads!) ---
   for (const rd of CITY_ROADS) {
     const isEW = rd.dir === 'EW';
-    const roadMat = new THREE.MeshStandardMaterial({
-      map: getRoadTex(1, Math.max(2, Math.round(rd.len / 7.5))),
-      roughness: 0.86,
-      metalness: 0.04
+    const repY = Math.max(2, Math.round(rd.len / 7.5));
+    const promMat = new THREE.MeshStandardMaterial({
+      map: getPromenadeTex(1, repY),
+      bumpMap: getPromenadeBumpTex(1, repY),
+      bumpScale: 0.14,
+      roughness: 0.82,
+      metalness: 0.02
     });
     const w = isEW ? rd.len : rd.wid;
     const d = isEW ? rd.wid : rd.len;
@@ -523,13 +512,19 @@ export function buildWorld(scene) {
       }
     }
     geo.rotateX(-Math.PI * 0.5);
-    const mesh = new THREE.Mesh(geo, roadMat);
+    const mesh = new THREE.Mesh(geo, promMat);
     mesh.position.set(rd.cx, ROAD_Y, rd.cz);
     mesh.receiveShadow = true;
     scene.add(mesh);
   }
 
-  const interMat = new THREE.MeshStandardMaterial({ color: 0x3b4351, roughness: 0.88 });
+  // Sculpted stone junction medallions at every intersection so corners blend seamlessly
+  const interMat = new THREE.MeshStandardMaterial({
+    map: getStoneTex('plaza', 2, 2),
+    bumpMap: getStoneBumpTex('plaza', 2, 2),
+    bumpScale: 0.11,
+    roughness: 0.80
+  });
   for (const [ix, iz, sx, sz] of INTERSECTIONS) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), interMat);
     m.rotation.x = -Math.PI * 0.5;
@@ -538,10 +533,12 @@ export function buildWorld(scene) {
     scene.add(m);
   }
 
-  // Stone walkways connecting plaza, all 7 buildings, bridges & overlook gazebo
+  // Textured stone walkways connecting plaza, all 7 buildings & lakeside overlook
   const pathMat = new THREE.MeshStandardMaterial({
     map: getStoneTex('sidewalk', 3, 3),
-    roughness: 0.84
+    bumpMap: getStoneBumpTex('plaza', 3, 3),
+    bumpScale: 0.09,
+    roughness: 0.82
   });
   for (const p of CITY_PATHS) {
     const w = p.x1 - p.x0;
@@ -553,44 +550,62 @@ export function buildWorld(scene) {
     scene.add(m);
   }
 
-  // --- Scenic Stylized Alpine Stream & Twin Stone Arch Bridges (NO boats/piers) ---
-  const streamBedMat = new THREE.MeshStandardMaterial({ color: 0x2c6482, roughness: 0.5 });
-  const streamBed = new THREE.Mesh(new THREE.PlaneGeometry(210, STREAM_Z1 - STREAM_Z0), streamBedMat);
-  streamBed.rotation.x = -Math.PI * 0.5;
-  streamBed.position.set(0, 0.015, (STREAM_Z0 + STREAM_Z1) * 0.5);
-  scene.add(streamBed);
+  // --- Lake Geneva Waterfront (Lac Léman) + Animated Textured Water + Triple Stone Arch Bridges ---
+  const lakeBed = new THREE.Mesh(
+    new THREE.PlaneGeometry(215, STREAM_Z1 - STREAM_Z0),
+    new THREE.MeshStandardMaterial({ color: 0x1e5676, roughness: 0.6 })
+  );
+  lakeBed.rotation.x = -Math.PI * 0.5;
+  lakeBed.position.set(0, 0.015, (STREAM_Z0 + STREAM_Z1) * 0.5);
+  scene.add(lakeBed);
 
+  const lakeWaterTex = getWaterTex(16, 4);
   const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x45b6e5,
+    map: lakeWaterTex,
+    bumpMap: lakeWaterTex,
+    bumpScale: 0.08,
     roughness: 0.18,
-    metalness: 0.08,
+    metalness: 0.10,
     transparent: true,
-    opacity: 0.78
+    opacity: 0.88
   });
-  const streamWater = new THREE.Mesh(new THREE.PlaneGeometry(210, STREAM_Z1 - STREAM_Z0 - 0.6), waterMat);
-  streamWater.rotation.x = -Math.PI * 0.5;
-  streamWater.position.set(0, 0.06, (STREAM_Z0 + STREAM_Z1) * 0.5);
-  scene.add(streamWater);
+  const lakeWater = new THREE.Mesh(new THREE.PlaneGeometry(215, STREAM_Z1 - STREAM_Z0 - 0.6), waterMat);
+  lakeWater.rotation.x = -Math.PI * 0.5;
+  lakeWater.position.set(0, 0.06, (STREAM_Z0 + STREAM_Z1) * 0.5);
+  scene.add(lakeWater);
 
-  // Stone stream embankments with clean openings for BOTH arch bridges (x=0 and x=32)
-  const bankMat = new THREE.MeshStandardMaterial({ map: getStoneTex('ashlar', 18, 1), roughness: 0.84 });
+  // Dressed limestone lakeside embankments with clean openings for ALL THREE Arch Bridges (x = -32, 0, +32)
+  const bankMat = new THREE.MeshStandardMaterial({
+    map: getStoneTex('ashlar', 18, 1),
+    bumpMap: getStoneBumpTex('ashlar', 18, 1),
+    bumpScale: 0.12,
+    roughness: 0.80
+  });
   for (const bz of [STREAM_Z0 - 0.4, STREAM_Z1 + 0.4]) {
-    const bank = new THREE.Mesh(new THREE.BoxGeometry(200, 0.46, 0.8), bankMat);
-    bank.position.set(0, 0.16, bz);
+    const bank = new THREE.Mesh(new THREE.BoxGeometry(205, 0.50, 0.85), bankMat);
+    bank.position.set(0, 0.18, bz);
     bank.receiveShadow = true;
     scene.add(bank);
-    // Colliders split cleanly around Main Bridge (x in [-4.5, 4.5]) & East Road Bridge (x in [27.8, 36.2])
-    addCol(-52.5, bz, 47.8, 0.55); // [-100.3 .. -4.7]
-    addCol(16.15, bz, 11.4, 0.55); // [4.75 .. 27.55]
-    addCol(68.2,  bz, 31.8, 0.55); // [36.4 .. 100.0]
+    addCol(-68.0, bz, 31.8, 0.55);
+    addCol(-16.2, bz, 11.4, 0.55);
+    addCol( 16.2, bz, 11.4, 0.55);
+    addCol( 68.0, bz, 31.8, 0.55);
   }
 
-  function buildArchBridge(bx, width, isRoad = false) {
+  function buildArchBridge(bx, width) {
     const bGrp = new THREE.Group();
-    const bStone = new THREE.MeshStandardMaterial({ map: getStoneTex('ashlar', 3, 2), roughness: 0.8 });
-    const bDeck = isRoad
-      ? new THREE.MeshStandardMaterial({ color: 0x3b4351, roughness: 0.86 })
-      : new THREE.MeshStandardMaterial({ map: getStoneTex('cobble', 3, 5), roughness: 0.85 });
+    const bStone = new THREE.MeshStandardMaterial({
+      map: getStoneTex('ashlar', 3, 2),
+      bumpMap: getStoneBumpTex('ashlar', 3, 2),
+      bumpScale: 0.11,
+      roughness: 0.78
+    });
+    const bDeck = new THREE.MeshStandardMaterial({
+      map: getStoneTex('plaza', 2, 4),
+      bumpMap: getStoneBumpTex('plaza', 2, 4),
+      bumpScale: 0.10,
+      roughness: 0.82
+    });
     const segs = 14;
     const zStart = STREAM_Z0 - 2.4;
     const zSpan = STREAM_Z1 - STREAM_Z0 + 4.8;
@@ -608,8 +623,8 @@ export function buildWorld(scene) {
       plank.receiveShadow = true;
       bGrp.add(plank);
       for (const s of [-1, 1]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.88, len + 0.08), bStone);
-        rail.position.set(bx + s * (width * 0.5 - 0.22), (h0 + h1) * 0.5 + 0.44, (z0 + z1) * 0.5);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.92, len + 0.08), bStone);
+        rail.position.set(bx + s * (width * 0.5 - 0.22), (h0 + h1) * 0.5 + 0.46, (z0 + z1) * 0.5);
         rail.rotation.x = plank.rotation.x;
         rail.castShadow = true;
         bGrp.add(rail);
@@ -619,14 +634,69 @@ export function buildWorld(scene) {
     addCol(bx - (width * 0.5 - 0.15), (STREAM_Z0 + STREAM_Z1) * 0.5, 0.35, zSpan * 0.5);
     addCol(bx + (width * 0.5 - 0.15), (STREAM_Z0 + STREAM_Z1) * 0.5, 0.35, zSpan * 0.5);
   }
-  buildArchBridge(0.0, 9.0, false);
-  buildArchBridge(32.0, 8.4, true);
+  buildArchBridge(-32.0, 8.0);
+  buildArchBridge(0.0, 9.2);
+  buildArchBridge(32.0, 8.0);
 
-  // --- Central Stylized Sculpted Plaza Fountain ---
+  // Iconic Geneva Jet d'Eau towering fountain column rising out of Lake Geneva!
+  const jetEauGrp = new THREE.Group();
+  jetEauGrp.position.set(16.0, 0.06, 59.0);
+  const jetBase = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 0.5, 16), bankMat);
+  jetBase.position.y = 0.2;
+  jetEauGrp.add(jetBase);
+  const jetPlumeMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.78 });
+  const jetCore = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.28, 22.0, 14), jetPlumeMat);
+  jetCore.position.y = 11.2;
+  jetEauGrp.add(jetCore);
+  const mistMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
+  for (let i = 0; i < 12; i++) {
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.32 + (i % 3) * 0.16, 8, 6), mistMat);
+    jetEauGrp.add(drop);
+    jetEauDrops.push({ mesh: drop, phase: i / 12, ang: i * 1.1 });
+  }
+  scene.add(jetEauGrp);
+
+  // Iconic Geneva Horloge Fleurie (Lakeside Flower Clock) with live ticking hands!
+  const clockGrp = new THREE.Group();
+  clockGrp.position.set(-16.0, 0.04, 67.5);
+  const clockRim = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.85, 0.42, 28), curbMat);
+  clockRim.position.y = 0.21;
+  clockGrp.add(clockRim);
+  const clockDial = new THREE.Mesh(
+    new THREE.CircleGeometry(3.45, 28),
+    new THREE.MeshStandardMaterial({ map: getFlowerClockTex(), roughness: 0.75 })
+  );
+  clockDial.rotation.x = -Math.PI * 0.5;
+  clockDial.position.y = 0.43;
+  clockGrp.add(clockDial);
+  const handMat = new THREE.MeshStandardMaterial({ color: 0x1e222b, metalness: 0.5, roughness: 0.3 });
+  clockHourHand = new THREE.Group();
+  clockHourHand.position.y = 0.48;
+  const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 1.8), handMat);
+  hBar.position.z = -0.75;
+  clockHourHand.add(hBar);
+  clockGrp.add(clockHourHand);
+
+  clockMinHand = new THREE.Group();
+  clockMinHand.position.y = 0.52;
+  const mBar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 2.65), handMat);
+  mBar.position.z = -1.15;
+  clockMinHand.add(mBar);
+  clockGrp.add(clockMinHand);
+  scene.add(clockGrp);
+  addCol(-16.0, 67.5, 3.6, 3.6);
+  interactions.push({
+    id: 'flower_clock',
+    kind: 'flowerClock',
+    label: '제네바 꽃시계 종 울리기 (E)',
+    icon: 'music',
+    x: -16.0, z: 67.5, r: 5.4
+  });
+
+  // --- Central Place des Nations Stylized Fountain ---
   const fountainWrap = new THREE.Group();
   fountainWrap.position.set(0, PLAZA_Y, -1.0);
-  const builtFountain = buildSculptedFountain();
-  fountainWrap.add(builtFountain.group);
+  fountainWrap.add(buildSculptedFountain().group);
   const jetMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.82 });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
@@ -644,29 +714,39 @@ export function buildWorld(scene) {
     x: 0, z: -1.0, r: 5.2
   });
 
-  // --- Authentic Crisp European Ceremonial Flagpoles (ZERO ㄱ. broken flags!) ---
+  // --- Geneva Hero Switzerland (CH) & UN Flagpoles + World Avenue of Flags (Allée des Drapeaux) ---
   const poleMat = new THREE.MeshStandardMaterial({ color: 0xe6eaf0, metalness: 0.55, roughness: 0.32 });
   const finialMat = new THREE.MeshStandardMaterial({ color: 0xe8b948, metalness: 0.72, roughness: 0.28 });
   const flagpoleSpecs = [
-    { x: -11.5, z: -16.5, code: 'PL' },
-    { x:  11.5, z: -16.5, code: 'EU' },
-    { x: -18.5, z:  -8.5, code: 'DE' },
-    { x:  18.5, z:  -8.5, code: 'FR' },
-    { x: -18.5, z:   6.5, code: 'GB' },
-    { x:  18.5, z:   6.5, code: 'CZ' }
+    // Centerpiece towering Switzerland & United Nations hero flags flanking Palais des Nations!
+    { x: -10.0, z: -17.0, code: 'CH', h: 10.4, fw: 3.1, fh: 2.05 },
+    { x:  10.0, z: -17.0, code: 'UN', h: 10.4, fw: 3.1, fh: 2.05 },
+    // Allée des Drapeaux: Diverse world nations gathered in Geneva!
+    { x: -18.5, z: -12.5, code: 'PL', h: 8.6, fw: 2.6, fh: 1.72 },
+    { x:  18.5, z: -12.5, code: 'KR', h: 8.6, fw: 2.6, fh: 1.72 },
+    { x: -18.5, z:  -5.0, code: 'US', h: 8.6, fw: 2.6, fh: 1.72 },
+    { x:  18.5, z:  -5.0, code: 'GB', h: 8.6, fw: 2.6, fh: 1.72 },
+    { x: -18.5, z:   2.5, code: 'FR', h: 8.6, fw: 2.6, fh: 1.72 },
+    { x:  18.5, z:   2.5, code: 'DE', h: 8.6, fw: 2.6, fh: 1.72 },
+    { x: -18.5, z:  10.0, code: 'JP', h: 8.6, fw: 2.6, fh: 1.72 },
+    { x:  18.5, z:  10.0, code: 'IT', h: 8.6, fw: 2.6, fh: 1.72 },
+    // Flanking the Palais des Nations forecourt
+    { x: -9.5,  z: -34.2, code: 'CA', h: 8.6, fw: 2.5, fh: 1.66 },
+    { x:  9.5,  z: -34.2, code: 'BR', h: 8.6, fw: 2.5, fh: 1.66 }
   ];
   for (const fp of flagpoleSpecs) {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.42, 12), curbMat);
-    base.position.set(fp.x, PLAZA_Y + 0.21, fp.z);
+    const gy = getGroundY(fp.x, fp.z);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 0.44, 12), curbMat);
+    base.position.set(fp.x, gy + 0.22, fp.z);
     scene.add(base);
 
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 8.6, 10), poleMat);
-    pole.position.set(fp.x, PLAZA_Y + 4.5, fp.z);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.115, fp.h, 10), poleMat);
+    pole.position.set(fp.x, gy + fp.h * 0.5 + 0.2, fp.z);
     pole.castShadow = true;
     scene.add(pole);
 
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 10), finialMat);
-    finial.position.set(fp.x, PLAZA_Y + 8.95, fp.z);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), finialMat);
+    finial.position.set(fp.x, gy + fp.h + 0.35, fp.z);
     scene.add(finial);
 
     const fMat = new THREE.MeshStandardMaterial({
@@ -674,28 +754,27 @@ export function buildWorld(scene) {
       side: THREE.DoubleSide,
       roughness: 0.72
     });
-    const fMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.8, 10, 2), fMat);
-    fMesh.position.set(fp.x + 1.40, PLAZA_Y + 7.75, fp.z);
+    const fMesh = new THREE.Mesh(new THREE.PlaneGeometry(fp.fw, fp.fh, 10, 2), fMat);
+    fMesh.position.set(fp.x + fp.fw * 0.5 + 0.06, gy + fp.h - fp.fh * 0.52, fp.z);
     fMesh.castShadow = true;
     scene.add(fMesh);
-    flags.push({ mesh: fMesh, phase: fp.x * 0.17 + fp.z * 0.11 });
+    flags.push({ mesh: fMesh, fw: fp.fw, phase: fp.x * 0.17 + fp.z * 0.11 });
     addCol(fp.x, fp.z, 0.45, 0.45);
   }
 
-  // --- Plaza Hedges, Streetlamps, Flower Planters, Benches & South Overlook Gazebo ---
-  for (const [hx, hz, len, ry] of [
-    [-14.5, -18.2, 5.2, 0], [14.5, -18.2, 5.2, 0],
-    [-14.5,  16.2, 5.2, 0], [14.5,  16.2, 5.2, 0]
+  // --- Plaza Hedges, Streetlamps, Flower Planters, Benches & Lakeside Gazebo ---
+  for (const [hx, hz, len] of [
+    [-14.5, -18.2, 4.8], [14.5, -18.2, 4.8],
+    [-14.5,  16.2, 4.8], [14.5,  16.2, 4.8]
   ]) {
     const h = buildHedge(len);
     h.position.set(hx, PLAZA_Y, hz);
-    h.rotation.y = ry;
     scene.add(h);
     addCol(hx, hz, len * 0.5, 0.48);
   }
 
   for (const [lx, lz] of [
-    [-16.2, -13.0], [16.2, -13.0], [-16.2, 11.0], [16.2, 11.0],
+    [-15.5, -13.0], [15.5, -13.0], [-15.5, 11.0], [15.5, 11.0],
     [-19.5, -33.5], [19.5, -33.5], [-8.0, 32.0], [8.0, 32.0],
     [-8.5, 65.5], [8.5, 65.5]
   ]) {
@@ -705,15 +784,15 @@ export function buildWorld(scene) {
   }
 
   for (const [px, pz, s] of [
-    [-14.5, -6.5, 1], [14.5, -6.5, 2], [-14.5, 5.5, 3], [14.5, 5.5, 4],
-    [-10.0, -36.5, 5], [10.0, -36.5, 6], [-8.0, 74.5, 7], [8.0, 74.5, 8]
+    [-14.2, -6.5, 1], [14.2, -6.5, 2], [-14.2, 5.5, 3], [14.2, 5.5, 4],
+    [-11.5, -36.5, 5], [11.5, -36.5, 6], [-8.0, 75.5, 7], [8.0, 75.5, 8]
   ]) {
     const pl = buildFlowerPlanter(s);
     pl.position.set(px, getGroundY(px, pz), pz);
     scene.add(pl);
   }
 
-  // Southern Overlook Octagonal Gazebo
+  // Southern Lake Geneva Overlook Octagonal Gazebo
   const gazebo = buildGazebo();
   gazebo.position.set(0, PATH_Y, 74.0);
   scene.add(gazebo);
@@ -744,28 +823,96 @@ export function buildWorld(scene) {
     });
   }
 
-  // --- Helper: Rich European Storybook 100%-Enterable Architectural Building ---
-  const winTex = getWindowTex(true);
-  const winGlassMat = new THREE.MeshStandardMaterial({ map: winTex, roughness: 0.28, metalness: 0.08 });
-  const quoinMat = new THREE.MeshStandardMaterial({ color: 0xe2d8c5, roughness: 0.80 });
-  const plinthMat = new THREE.MeshStandardMaterial({ map: getStoneTex('ashlar', 4, 1), roughness: 0.84 });
-  const shutterWoodMat = new THREE.MeshStandardMaterial({ color: 0x454c58, roughness: 0.72 });
+  // =========================================================================
+  // AUTHENTIC 2-STORY EUROPEAN / GENEVA ARCHITECTURE BUILDER (NO ROBLOX BOXES!)
+  // =========================================================================
+  const winGlassMat = new THREE.MeshStandardMaterial({ map: getWindowTex(), roughness: 0.22, metalness: 0.08 });
+  const limestoneTrimMat = new THREE.MeshStandardMaterial({
+    map: getStoneTex('sidewalk', 2, 2),
+    bumpMap: getStoneBumpTex('plaza', 2, 2),
+    bumpScale: 0.07,
+    color: 0xf4ede0,
+    roughness: 0.76
+  });
+  const corniceMat = new THREE.MeshStandardMaterial({
+    map: getStoneTex('ashlar', 3, 1),
+    bumpMap: getStoneBumpTex('ashlar', 3, 1),
+    bumpScale: 0.08,
+    color: 0xebe2d2,
+    roughness: 0.74
+  });
+  const plinthMat = new THREE.MeshStandardMaterial({
+    map: getStoneTex('ashlar', 4, 1),
+    bumpMap: getStoneBumpTex('ashlar', 4, 1),
+    bumpScale: 0.12,
+    roughness: 0.82
+  });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x262a33, roughness: 0.42, metalness: 0.68 });
+  const flowerRedMat = new THREE.MeshStandardMaterial({ color: 0xd93848, roughness: 0.75 });
+  const flowerLeafMat = new THREE.MeshStandardMaterial({ color: 0x45883e, roughness: 0.82 });
+
+  function makeFrenchWindowUnit(shutterMat, withBalcony = false) {
+    const wg = new THREE.Group();
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(1.56, 2.35, 0.12), winGlassMat);
+    wg.add(pane);
+    // Molded stone surround + arched keystone top
+    const topMolding = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.22, 0.24), limestoneTrimMat);
+    topMolding.position.set(0, 1.24, 0.05);
+    wg.add(topMolding);
+    const keystone = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.28), corniceMat);
+    keystone.position.set(0, 1.26, 0.07);
+    wg.add(keystone);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.18, 0.36), limestoneTrimMat);
+    sill.position.set(0, -1.24, 0.12);
+    wg.add(sill);
+    // Flanking European wooden shutters
+    for (const s of [-1, 1]) {
+      const shut = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.34, 0.08), shutterMat);
+      shut.position.set(s * 1.02, 0, 0.04);
+      wg.add(shut);
+    }
+    if (withBalcony) {
+      // Wrought-iron Juliette balcony + flower box!
+      const railTop = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.06, 0.06), ironMat);
+      railTop.position.set(0, -0.58, 0.34);
+      wg.add(railTop);
+      const railBot = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.05, 0.05), ironMat);
+      railBot.position.set(0, -1.10, 0.34);
+      wg.add(railBot);
+      for (let b = -3; b <= 3; b++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.54, 0.04), ironMat);
+        bar.position.set(b * 0.27, -0.84, 0.34);
+        wg.add(bar);
+      }
+      const fBox = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.22, 0.24), flowerLeafMat);
+      fBox.position.set(0, -1.04, 0.22);
+      wg.add(fBox);
+      for (const fx of [-0.42, 0, 0.42]) {
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 7, 6), flowerRedMat);
+        fl.position.set(fx, -0.90, 0.24);
+        wg.add(fl);
+      }
+    }
+    return wg;
+  }
 
   function buildEnterableBuilding(cfg, floorTexVariant) {
-    const { cx, cz, w, d, doorSide, doorW, wallCol, roofCol, roofHex, style } = cfg;
+    const { cx, cz, w, d, doorSide, doorW, wallCol, roofCol, roofHex, shutterCol, style } = cfg;
     const hw = w * 0.5;
     const hd = d * 0.5;
-    const wallH = style === 'museum' ? 6.2 : 5.6;
-    const thick = 0.52;
-    const doorH = style === 'museum' ? 4.1 : 3.7;
+    const gH = style === 'palais' ? 5.8 : 5.2;  // 1st floor (100% enterable!)
+    const uH = style === 'palais' ? 4.2 : 3.5;  // 2nd floor European upper story (fades cleanly when indoors!)
+    const totalH = gH + uH;
+    const thick = 0.54;
+    const doorH = style === 'palais' ? 4.2 : 3.75;
 
     const grp = new THREE.Group();
     grp.position.set(cx, 0, cz);
     scene.add(grp);
 
-    // Architectural stone foundation plinth
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.36, d + 0.5), plinthMat);
-    plinth.position.y = 0.14;
+    // Rusticated European stone foundation plinth
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.65, 0.52, d + 0.65), plinthMat);
+    plinth.position.y = 0.22;
     plinth.receiveShadow = true;
     grp.add(plinth);
 
@@ -781,16 +928,20 @@ export function buildWorld(scene) {
     grp.add(floorMesh);
 
     const wallHex = '#' + wallCol.toString(16).padStart(6, '0');
+    const wallRepX = Math.max(2, Math.round(w / 7.5));
     const wallMat = new THREE.MeshStandardMaterial({
-      map: getPlasterTex(wallHex, 2, 2),
-      roughness: 0.84,
+      map: getLimestoneWallTex(wallHex, wallRepX, 2),
+      bumpMap: getWallBumpTex(wallRepX, 2),
+      bumpScale: 0.12,
+      roughness: 0.80,
       metalness: 0.01
     });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x2c323e, roughness: 0.62 });
-    const wainscotMat = new THREE.MeshStandardMaterial({
-      map: getWoodTex('oak', 4, 1),
-      roughness: 0.74
+    const shutterHex = '#' + (shutterCol || 0x3b4856).toString(16).padStart(6, '0');
+    const shutterMat = new THREE.MeshStandardMaterial({
+      map: getShutterTex(shutterHex),
+      roughness: 0.72
     });
+    const wainscotMat = new THREE.MeshStandardMaterial({ map: getWoodTex('oak', 4, 1), roughness: 0.74 });
 
     const roofGrp = new THREE.Group();
     const fadeMats = [];
@@ -802,55 +953,59 @@ export function buildWorld(scene) {
       return m;
     };
 
-    // Add framed stylized windows on a non-door exterior wall
-    const addExteriorWindows = (side, span) => {
-      const isNS = side === 'north' || side === 'south';
-      const count = span >= 22 ? 4 : span >= 15 ? 2 : 2;
+    const fWallMat = regFade(wallMat);
+    const fTrimMat = regFade(limestoneTrimMat);
+    const fCorniceMat = regFade(corniceMat);
+    const fShutterMat = regFade(shutterMat);
+    const fWinMat = regFade(winGlassMat);
+    const fIronMat = regFade(ironMat);
+
+    // Place tall French windows along any exterior wall side
+    const placeWallWindows = (targetGrp, side, span, yCenter, withBalcony, useFade) => {
+      const count = span >= 24 ? 5 : span >= 16 ? 3 : 2;
       const spacing = span / (count + 1);
       for (let i = 1; i <= count; i++) {
         const off = -span * 0.5 + i * spacing;
-        const wGrp = new THREE.Group();
-        const pane = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.95, 0.12), winGlassMat);
-        wGrp.add(pane);
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.98, 2.16, 0.08), quoinMat);
-        frame.position.z = -0.02;
-        wGrp.add(frame);
-        const sill = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.16, 0.34), quoinMat);
-        sill.position.set(0, -1.06, 0.12);
-        wGrp.add(sill);
-        for (const s of [-1, 1]) {
-          const shut = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.96, 0.08), shutterWoodMat);
-          shut.position.set(s * 1.18, 0, 0.03);
-          wGrp.add(shut);
+        const unit = makeFrenchWindowUnit(useFade ? fShutterMat : shutterMat, withBalcony);
+        if (useFade) {
+          unit.traverse((c) => {
+            if (!c.isMesh) return;
+            if (c.material === winGlassMat) c.material = fWinMat;
+            else if (c.material === limestoneTrimMat) c.material = fTrimMat;
+            else if (c.material === corniceMat) c.material = fCorniceMat;
+            else if (c.material === ironMat) c.material = fIronMat;
+          });
         }
-        const wy = 3.05;
-        if (side === 'north') { wGrp.position.set(off, wy, -hd - 0.04); wGrp.rotation.y = Math.PI; }
-        else if (side === 'south') { wGrp.position.set(off, wy, hd + 0.04); }
-        else if (side === 'east') { wGrp.position.set(hw + 0.04, wy, off); wGrp.rotation.y = Math.PI * 0.5; }
-        else { wGrp.position.set(-hw - 0.04, wy, off); wGrp.rotation.y = -Math.PI * 0.5; }
-        grp.add(wGrp);
+        if (side === 'north') { unit.position.set(off, yCenter, -hd - 0.04); unit.rotation.y = Math.PI; }
+        else if (side === 'south') { unit.position.set(off, yCenter, hd + 0.04); }
+        else if (side === 'east') { unit.position.set(hw + 0.04, yCenter, off); unit.rotation.y = Math.PI * 0.5; }
+        else { unit.position.set(-hw - 0.04, yCenter, off); unit.rotation.y = -Math.PI * 0.5; }
+        targetGrp.add(unit);
       }
     };
 
-    const addFullOrDoorWall = (side) => {
+    // Build Ground Floor 4 walls (door wall fades inside roofGrp; 3 solid walls stay with crisp interior wainscoting)
+    const addGroundWall = (side) => {
       const isNS = side === 'north' || side === 'south';
       const span = isNS ? w : d;
       const lx = side === 'west' ? -hw + thick * 0.5 : side === 'east' ? hw - thick * 0.5 : 0;
       const lz = side === 'north' ? -hd + thick * 0.5 : side === 'south' ? hd - thick * 0.5 : 0;
       if (side !== doorSide) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(isNS ? span : thick, wallH, isNS ? thick : span), wallMat);
-        m.position.set(lx, 0.14 + wallH * 0.5, lz);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(isNS ? span : thick, gH, isNS ? thick : span), wallMat);
+        m.position.set(lx, 0.14 + gH * 0.5, lz);
         m.castShadow = true;
         m.receiveShadow = true;
         grp.add(m);
-        // Interior wood wainscot + crisp top cornice molding
+        const wscThick = 0.08;
         const wsc = new THREE.Mesh(
-          new THREE.BoxGeometry(isNS ? span - thick * 2 : thick + 0.08, 1.08, isNS ? thick + 0.08 : span - thick * 2),
+          new THREE.BoxGeometry(isNS ? span - thick * 2 : wscThick, 1.08, isNS ? wscThick : span - thick * 2),
           wainscotMat
         );
-        wsc.position.set(lx, 0.68, lz);
+        const wscX = side === 'west' ? lx + thick * 0.5 + wscThick * 0.45 : side === 'east' ? lx - thick * 0.5 - wscThick * 0.45 : lx;
+        const wscZ = side === 'north' ? lz + thick * 0.5 + wscThick * 0.45 : side === 'south' ? lz - thick * 0.5 - wscThick * 0.45 : lz;
+        wsc.position.set(wscX, 0.68, wscZ);
         grp.add(wsc);
-        addExteriorWindows(side, span);
+        placeWallWindows(grp, side, span, 2.95, false, false);
         addCol(cx + lx, cz + lz, (isNS ? span : thick) * 0.5, (isNS ? thick : span) * 0.5);
       } else {
         const segLen = (span - doorW) * 0.5;
@@ -861,29 +1016,33 @@ export function buildWorld(scene) {
             const sz = isNS ? thick : segLen;
             const mx = isNS ? off : lx;
             const mz = isNS ? lz : off;
-            const seg = new THREE.Mesh(new THREE.BoxGeometry(sx, wallH, sz), regFade(wallMat));
-            seg.position.set(mx, 0.14 + wallH * 0.5, mz);
+            const seg = new THREE.Mesh(new THREE.BoxGeometry(sx, gH, sz), fWallMat);
+            seg.position.set(mx, 0.14 + gH * 0.5, mz);
             seg.castShadow = true;
             seg.receiveShadow = true;
             roofGrp.add(seg);
-            // Front flanking windows when wall segments are wide enough
+            // Flanking tall French windows on ground-floor facade!
             if (segLen >= 3.2) {
-              const fWin = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.85, 0.14), regFade(winGlassMat));
-              if (isNS) {
-                fWin.position.set(mx, 2.75, side === 'south' ? hd + 0.04 : -hd - 0.04);
-              } else {
-                fWin.position.set(side === 'east' ? hw + 0.04 : -hw - 0.04, 2.75, mz);
-                fWin.rotation.y = Math.PI * 0.5;
-              }
-              roofGrp.add(fWin);
+              const winUnit = makeFrenchWindowUnit(fShutterMat, false);
+              winUnit.traverse((c) => {
+                if (!c.isMesh) return;
+                if (c.material === winGlassMat) c.material = fWinMat;
+                else if (c.material === limestoneTrimMat) c.material = fTrimMat;
+                else if (c.material === corniceMat) c.material = fCorniceMat;
+              });
+              if (side === 'south') winUnit.position.set(mx, 2.85, hd + 0.04);
+              else if (side === 'north') { winUnit.position.set(mx, 2.85, -hd - 0.04); winUnit.rotation.y = Math.PI; }
+              else if (side === 'east') { winUnit.position.set(hw + 0.04, 2.85, mz); winUnit.rotation.y = Math.PI * 0.5; }
+              else { winUnit.position.set(-hw - 0.04, 2.85, mz); winUnit.rotation.y = -Math.PI * 0.5; }
+              roofGrp.add(winUnit);
             }
             addCol(cx + mx, cz + mz, sx * 0.5, sz * 0.5);
           }
         }
-        // Stylish stone & timber doorway surround
+        // Sculpted Limestone Archway Door Pillars
         for (const dir of [-1, 1]) {
           const pOff = dir * (doorW * 0.5);
-          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.46, doorH + 0.30, 0.66), regFade(trimMat));
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.56, doorH + 0.35, 0.78), fTrimMat);
           pillar.position.set(isNS ? pOff : lx, 0.14 + doorH * 0.5, isNS ? lz : pOff);
           if (!isNS) pillar.rotation.y = Math.PI * 0.5;
           pillar.castShadow = true;
@@ -892,30 +1051,27 @@ export function buildWorld(scene) {
       }
     };
 
-    addFullOrDoorWall('north');
-    addFullOrDoorWall('south');
-    addFullOrDoorWall('east');
-    addFullOrDoorWall('west');
+    addGroundWall('north'); addGroundWall('south'); addGroundWall('east'); addGroundWall('west');
 
-    // Architectural stone corner quoins on all 4 corners
+    // Ground-floor corner stone quoins
     for (const [qx, qz] of [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]]) {
-      const q = new THREE.Mesh(new THREE.BoxGeometry(0.68, wallH + 0.16, 0.68), quoinMat);
-      q.position.set(qx, 0.14 + wallH * 0.5, qz);
+      const q = new THREE.Mesh(new THREE.BoxGeometry(0.76, gH + 0.16, 0.76), limestoneTrimMat);
+      q.position.set(qx, 0.14 + gH * 0.5, qz);
       q.castShadow = true;
       grp.add(q);
     }
 
-    // Warm interior ceiling light point
-    const intLight = new THREE.PointLight(0xfff4da, 1.45, Math.max(w, d) * 1.6, 1.35);
-    intLight.position.set(0, wallH - 0.9, 0);
+    // Warm interior ceiling light
+    const intLight = new THREE.PointLight(0xfff4da, 1.5, Math.max(w, d) * 1.6, 1.35);
+    intLight.position.set(0, gH - 0.7, 0);
     grp.add(intLight);
 
     // Header lintel above doorway
     const isDoorNS = doorSide === 'north' || doorSide === 'south';
-    const lintelH = wallH - doorH;
+    const lintelH = gH - doorH;
     const lintel = new THREE.Mesh(
-      new THREE.BoxGeometry(isDoorNS ? doorW + 0.7 : thick + 0.12, lintelH, isDoorNS ? thick + 0.12 : doorW + 0.7),
-      regFade(wallMat)
+      new THREE.BoxGeometry(isDoorNS ? doorW + 0.8 : thick + 0.14, lintelH, isDoorNS ? thick + 0.14 : doorW + 0.8),
+      fWallMat
     );
     lintel.position.set(
       doorSide === 'west' ? -hw + thick * 0.5 : doorSide === 'east' ? hw - thick * 0.5 : 0,
@@ -924,74 +1080,151 @@ export function buildWorld(scene) {
     );
     roofGrp.add(lintel);
 
-    // Clean pure-Korean architectural signboard (warm ivory + slate + single crimson bar!)
-    const signTex = getSignTexture(cfg.name);
-    const signW = Math.min(doorW + 2.4, 8.2);
-    const signMat = regFade(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.42, metalness: 0.04 }));
-    const signMesh = new THREE.Mesh(new THREE.BoxGeometry(signW, 1.42, 0.24), signMat);
-    const sDist = isDoorNS ? hd + 0.28 : hw + 0.28;
-    const sY = doorH + 1.15;
-    if (doorSide === 'south') signMesh.position.set(0, sY, sDist);
-    else if (doorSide === 'north') { signMesh.position.set(0, sY, -sDist); signMesh.rotation.y = Math.PI; }
-    else if (doorSide === 'east') { signMesh.position.set(sDist, sY, 0); signMesh.rotation.y = Math.PI * 0.5; }
-    else { signMesh.position.set(-sDist, sY, 0); signMesh.rotation.y = -Math.PI * 0.5; }
-    roofGrp.add(signMesh);
+    // =========================================================================
+    // 2ND STORY EUROPEAN UPPER FACADE + BELT CORNICE + FRENCH BALCONIES (in roofGrp!)
+    // =========================================================================
+    const beltCornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.85, 0.42, d + 0.85), fCorniceMat);
+    beltCornice.position.y = 0.14 + gH + 0.10;
+    beltCornice.castShadow = true;
+    roofGrp.add(beltCornice);
 
-    // Museum classical entrance portico OR welcoming European awning
-    if (style === 'museum') {
-      const colMat = regFade(quoinMat);
-      for (const px of [-4.6, -2.6, 2.6, 4.6]) {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.30, wallH - 0.1, 14), colMat);
-        col.position.set(px, 0.14 + (wallH - 0.1) * 0.5, hd + 1.55);
+    const upperBody = new THREE.Mesh(new THREE.BoxGeometry(w, uH, d), fWallMat);
+    upperBody.position.y = 0.14 + gH + 0.25 + uH * 0.5;
+    upperBody.castShadow = true;
+    upperBody.receiveShadow = true;
+    roofGrp.add(upperBody);
+
+    // Upper corner quoins
+    for (const [qx, qz] of [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]]) {
+      const uq = new THREE.Mesh(new THREE.BoxGeometry(0.76, uH, 0.76), fTrimMat);
+      uq.position.set(qx, 0.14 + gH + 0.25 + uH * 0.5, qz);
+      roofGrp.add(uq);
+    }
+
+    // Upper-story tall French windows with Juliette balconies & flower boxes on ALL 4 facades!
+    const upperWinY = 0.14 + gH + 0.25 + uH * 0.52;
+    for (const side of ['north', 'south', 'east', 'west']) {
+      placeWallWindows(roofGrp, side, (side === 'north' || side === 'south') ? w : d, upperWinY, true, true);
+    }
+
+    // Crown entablature cornice beneath the European Mansard roof
+    const crownCornice = new THREE.Mesh(new THREE.BoxGeometry(w + 1.3, 0.48, d + 1.3), fCorniceMat);
+    crownCornice.position.y = 0.14 + totalH + 0.34;
+    crownCornice.castShadow = true;
+    roofGrp.add(crownCornice);
+
+    // Architectural entrance portico (Palais des Nations 2-story Classical Colonnade + Pediment!) OR striped café awning
+    if (style === 'palais') {
+      // Grand 2-story Neoclassical Colonnade + Classical Triangular Pediment!
+      const colH = totalH + 0.1;
+      for (const px of [-6.8, -4.4, -2.2, 2.2, 4.4, 6.8]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, colH, 16), fTrimMat);
+        col.position.set(px, 0.14 + colH * 0.5, hd + 1.95);
         col.castShadow = true;
         roofGrp.add(col);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.28, 0.92), fCorniceMat);
+        cap.position.set(px, 0.14 + colH + 0.05, hd + 1.95);
+        roofGrp.add(cap);
       }
-      const porticoRoof = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.55, 2.4), regFade(quoinMat));
-      porticoRoof.position.set(0, 0.14 + wallH + 0.05, hd + 1.15);
-      roofGrp.add(porticoRoof);
-    } else {
-      const awnMat = regFade(new THREE.MeshStandardMaterial({ color: roofCol, roughness: 0.72 }));
-      const awn = new THREE.Mesh(new THREE.BoxGeometry(isDoorNS ? doorW + 1.6 : 1.95, 0.18, isDoorNS ? 1.95 : doorW + 1.6), awnMat);
-      const aOff = isDoorNS ? hd + 0.92 : hw + 0.92;
-      if (doorSide === 'south') { awn.position.set(0, doorH + 0.14, aOff); awn.rotation.x = 0.26; }
-      else if (doorSide === 'north') { awn.position.set(0, doorH + 0.14, -aOff); awn.rotation.x = -0.26; }
-      else if (doorSide === 'east') { awn.position.set(aOff, doorH + 0.14, 0); awn.rotation.z = -0.26; }
-      else { awn.position.set(-aOff, doorH + 0.14, 0); awn.rotation.z = 0.26; }
+      const entab = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.72, 2.6), fCorniceMat);
+      entab.position.set(0, 0.14 + colH + 0.46, hd + 1.45);
+      roofGrp.add(entab);
+      // Classical Triangular Pediment!
+      const pedShape = new THREE.Shape();
+      pedShape.moveTo(-7.8, 0);
+      pedShape.lineTo(7.8, 0);
+      pedShape.lineTo(0, 2.85);
+      pedShape.closePath();
+      const pedGeo = new THREE.ExtrudeGeometry(pedShape, { depth: 2.3, bevelEnabled: false });
+      const ped = new THREE.Mesh(pedGeo, fTrimMat);
+      ped.position.set(0, 0.14 + colH + 0.80, hd + 0.30);
+      ped.castShadow = true;
+      roofGrp.add(ped);
+    } else if (style === 'cafe' || style === 'mansard') {
+      const awnMat = regFade(new THREE.MeshStandardMaterial({ color: roofCol, roughness: 0.74 }));
+      const awn = new THREE.Mesh(new THREE.BoxGeometry(isDoorNS ? doorW + 2.0 : 2.1, 0.18, isDoorNS ? 2.1 : doorW + 2.0), awnMat);
+      const aOff = isDoorNS ? hd + 1.0 : hw + 1.0;
+      if (doorSide === 'south') { awn.position.set(0, doorH + 0.12, aOff); awn.rotation.x = 0.26; }
+      else if (doorSide === 'north') { awn.position.set(0, doorH + 0.12, -aOff); awn.rotation.x = -0.26; }
+      else if (doorSide === 'east') { awn.position.set(aOff, doorH + 0.12, 0); awn.rotation.z = -0.26; }
+      else { awn.position.set(-aOff, doorH + 0.12, 0); awn.rotation.z = 0.26; }
       roofGrp.add(awn);
     }
 
-    // Overhanging eaves cornice & sculpted pitched European tile roof
+    // Authentic 2-Tier European Mansard Slate/Terracotta Roof + Arched Dormer Windows!
+    const roofRepX = Math.round(w / 2.6);
+    const roofRepY = Math.round(d / 2.6);
     const roofTileMat = regFade(new THREE.MeshStandardMaterial({
-      map: getRoofTileTex(roofHex, Math.round(w / 2.6), Math.round(d / 2.6)),
-      roughness: 0.74,
-      metalness: 0.04
+      map: getRoofTileTex(roofHex, roofRepX, roofRepY),
+      bumpMap: getRoofBumpTex(roofRepX, roofRepY),
+      bumpScale: 0.16,
+      roughness: 0.70,
+      metalness: 0.06
     }));
-    const roofBase = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 0.40, d + 1.6), regFade(trimMat));
-    roofBase.position.y = 0.14 + wallH + 0.14;
-    roofBase.castShadow = true;
-    roofGrp.add(roofBase);
+    const mansardH = style === 'palais' ? 2.8 : 2.6;
+    const mansardGeo = new THREE.CylinderGeometry(0.68, 1.0, mansardH, 4, 1);
+    mansardGeo.rotateY(Math.PI * 0.25);
+    const mansardMesh = new THREE.Mesh(mansardGeo, roofTileMat);
+    mansardMesh.scale.set((w + 1.15) / Math.SQRT2, 1, (d + 1.15) / Math.SQRT2);
+    mansardMesh.position.y = 0.14 + totalH + 0.56 + mansardH * 0.5;
+    mansardMesh.castShadow = true;
+    roofGrp.add(mansardMesh);
 
-    const roofH = style === 'museum' ? 3.2 : 2.9;
-    const roofGeo = new THREE.CylinderGeometry(0.32, 1.0, roofH, 4, 1);
-    roofGeo.rotateY(Math.PI * 0.25);
-    const roofTop = new THREE.Mesh(roofGeo, roofTileMat);
-    roofTop.scale.set((w + 1.65) / Math.SQRT2, 1, (d + 1.65) / Math.SQRT2);
-    roofTop.position.y = 0.14 + wallH + 0.30 + roofH * 0.5;
-    roofTop.castShadow = true;
-    roofGrp.add(roofTop);
+    // Upper European zinc crest ridge & decorative balustrade cap
+    const ridgeCap = new THREE.Mesh(
+      new THREE.BoxGeometry((w + 1.15) * 0.68, 0.34, (d + 1.15) * 0.68),
+      fCorniceMat
+    );
+    ridgeCap.position.y = 0.14 + totalH + 0.56 + mansardH + 0.12;
+    roofGrp.add(ridgeCap);
 
-    // Museum sunlit glass skylight crown OR storybook chimney
-    if (style === 'museum') {
-      const skyRidge = new THREE.Mesh(
-        new THREE.BoxGeometry(10.0, 0.72, 4.0),
-        regFade(new THREE.MeshStandardMaterial({ color: 0xbce3fa, roughness: 0.2, metalness: 0.15 }))
-      );
-      skyRidge.position.y = 0.14 + wallH + roofH + 0.42;
-      roofGrp.add(skyRidge);
-    } else if (style === 'cafe' || style === 'gable') {
-      const chim = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.2, 1.15), regFade(plinthMat));
-      chim.position.set(hw * 0.52, 0.14 + wallH + 2.2, -hd * 0.32);
-      roofGrp.add(chim);
+    // Cute European Dormer Attic Windows projecting out of the Mansard slope!
+    const dormerY = 0.14 + totalH + 0.56 + mansardH * 0.45;
+    const addDormer = (dx, dz, ry) => {
+      const dm = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.48, 1.15), fTrimMat);
+      dm.add(box);
+      const dw = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.08, 0.12), fWinMat);
+      dw.position.z = 0.54;
+      dm.add(dw);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(1.12, 0.62, 4), roofTileMat);
+      cap.rotation.y = Math.PI * 0.25;
+      cap.position.y = 1.02;
+      dm.add(cap);
+      dm.position.set(dx, dormerY, dz);
+      dm.rotation.y = ry;
+      roofGrp.add(dm);
+    };
+    if (isDoorNS) {
+      const signZ = doorSide === 'south' ? 1 : -1;
+      for (const dx of (w >= 24 ? [-8.5, 8.5] : [-4.2, 4.2])) {
+        addDormer(dx, signZ * (hd * 0.85), signZ > 0 ? 0 : Math.PI);
+      }
+    } else {
+      const signX = doorSide === 'east' ? 1 : -1;
+      for (const dz of [-4.2, 4.2]) {
+        addDormer(signX * (hw * 0.85), dz, signX > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+      }
+    }
+
+    // Special Geneva Roofline Motifs: Clock Tower Cupola on Archives, Stone Chimneys on others!
+    if (style === 'clocktower') {
+      const towerBase = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.6, 3.4), fTrimMat);
+      towerBase.position.set(0, 0.14 + totalH + mansardH + 2.1, 0);
+      roofGrp.add(towerBase);
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(2.5, 3.4, 4), roofTileMat);
+      spire.rotation.y = Math.PI * 0.25;
+      spire.position.set(0, 0.14 + totalH + mansardH + 5.5, 0);
+      roofGrp.add(spire);
+      const dial = new THREE.Mesh(new THREE.CircleGeometry(0.92, 20), regFade(new THREE.MeshBasicMaterial({ color: 0xfefcf6 })));
+      dial.position.set(0, 0.14 + totalH + mansardH + 2.2, 1.72);
+      roofGrp.add(dial);
+    } else if (style !== 'palais') {
+      for (const sx of [-1, 1]) {
+        const chim = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.3, 1.1), fTrimMat);
+        chim.position.set(sx * hw * 0.48, 0.14 + totalH + mansardH + 1.0, -hd * 0.34);
+        roofGrp.add(chim);
+      }
     }
 
     grp.add(roofGrp);
@@ -1000,7 +1233,7 @@ export function buildWorld(scene) {
   }
 
   // =========================================================================
-  // BUILDING 1: 합작 미술관 (Grand World Map Collaboration Museum)
+  // BUILDING 1: 팔레 데 나시옹 · 합작 미술관 (Palais des Nations Museum)
   // =========================================================================
   const museumCfg = SHOPS[0];
   const museumGrp = buildEnterableBuilding(museumCfg, 'marble');
@@ -1008,7 +1241,6 @@ export function buildWorld(scene) {
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x222630, roughness: 0.38, metalness: 0.22 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b83e, metalness: 0.75, roughness: 0.24 });
 
-  // Display order on grand North Gallery Wall: 2023 (left), 2025 (center hero), 2024 (right)
   const artSlots = [
     { art: COLLAB_ARTWORKS[0], lx: -8.6, w: 6.2 },
     { art: COLLAB_ARTWORKS[2], lx:  0.0, w: 6.0 },
@@ -1028,26 +1260,9 @@ export function buildWorld(scene) {
     const artTex = texLoader.load(slot.art.url);
     artTex.colorSpace = THREE.SRGBColorSpace;
     artTex.anisotropy = 8;
-    const artMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(slot.w, h),
-      new THREE.MeshBasicMaterial({ map: artTex })
-    );
+    const artMesh = new THREE.Mesh(new THREE.PlaneGeometry(slot.w, h), new THREE.MeshBasicMaterial({ map: artTex }));
     artMesh.position.z = 0.115;
     fGrp.add(artMesh);
-
-    // Clean crisp gallery plaque below frame
-    const plateTex = getSignTexture(`${slot.art.year} 세계지도 합작`, 'E 키로 크게 보기');
-    const plate = new THREE.Mesh(
-      new THREE.BoxGeometry(3.2, 0.62, 0.08),
-      new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.45 })
-    );
-    plate.position.set(0, -frameH * 0.5 - 0.42, 0.08);
-    fGrp.add(plate);
-
-    // Sleek museum gallery rail lamp
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.36), frameMat);
-    bar.position.set(0, frameH * 0.5 + 0.22, 0.36);
-    fGrp.add(bar);
 
     museumGrp.add(fGrp);
 
@@ -1063,13 +1278,11 @@ export function buildWorld(scene) {
     });
   }
 
-  // Hall of Fame Trophy Pedestal on left-front gallery spot (leaves all 3 artworks 100% clear!)
   const pedMat = new THREE.MeshStandardMaterial({ map: getStoneTex('marble', 1, 2), roughness: 0.32 });
   const hofPed = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 1.5), pedMat);
   hofPed.position.set(-10.5, 0.74, 3.8);
   hofPed.castShadow = true;
   museumGrp.add(hofPed);
-
   const cupBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.22, 18), goldMat);
   cupBase.position.set(-10.5, 1.44, 3.8);
   const cupStem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.48, 14), goldMat);
@@ -1087,7 +1300,6 @@ export function buildWorld(scene) {
     z: museumCfg.cz + 3.8,
     r: 3.2
   });
-
   for (const px of [-12.2, 12.2]) {
     const pp = buildPottedPlant();
     pp.position.set(px, 0.14, 6.0);
@@ -1095,7 +1307,7 @@ export function buildWorld(scene) {
   }
 
   // =========================================================================
-  // BUILDING 2: 채널 실록·규정관 (Channel Chronicles & Rules Hall)
+  // BUILDING 2: 제네바 기록관 (Channel Rules & Chronicles Archive)
   // =========================================================================
   const chronCfg = SHOPS[1];
   const chronGrp = buildEnterableBuilding(chronCfg, 'terrazzo');
@@ -1109,14 +1321,9 @@ export function buildWorld(scene) {
     frame.position.set(b.lx, 2.75, -5.85);
     frame.castShadow = true;
     chronGrp.add(frame);
-
-    const screen = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.92, 3.40),
-      new THREE.MeshBasicMaterial({ map: tex })
-    );
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(4.92, 3.40), new THREE.MeshBasicMaterial({ map: tex }));
     screen.position.set(b.lx, 2.75, -5.71);
     chronGrp.add(screen);
-
     interactions.push({
       id: `lore_${b.kind}`,
       kind: 'lore',
@@ -1160,27 +1367,44 @@ export function buildWorld(scene) {
   }
 
   // =========================================================================
-  // BUILDING 3: 소품 아틀리에 (Props & Hat Atelier — 8 Live Pedestals!)
+  // BUILDING 3: 생피에르 아틀리에 (Costume Props + 16-Country Fitting Mirror!)
   // =========================================================================
   const atelierCfg = SHOPS[2];
   const atelierGrp = buildEnterableBuilding(atelierCfg, 'terrazzo');
+
+  // Grand Atelier Costume & Country Fitting Mirror on West Back Wall (users MUST come here to change country/costume!)
+  const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.6, 4.2), goldMat);
+  mirrorFrame.position.set(-7.15, 2.25, 0);
+  atelierGrp.add(mirrorFrame);
+  const mirrorGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.8, 3.2),
+    new THREE.MeshStandardMaterial({ color: 0xcbe3f5, roughness: 0.10, metalness: 0.65 })
+  );
+  mirrorGlass.rotation.y = Math.PI * 0.5;
+  mirrorGlass.position.set(-7.01, 2.25, 0);
+  atelierGrp.add(mirrorGlass);
+  interactions.push({
+    id: 'atelier_fitting',
+    kind: 'atelierFitting',
+    label: '국가·코스튬 갈아입기 (E)',
+    icon: 'prop',
+    x: atelierCfg.cx - 5.2,
+    z: atelierCfg.cz,
+    r: 3.4
+  });
+
   const displayProps = PROP_LIST.filter(Boolean);
   displayProps.forEach((propId, i) => {
     const col = i < 4 ? 0 : 1;
     const row = i % 4;
-    const lx = col === 0 ? -4.2 : 1.0;
+    const lx = col === 0 ? -3.4 : 1.4;
     const lz = -5.1 + row * 3.4;
 
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.82, 0.94, 18), pedMat);
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 0.94, 18), pedMat);
     ped.position.set(lx, 0.61, lz);
     ped.castShadow = true;
     atelierGrp.add(ped);
-    addCol(atelierCfg.cx + lx, atelierCfg.cz + lz, 0.78, 0.78);
-
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.04, 8, 24), frameMat);
-    ring.rotation.x = Math.PI * 0.5;
-    ring.position.set(lx, 1.09, lz);
-    atelierGrp.add(ring);
+    addCol(atelierCfg.cx + lx, atelierCfg.cz + lz, 0.74, 0.74);
 
     const propObj = buildPropMesh(propId);
     const holder = new THREE.Group();
@@ -1194,9 +1418,9 @@ export function buildWorld(scene) {
     propObj.scale.setScalar(sc);
     propObj.position.set(-ct.x * sc, -box.min.y * sc, -ct.z * sc);
     holder.add(propObj);
-    holder.position.set(lx, 1.26, lz);
+    holder.position.set(lx, 1.24, lz);
     atelierGrp.add(holder);
-    propPedestalMeshes.push({ holder, baseY: 1.26, phase: i * 0.7 });
+    propPedestalMeshes.push({ holder, baseY: 1.24, phase: i * 0.7 });
 
     const meta = PROP_META[propId];
     interactions.push({
@@ -1207,12 +1431,12 @@ export function buildWorld(scene) {
       icon: 'prop',
       x: atelierCfg.cx + lx,
       z: atelierCfg.cz + lz,
-      r: 2.3
+      r: 2.25
     });
   });
 
   // =========================================================================
-  // BUILDING 4: 컨볼 작업실 (Countryball PC & Drawing Studio)
+  // BUILDING 4: 레만 작업실 (PC + Live Doodle + MINI-GAME 1: World Flag Quiz!)
   // =========================================================================
   const studioCfg = SHOPS[3];
   const studioGrp = buildEnterableBuilding(studioCfg, 'terrazzo');
@@ -1229,7 +1453,7 @@ export function buildWorld(scene) {
     studioGrp.add(desk);
     addCol(studioCfg.cx + lx, studioCfg.cz + lz, 1.18, 0.58);
 
-    const chair = buildGamingChair(i % 2 === 0 ? 0xd92d3a : 0x3b82f6);
+    const chair = buildGamingChair(i % 2 === 0 ? 0xd52b1e : 0x3b82f6);
     chair.position.set(lx, 0.14, lz + 1.08);
     chair.rotation.y = ry + Math.PI;
     studioGrp.add(chair);
@@ -1237,7 +1461,7 @@ export function buildWorld(scene) {
     interactions.push({
       id: `pc_${i}`,
       kind: 'seat',
-      label: '컨볼 PC 앉기 (E)',
+      label: '작업실 PC 앉기 (E)',
       icon: 'pc',
       x: studioCfg.cx + lx,
       z: studioCfg.cz + lz + 1.08,
@@ -1249,14 +1473,11 @@ export function buildWorld(scene) {
 
   // Live 3D Doodle Easel on north center wall
   const easelGrp = new THREE.Group();
-  easelGrp.position.set(0, 2.65, -6.25);
-  const easelFrame = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.3, 0.18), frameMat);
+  easelGrp.position.set(-1.9, 2.65, -6.25);
+  const easelFrame = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.85, 0.18), frameMat);
   easelFrame.castShadow = true;
   easelGrp.add(easelFrame);
-  const easelCanvasMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.12, 3.09),
-    new THREE.MeshBasicMaterial({ map: doodleTex })
-  );
+  const easelCanvasMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.52, 2.64), new THREE.MeshBasicMaterial({ map: doodleTex }));
   easelCanvasMesh.position.z = 0.10;
   easelGrp.add(easelCanvasMesh);
   studioGrp.add(easelGrp);
@@ -1265,13 +1486,38 @@ export function buildWorld(scene) {
     kind: 'doodle',
     label: '손그림 낙서하기 (E)',
     icon: 'doodle',
-    x: studioCfg.cx,
+    x: studioCfg.cx - 1.9,
     z: studioCfg.cz - 4.0,
-    r: 3.6
+    r: 3.1
+  });
+
+  // MINI-GAME 1: World Flag Quiz Terminal (clean sign-free architectural kiosk + globe)
+  const quizStand = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 0.62, 1.35, 16),
+    new THREE.MeshStandardMaterial({ color: 0xe6e0d4, roughness: 0.55 })
+  );
+  quizStand.position.set(2.3, 0.82, -5.85);
+  quizStand.castShadow = true;
+  studioGrp.add(quizStand);
+  const quizGlobe = new THREE.Mesh(
+    new THREE.SphereGeometry(0.54, 24, 18),
+    new THREE.MeshStandardMaterial({ map: getNationalFlagTex('UN'), roughness: 0.35 })
+  );
+  quizGlobe.position.set(2.3, 2.02, -5.85);
+  quizGlobe.castShadow = true;
+  studioGrp.add(quizGlobe);
+  interactions.push({
+    id: 'minigame_quiz',
+    kind: 'flagQuiz',
+    label: '세계 국기 퀴즈 미니게임 (E)',
+    icon: 'game',
+    x: studioCfg.cx + 2.3,
+    z: studioCfg.cz - 4.0,
+    r: 3.2
   });
 
   // =========================================================================
-  // BUILDING 5: 쇼미더볼 무대 (SHOW ME THE BALL Stage & Music Hall)
+  // BUILDING 5: 빅토리아 홀 (Victoria Hall Concert & Show Stage)
   // =========================================================================
   const stageCfg = SHOPS[4];
   const stageGrp = buildEnterableBuilding(stageCfg, 'cobble');
@@ -1284,16 +1530,6 @@ export function buildWorld(scene) {
   stageFloor.receiveShadow = true;
   stageGrp.add(stageFloor);
 
-  // High-mounted crisp stage banner (zero piano overlap!)
-  const smbTex = getSignTexture('SHOW ME THE BALL', '창작 토너먼트 무대');
-  const smbBanner = new THREE.Mesh(
-    new THREE.BoxGeometry(0.20, 1.55, 8.2),
-    new THREE.MeshStandardMaterial({ map: smbTex, roughness: 0.42 })
-  );
-  smbBanner.position.set(8.2, 4.45, 0);
-  stageGrp.add(smbBanner);
-
-  // Cohesive stylized Grand Piano on north stage
   const pianoWrap = new THREE.Group();
   pianoWrap.position.set(4.2, 0.70, -4.3);
   pianoWrap.rotation.y = -Math.PI * 0.5;
@@ -1310,7 +1546,6 @@ export function buildWorld(scene) {
     r: 3.2
   });
 
-  // Cohesive stylized Retro Jukebox on south stage
   const jukeWrap = new THREE.Group();
   jukeWrap.position.set(4.6, 0.70, 4.3);
   jukeWrap.rotation.y = -Math.PI * 0.5;
@@ -1327,7 +1562,6 @@ export function buildWorld(scene) {
     r: 3.2
   });
 
-  // SHOW ME THE BALL Center Podium & Mic
   const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.95, 0.96, 16), new THREE.MeshStandardMaterial({ color: 0x262c38, roughness: 0.45 }));
   pod.position.set(2.2, 1.18, 0);
   stageGrp.add(pod);
@@ -1338,7 +1572,7 @@ export function buildWorld(scene) {
   interactions.push({
     id: 'smb_stage',
     kind: 'stage',
-    label: '쇼미더볼 무대 (E)',
+    label: '무대 축하 이벤트 (E)',
     icon: 'stage',
     x: stageCfg.cx + 1.4,
     z: stageCfg.cz,
@@ -1347,11 +1581,11 @@ export function buildWorld(scene) {
 
   for (const [sz, col] of [[-3.8, 0xf472b6], [0, 0xfacc15], [3.8, 0x38bdf8]]) {
     const sl = new THREE.PointLight(col, 0.0, 16, 1.4);
-    sl.position.set(1.8, 4.7, sz);
+    sl.position.set(1.8, 4.5, sz);
     stageGrp.add(sl);
     discoLights.push(sl);
     const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: col }));
-    orb.position.set(1.8, 4.9, sz);
+    orb.position.set(1.8, 4.7, sz);
     stageGrp.add(orb);
     stageSpotLights.push(orb);
   }
@@ -1376,7 +1610,7 @@ export function buildWorld(scene) {
   }
 
   // =========================================================================
-  // BUILDING 6: 피에로기 카페 (Pierogi & Espresso Café + Outdoor Terrace)
+  // BUILDING 6: 카페 뒤 부르드푸르 (Cafe + MINI-GAME 2: Flag Memory Card Match!)
   // =========================================================================
   const cafeCfg = SHOPS[5];
   const cafeGrp = buildEnterableBuilding(cafeCfg, 'checker');
@@ -1391,7 +1625,6 @@ export function buildWorld(scene) {
   const espresso = buildCoffeeMachine();
   espresso.position.set(-1.8, 1.20, 4.35);
   cafeGrp.add(espresso);
-
   const pastries = buildPastryTray();
   pastries.position.set(1.6, 1.20, 4.35);
   cafeGrp.add(pastries);
@@ -1406,33 +1639,53 @@ export function buildWorld(scene) {
     r: 3.2
   });
 
-  // Indoor bistro tables
-  for (const [tx, tz] of [[-4.2, -1.8], [4.2, -1.8]]) {
-    const tbl = buildCafeTable();
-    tbl.position.set(tx, 0.14, tz);
-    cafeGrp.add(tbl);
-    addCol(cafeCfg.cx + tx, cafeCfg.cz + tz, 0.7, 0.7);
-    for (const [dx, yaw] of [[-1.1, Math.PI * 0.5], [1.1, -Math.PI * 0.5]]) {
-      const ch = buildCafeChair();
-      ch.position.set(tx + dx, 0.14, tz);
-      ch.rotation.y = yaw;
-      cafeGrp.add(ch);
-      interactions.push({
-        id: `cafe_seat_${tx}_${dx}`,
-        kind: 'seat',
-        label: '카페 앉기 (E)',
-        icon: 'seat',
-        x: cafeCfg.cx + tx + dx,
-        z: cafeCfg.cz + tz,
-        r: 2.0,
-        seatY: 0.60,
-        yaw
-      });
-    }
+  // Left table: Classic bistro seating | Right table: MINI-GAME 2 (Memory Card Game Table!)
+  const bistroTbl = buildCafeTable();
+  bistroTbl.position.set(-4.2, 0.14, -1.8);
+  cafeGrp.add(bistroTbl);
+  addCol(cafeCfg.cx - 4.2, cafeCfg.cz - 1.8, 0.7, 0.7);
+  for (const [dx, yaw] of [[-1.1, Math.PI * 0.5], [1.1, -Math.PI * 0.5]]) {
+    const ch = buildCafeChair();
+    ch.position.set(-4.2 + dx, 0.14, -1.8);
+    ch.rotation.y = yaw;
+    cafeGrp.add(ch);
+    interactions.push({
+      id: `cafe_seat_${dx}`,
+      kind: 'seat',
+      label: '카페 앉기 (E)',
+      icon: 'seat',
+      x: cafeCfg.cx - 4.2 + dx,
+      z: cafeCfg.cz - 1.8,
+      r: 2.0,
+      seatY: 0.60,
+      yaw
+    });
   }
 
+  // Right table: Flag Memory Card Match Mini-Game!
+  const gameTbl = buildCafeTable();
+  gameTbl.position.set(4.2, 0.14, -1.8);
+  gameTbl.scale.set(1.25, 1.0, 1.25);
+  cafeGrp.add(gameTbl);
+  const cardBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.04, 0.65),
+    new THREE.MeshStandardMaterial({ color: 0x2a6a4a, roughness: 0.6 })
+  );
+  cardBoard.position.set(4.2, 0.96, -1.8);
+  cafeGrp.add(cardBoard);
+  addCol(cafeCfg.cx + 4.2, cafeCfg.cz - 1.8, 0.85, 0.85);
+  interactions.push({
+    id: 'minigame_memory',
+    kind: 'memoryGame',
+    label: '국기 카드 짝맞추기 (E)',
+    icon: 'game',
+    x: cafeCfg.cx + 4.2,
+    z: cafeCfg.cz - 1.8,
+    r: 2.8
+  });
+
   // =========================================================================
-  // BUILDING 7: 컨볼 차고 (Countryball Garage & Vehicle Bay)
+  // BUILDING 7: 제네바 차고 (Garage + MINI-GAME 3: Lakeside Time-Attack Race!)
   // =========================================================================
   const garageCfg = SHOPS[6];
   const garageGrp = buildEnterableBuilding(garageCfg, 'checker');
@@ -1447,14 +1700,17 @@ export function buildWorld(scene) {
   addCol(garageCfg.cx - 2.8, garageCfg.cz + 4.6, 3.15, 0.7);
 
   const consoleScreen = new THREE.Mesh(
-    new THREE.BoxGeometry(2.4, 1.0, 0.18),
-    new THREE.MeshStandardMaterial({
-      map: getSignTexture('차량 정비', 'E 키로 정비·경적'),
-      roughness: 0.38
-    })
+    new THREE.BoxGeometry(2.2, 0.95, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.4 })
   );
-  consoleScreen.position.set(-2.8, 1.82, 4.6);
+  consoleScreen.position.set(-2.8, 1.80, 4.6);
   garageGrp.add(consoleScreen);
+  const consoleGlow = new THREE.Mesh(
+    new THREE.BoxGeometry(1.9, 0.68, 0.04),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.55, roughness: 0.2 })
+  );
+  consoleGlow.position.set(-2.8, 1.80, 4.50);
+  garageGrp.add(consoleGlow);
 
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e222a, roughness: 0.88 });
   for (let i = 0; i < 3; i++) {
@@ -1476,82 +1732,127 @@ export function buildWorld(scene) {
     r: 3.3
   });
 
-  // --- Unified Stylized Town Oak Trees ---
+  // MINI-GAME 3: Geneva Checkpoint Time-Attack Start Arch (clean checkered racing gantry, ZERO text sign!)
+  const raceStartGrp = new THREE.Group();
+  raceStartGrp.position.set(36.0, ROAD_Y, 26.0);
+  const archPostMat = new THREE.MeshStandardMaterial({ color: 0xd52b1e, roughness: 0.42 });
+  for (const sz of [-3.6, 3.6]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 4.6, 12), archPostMat);
+    post.position.set(0, 2.3, sz);
+    post.castShadow = true;
+    raceStartGrp.add(post);
+  }
+  const archWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+  for (let ci = 0; ci < 8; ci++) {
+    const tile = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.64, 0.94),
+      ci % 2 === 0 ? archPostMat : archWhiteMat
+    );
+    tile.position.set(0, 4.42, -3.29 + ci * 0.94);
+    tile.castShadow = true;
+    raceStartGrp.add(tile);
+  }
+  scene.add(raceStartGrp);
+  interactions.push({
+    id: 'minigame_race',
+    kind: 'raceStart',
+    label: '타임어택 레이스 시작 (E)',
+    icon: 'race',
+    x: 36.0,
+    z: 26.0,
+    r: 4.6
+  });
+
+  // --- Unified Stylized Town Trees ---
   TREE_COORDS.forEach((t, i) => {
     const tree = buildStylizedTree('oak', i * 1.7, true);
-    const sc = 0.92 + (i % 3) * 0.14;
-    tree.scale.setScalar(sc);
+    tree.scale.setScalar(0.92 + (i % 3) * 0.14);
     tree.position.set(t.x, getGroundY(t.x, t.z), t.z);
     tree.rotation.y = i * 1.15;
     scene.add(tree);
     addCol(t.x, t.z, 0.65, 0.65);
   });
 
-  // --- 360° Cohesive Stylized Alpine Mountain Ring (Clean Vertex-Gradient Game Art, NO Noisy Rock Texture!) ---
-  const mtnMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.90,
-    metalness: 0.0,
-    flatShading: true
-  });
-
-  const addPeakRing = (count, minR, maxR, minH, maxH, baseW, seedOff) => {
-    const cMeadow = new THREE.Color(0x5b9447);
-    const cFoothill = new THREE.Color(0x4b784c);
-    const cSlate = new THREE.Color(0x6b7f96);
-    const cSnow = new THREE.Color(0xf4f8fc);
+  // --- 360° Continuous Sculpted Alpine Mountain Panorama (Swiss Alps & Mont Blanc — ZERO spiky Roblox cones!) ---
+  const mtnRockTex = getMountainRockTex(22, 2);
+  const buildAlpineRidgeRing = (radius, baseH, peakAmp, segsA, segsH, seed, tintSnow, tintRock, tintFoot) => {
+    const geo = new THREE.BufferGeometry();
+    const verts = [];
+    const uvs = [];
+    const cols = [];
+    const indices = [];
+    const cFoot = new THREE.Color(tintFoot);
+    const cRock = new THREE.Color(tintRock);
+    const cSnow = new THREE.Color(tintSnow);
     const tmp = new THREE.Color();
 
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + Math.sin(i * 3.7 + seedOff) * 0.08;
-      const dist = minR + ((Math.sin(i * 5.3 + seedOff) * 0.5 + 0.5) * (maxR - minR));
-      const h = minH + ((Math.cos(i * 2.9 + seedOff) * 0.5 + 0.5) * (maxH - minH));
-      const rad = baseW * (0.85 + (Math.sin(i * 4.1 + seedOff) * 0.5 + 0.5) * 0.45);
+    for (let ia = 0; ia <= segsA; ia++) {
+      const u = ia / segsA;
+      const a = u * Math.PI * 2;
+      // Smooth multi-octave Alpine ridge skyline silhouette
+      const ridgeH =
+        baseH +
+        Math.sin(a * 4 + seed) * peakAmp * 0.42 +
+        Math.cos(a * 7 + seed * 1.7) * peakAmp * 0.28 +
+        Math.sin(a * 13 + seed * 2.3) * peakAmp * 0.16 +
+        Math.cos(a * 21 + seed * 0.9) * peakAmp * 0.08 +
+        Math.abs(Math.sin(a * 3 + seed * 0.6)) * peakAmp * 0.22;
 
-      const geo = new THREE.ConeGeometry(rad, h, 8, 5);
-      const pos = geo.attributes.position;
-      const colors = new Float32Array(pos.count * 3);
+      for (let ih = 0; ih <= segsH; ih++) {
+        const v = ih / segsH;
+        // Natural foothill base rising outward to distant Alpine peaks
+        const slopeR = radius + v * 30.0 + Math.sin(a * 9 + v * 4 + seed) * (1 - v * 0.4) * 4.5;
+        const y = -2.0 + Math.pow(v, 1.15) * ridgeH;
+        verts.push(Math.cos(a) * slopeR, y, Math.sin(a) * slopeR);
+        uvs.push(u, v);
 
-      for (let v = 0; v < pos.count; v++) {
-        let vx = pos.getX(v);
-        let vy = pos.getY(v);
-        let vz = pos.getZ(v);
-        const normH = (vy + h * 0.5) / h;
-        if (normH > 0.04 && normH < 0.96) {
-          const jitter = Math.sin(vx * 0.22 + i * 2.1 + seedOff) * Math.cos(vz * 0.22 + i) * 2.8;
-          vx += jitter;
-          vz += Math.cos(vy * 0.18 + i * 1.7) * 2.4;
-        }
-        pos.setXYZ(v, vx, vy, vz);
-        if (normH < 0.24) tmp.copy(cMeadow).lerp(cFoothill, normH / 0.24);
-        else if (normH < 0.64) tmp.copy(cFoothill).lerp(cSlate, (normH - 0.24) / 0.40);
-        else if (normH < 0.78) tmp.copy(cSlate).lerp(cSnow, (normH - 0.64) / 0.14);
-        else tmp.copy(cSnow);
-        colors[v * 3] = tmp.r;
-        colors[v * 3 + 1] = tmp.g;
-        colors[v * 3 + 2] = tmp.b;
+        const snowLine = 0.64 + Math.sin(a * 11 + seed) * 0.07;
+        if (v < 0.30) tmp.copy(cFoot).lerp(cRock, v / 0.30);
+        else if (v < snowLine) tmp.copy(cRock).lerp(cSnow, Math.max(0, (v - (snowLine - 0.16)) / 0.16) * 0.35);
+        else tmp.copy(cRock).lerp(cSnow, Math.min(1, (v - snowLine) / 0.14));
+        cols.push(tmp.r, tmp.g, tmp.b);
       }
-      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      geo.computeVertexNormals();
-
-      const peak = new THREE.Mesh(geo, mtnMat);
-      peak.position.set(Math.cos(a) * dist, h * 0.44 - 2.5, Math.sin(a) * dist);
-      peak.rotation.y = a + i * 0.5;
-      scene.add(peak);
     }
+
+    const rowLen = segsH + 1;
+    for (let ia = 0; ia < segsA; ia++) {
+      for (let ih = 0; ih < segsH; ih++) {
+        const a = ia * rowLen + ih;
+        const b = (ia + 1) * rowLen + ih;
+        const c = (ia + 1) * rowLen + (ih + 1);
+        const d = ia * rowLen + (ih + 1);
+        indices.push(a, d, b, b, d, c);
+      }
+    }
+
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshStandardMaterial({
+      map: mtnRockTex,
+      vertexColors: true,
+      roughness: 0.92,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    scene.add(mesh);
   };
 
-  // Lush foothills + soaring distant snow-capped alpine range = 360° scenic horizon!
-  addPeakRing(26, 116, 132, 30, 46, 32, 1.3);
-  addPeakRing(28, 140, 168, 56, 86, 44, 4.7);
+  // Near verdant Alpine foothills + distant majestic snow-capped Mont Blanc peaks
+  buildAlpineRidgeRing(116, 26, 18, 96, 8, 1.4, 0xf2f7fc, 0x627c6e, 0x4f8446);
+  buildAlpineRidgeRing(156, 56, 36, 112, 10, 4.1, 0xf9fcff, 0x7c90a8, 0x5c7c6a);
 
-  // Stylized Alpine Pine Forest skirt grounded cleanly on flat valley perimeter
-  for (let i = 0; i < 40; i++) {
-    const a = (i / 40) * Math.PI * 2;
-    const r = 84.5 + ((i % 3) * 2.2);
+  // Stylized Alpine Evergreen Forest grounded cleanly on valley perimeter
+  for (let i = 0; i < 38; i++) {
+    const a = (i / 38) * Math.PI * 2;
+    const r = 86.0 + ((i % 3) * 2.4);
     const px = Math.cos(a) * r;
     const pz = Math.sin(a) * r;
-    if (pz > STREAM_Z0 - 2.6 && pz < STREAM_Z1 + 2.6) continue;
+    if (pz > STREAM_Z0 - 2.8 && pz < STREAM_Z1 + 2.8) continue;
     const pine = buildStylizedTree('pine', i * 0.9, false);
     pine.scale.setScalar(1.0 + (i % 4) * 0.14);
     pine.position.set(px, 0, pz);
@@ -1575,7 +1876,11 @@ export function buildWorld(scene) {
   }
 
   function update(dt, playerPos, elapsed, jukeboxPlaying = false) {
-    // 1) Fade roof/lintel/awning/front-wall completely out when inside ANY of the 7 buildings
+    // Shimmering animated Lake Geneva water flow
+    lakeWaterTex.offset.x = (elapsed * 0.035) % 1;
+    lakeWaterTex.offset.y = Math.sin(elapsed * 0.4) * 0.04;
+
+    // 1) Cutaway 2nd-story & roof smoothly when inside ANY building
     for (const rg of roofGroups) {
       const sh = rg.shop;
       const inside =
@@ -1597,7 +1902,7 @@ export function buildWorld(scene) {
       p.holder.position.y = p.baseY + Math.sin(elapsed * 2.2 + p.phase) * 0.08;
     }
 
-    // 3) Fountain arcing water droplets
+    // 3) Plaza fountain droplets
     for (const j of fountainJets) {
       const t = (elapsed * 0.85 + j.phase) % 1;
       const rad = 0.25 + t * 2.25;
@@ -1605,24 +1910,41 @@ export function buildWorld(scene) {
       j.mesh.position.set(Math.cos(j.angle) * rad, Math.max(0.62, y), Math.sin(j.angle) * rad);
     }
 
-    // 4) Gentle waving European flags
+    // 4) Iconic Geneva Jet d'Eau rising water plume spray
+    for (const d of jetEauDrops) {
+      const t = (elapsed * 0.65 + d.phase) % 1;
+      const spread = 0.45 + t * 2.6;
+      const y = t < 0.55 ? (t / 0.55) * 23.0 : 23.0 - ((t - 0.55) / 0.45) * 20.5;
+      d.mesh.position.set(Math.cos(d.ang + elapsed * 0.4) * spread, Math.max(0.4, y), Math.sin(d.ang + elapsed * 0.4) * spread);
+    }
+
+    // 5) Real-time Flower Clock hands
+    if (clockHourHand && clockMinHand) {
+      const now = new Date();
+      const mins = now.getMinutes() + now.getSeconds() / 60;
+      const hrs = (now.getHours() % 12) + mins / 60;
+      clockMinHand.rotation.y = -(mins / 60) * Math.PI * 2;
+      clockHourHand.rotation.y = -(hrs / 12) * Math.PI * 2;
+    }
+
+    // 6) Waving Geneva & World flags
     for (const f of flags) {
       const pos = f.mesh.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i);
-        const factor = Math.max(0, (x + 1.35) / 2.7);
+        const factor = Math.max(0, (x + f.fw * 0.5) / f.fw);
         pos.setZ(i, Math.sin(elapsed * 3.4 + x * 2.0 + f.phase) * 0.16 * factor);
       }
       pos.needsUpdate = true;
     }
 
-    // 5) Gently drifting clouds
+    // 7) Drifting clouds
     for (const c of clouds) {
       c.mesh.position.x += c.speed * dt;
-      if (c.mesh.position.x > 145) c.mesh.position.x = -145;
+      if (c.mesh.position.x > 150) c.mesh.position.x = -150;
     }
 
-    // 6) Stage disco spotlights when Jukebox is playing
+    // 8) Stage disco spotlights
     for (let i = 0; i < discoLights.length; i++) {
       const target = jukeboxPlaying ? (2.2 + Math.sin(elapsed * 6.5 + i * 2.1) * 1.2) : 0.0;
       discoLights[i].intensity += (target - discoLights[i].intensity) * Math.min(1, dt * 6);
@@ -1646,7 +1968,7 @@ export function buildWorld(scene) {
       const sx = target.x + (desired.x - target.x) * t;
       const sz = target.z + (desired.z - target.z) * t;
       const sy = target.y + (desired.y - target.y) * t;
-      if (sy > 9.5) continue;
+      if (sy > 12.5) continue;
       for (const sh of SHOPS) {
         if (sh === curShop) continue;
         if (sx > sh.x0 - 0.7 && sx < sh.x1 + 0.7 && sz > sh.z0 - 0.7 && sz < sh.z1 + 0.7) {
@@ -1715,7 +2037,6 @@ export function buildWorld(scene) {
           }
         }
       }
-      // Circular alpine valley foothill boundary clamp (spacious R = 92!)
       const dist = Math.hypot(rx, rz - 4.0);
       if (dist > WORLD_BOUND_R - r) {
         const sc = (WORLD_BOUND_R - r) / dist;

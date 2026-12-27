@@ -1,11 +1,21 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import {
+  getWoodTex,
+  getStoneTex,
+  getStoneBumpTex,
+  getRoofTileTex,
+  getRoofBumpTex,
+  getBarkTex,
+  getFoliageTex,
+  getWaterTex
+} from './textures.js';
 
-// Shared cohesive stylized sunlit game-art materials
+// Shared cohesive textured stylized game-art materials
 const matRubber = new THREE.MeshStandardMaterial({ color: 0x252830, roughness: 0.88, metalness: 0.05 });
 const matRim = new THREE.MeshStandardMaterial({ color: 0xdce2eb, roughness: 0.25, metalness: 0.82 });
 const matChrome = new THREE.MeshStandardMaterial({ color: 0xeef2f7, roughness: 0.16, metalness: 0.92 });
-const matDarkMetal = new THREE.MeshStandardMaterial({ color: 0x2c323d, roughness: 0.48, metalness: 0.62 });
+const matDarkMetal = new THREE.MeshStandardMaterial({ color: 0x2c323d, roughness: 0.44, metalness: 0.65 });
 const matCarGlass = new THREE.MeshPhysicalMaterial({
   color: 0x3a6a92,
   roughness: 0.08,
@@ -16,12 +26,24 @@ const matCarGlass = new THREE.MeshPhysicalMaterial({
 });
 const matHeadlight = new THREE.MeshStandardMaterial({ color: 0xfff8dc, emissive: 0xffe8a3, emissiveIntensity: 1.35, roughness: 0.2 });
 const matTaillight = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.15, roughness: 0.25 });
-const matPlate = new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.5 });
-const matOak = new THREE.MeshStandardMaterial({ color: 0xa46c3d, roughness: 0.72, metalness: 0.02 });
-const matDarkOak = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.66, metalness: 0.04 });
-const matStone = new THREE.MeshStandardMaterial({ color: 0xdfd3be, roughness: 0.82, metalness: 0.02 });
-const matStoneTrim = new THREE.MeshStandardMaterial({ color: 0xc8b89d, roughness: 0.78 });
-const matBrass = new THREE.MeshStandardMaterial({ color: 0xe8b948, roughness: 0.24, metalness: 0.86 });
+const matPlate = new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.45 });
+const matOak = new THREE.MeshStandardMaterial({ map: getWoodTex('oak', 1, 1), roughness: 0.70, metalness: 0.02 });
+const matDarkOak = new THREE.MeshStandardMaterial({ map: getWoodTex('dark', 1, 1), roughness: 0.64, metalness: 0.04 });
+const matStone = new THREE.MeshStandardMaterial({
+  map: getStoneTex('ashlar', 2, 2),
+  bumpMap: getStoneBumpTex('ashlar', 2, 2),
+  bumpScale: 0.08,
+  roughness: 0.82,
+  metalness: 0.02
+});
+const matStoneTrim = new THREE.MeshStandardMaterial({
+  map: getStoneTex('sidewalk', 2, 2),
+  bumpMap: getStoneBumpTex('plaza', 2, 2),
+  bumpScale: 0.06,
+  color: 0xece3d3,
+  roughness: 0.76
+});
+const matBrass = new THREE.MeshStandardMaterial({ color: 0xe2b44c, roughness: 0.24, metalness: 0.86 });
 
 function setShadow(obj, cast = true, receive = true) {
   obj.traverse((c) => {
@@ -442,73 +464,97 @@ export function buildTramMesh() {
 }
 
 /**
- * Stylized cohesive game-art trees (sunlit multi-tiered oak/linden, cypress & alpine pine).
+ * Lush textured stylized game-art trees (painterly bark + layered foliage textures, ZERO plastic cones!).
  */
-const sharedBarkMat = new THREE.MeshStandardMaterial({ color: 0x7a5136, roughness: 0.88 });
+const barkTex = getBarkTex(2, 3);
+const oakLeafTex = getFoliageTex('oak');
+const pineLeafTex = getFoliageTex('pine');
+const hedgeLeafTex = getFoliageTex('hedge');
+
+const sharedBarkMat = new THREE.MeshStandardMaterial({
+  map: barkTex,
+  roughness: 0.90
+});
 const oakFoliageMats = [
-  new THREE.MeshStandardMaterial({ color: 0x4b8e3e, roughness: 0.78 }),
-  new THREE.MeshStandardMaterial({ color: 0x5ca447, roughness: 0.76 }),
-  new THREE.MeshStandardMaterial({ color: 0x6fb852, roughness: 0.74 }),
-  new THREE.MeshStandardMaterial({ color: 0x86cb5f, roughness: 0.72 })
+  new THREE.MeshStandardMaterial({ map: oakLeafTex, color: 0xdcf4d4, roughness: 0.80 }),
+  new THREE.MeshStandardMaterial({ map: oakLeafTex, color: 0xeafae0, roughness: 0.78 }),
+  new THREE.MeshStandardMaterial({ map: oakLeafTex, color: 0xf4ffe6, roughness: 0.75 }),
+  new THREE.MeshStandardMaterial({ map: oakLeafTex, color: 0xfffce0, roughness: 0.72 })
 ];
 const pineFoliageMats = [
-  new THREE.MeshStandardMaterial({ color: 0x2c6848, roughness: 0.80 }),
-  new THREE.MeshStandardMaterial({ color: 0x357852, roughness: 0.78 }),
-  new THREE.MeshStandardMaterial({ color: 0x418a5f, roughness: 0.76 }),
-  new THREE.MeshStandardMaterial({ color: 0x509e6c, roughness: 0.74 })
+  new THREE.MeshStandardMaterial({ map: pineLeafTex, color: 0xcbe8d6, roughness: 0.84 }),
+  new THREE.MeshStandardMaterial({ map: pineLeafTex, color: 0xdcf2e4, roughness: 0.82 }),
+  new THREE.MeshStandardMaterial({ map: pineLeafTex, color: 0xeaf8ef, roughness: 0.78 }),
+  new THREE.MeshStandardMaterial({ map: pineLeafTex, color: 0xf4fff7, roughness: 0.75 })
 ];
-const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0 });
-const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x4d8e42, roughness: 0.82 });
+const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, metalness: 0.0 });
+const hedgeMat = new THREE.MeshStandardMaterial({
+  map: hedgeLeafTex,
+  roughness: 0.85
+});
 
 export function buildStylizedTree(kind = 'oak', seed = 0, castShadow = true) {
   const g = new THREE.Group();
 
   if (kind === 'pine') {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 2.2, 8), sharedBarkMat);
-    trunk.position.y = 1.1;
+    // Mobile-friendly organic Alpine spruce with painterly evergreen foliage texture (ZERO rigid Roblox cones!)
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.42, 2.8, 8), sharedBarkMat);
+    trunk.position.y = 1.4;
     g.add(trunk);
     const tiers = [
-      { y: 2.6, r: 2.05, h: 2.7 },
-      { y: 4.3, r: 1.65, h: 2.5 },
-      { y: 5.9, r: 1.24, h: 2.2 },
-      { y: 7.2, r: 0.78, h: 1.8 }
+      { y: 2.6,  ringR: 0.92, puffR: 1.05, count: 4, ci: 0 },
+      { y: 4.1,  ringR: 0.64, puffR: 0.88, count: 3, ci: 1 },
+      { y: 5.5,  ringR: 0.0,  puffR: 0.82, count: 1, ci: 2 },
+      { y: 6.45, ringR: 0.0,  puffR: 0.56, count: 1, ci: 3 }
     ];
-    tiers.forEach((t, i) => {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 9), pineFoliageMats[i]);
-      m.position.y = t.y;
-      m.rotation.y = seed + i * 0.45;
-      g.add(m);
+    tiers.forEach((t, ti) => {
+      if (t.count === 1) {
+        const top = new THREE.Mesh(new THREE.IcosahedronGeometry(t.puffR, 1), pineFoliageMats[t.ci]);
+        top.position.y = t.y;
+        top.scale.set(1.0, 1.32, 1.0);
+        g.add(top);
+      } else {
+        for (let k = 0; k < t.count; k++) {
+          const a = (k / t.count) * Math.PI * 2 + seed + ti * 0.7;
+          const p = new THREE.Mesh(new THREE.IcosahedronGeometry(t.puffR, 1), pineFoliageMats[t.ci]);
+          p.position.set(Math.cos(a) * t.ringR, t.y + Math.sin(k * 2.1 + seed) * 0.12, Math.sin(a) * t.ringR);
+          p.scale.set(1.22, 0.76, 1.22);
+          p.rotation.y = a;
+          g.add(p);
+        }
+      }
     });
     return setShadow(g, castShadow, castShadow);
   }
 
-  // Lush sunlit stylized oak / linden tree with flared roots & layered round canopy puffs
-  const rootFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.62, 0.75, 8), sharedBarkMat);
-  rootFlare.position.y = 0.36;
+  // Lush sunlit European linden / chestnut tree with flared textured trunk & rich organic canopy
+  const rootFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.64, 0.78, 8), sharedBarkMat);
+  rootFlare.position.y = 0.38;
   g.add(rootFlare);
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.40, 2.9, 8), sharedBarkMat);
-  trunk.position.y = 1.75;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 3.0, 8), sharedBarkMat);
+  trunk.position.y = 1.78;
   g.add(trunk);
-  for (const [bx, bz, rz] of [[-0.45, 0.2, 0.55], [0.48, -0.25, -0.52]]) {
-    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, 1.35, 6), sharedBarkMat);
+  for (const [bx, bz, rz, rx] of [[-0.48, 0.22, 0.56, 0.14], [0.50, -0.24, -0.52, -0.15]]) {
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.17, 1.45, 6), sharedBarkMat);
     br.position.set(bx, 2.95, bz);
-    br.rotation.z = rz;
+    br.rotation.set(rx, 0, rz);
     g.add(br);
   }
   const puffs = [
-    [0, 4.35, 0, 1.65, 0],
-    [-1.18, 3.78, 0.52, 1.18, 1],
-    [1.15, 3.72, -0.44, 1.22, 2],
-    [0.32, 3.90, 1.14, 1.12, 1],
-    [-0.40, 3.85, -1.06, 1.14, 0],
-    [0.44, 5.05, -0.28, 1.12, 3],
-    [-0.56, 4.82, 0.42, 1.02, 2],
-    [0.05, 5.45, 0.12, 0.76, 3]
+    [0.0,   4.35,  0.0,   1.60, 0],
+    [-1.22, 3.74,  0.54,  1.18, 1],
+    [1.20,  3.70, -0.46,  1.20, 2],
+    [0.34,  3.84,  1.16,  1.12, 1],
+    [-0.42, 3.82, -1.10,  1.14, 0],
+    [0.44,  5.08, -0.30,  1.10, 3],
+    [-0.56, 4.90,  0.44,  1.00, 2],
+    [0.08,  5.50,  0.10,  0.80, 3]
   ];
   for (const [px, py, pz, pr, ci] of puffs) {
-    const sph = new THREE.Mesh(new THREE.IcosahedronGeometry(pr, 2), oakFoliageMats[ci]);
-    sph.position.set(px + Math.sin(seed + py) * 0.12, py, pz + Math.cos(seed + px) * 0.12);
-    sph.scale.y = 0.84;
+    const sph = new THREE.Mesh(new THREE.IcosahedronGeometry(pr, 1), oakFoliageMats[ci]);
+    sph.position.set(px + Math.sin(seed + py) * 0.14, py, pz + Math.cos(seed + px) * 0.14);
+    sph.rotation.set(seed + px, seed + pz, 0);
+    sph.scale.set(1.08, 0.84, 1.06);
     g.add(sph);
   }
   return setShadow(g, castShadow, castShadow);
@@ -516,7 +562,7 @@ export function buildStylizedTree(kind = 'oak', seed = 0, castShadow = true) {
 
 export function buildHedge(len = 4.0) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new RoundedBoxGeometry(len, 0.92, 0.82, 3, 0.24), hedgeMat);
+  const body = new THREE.Mesh(new RoundedBoxGeometry(len, 0.92, 0.86, 3, 0.28), hedgeMat);
   body.position.y = 0.46;
   g.add(body);
   return setShadow(g);
@@ -532,13 +578,18 @@ export function buildGazebo() {
   g.add(step);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.1, 10), matPlate);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.1, 10), matStoneTrim);
     col.position.set(Math.cos(a) * 3.25, 1.88, Math.sin(a) * 3.25);
     g.add(col);
   }
   const roof = new THREE.Mesh(
     new THREE.ConeGeometry(4.55, 2.15, 8),
-    new THREE.MeshStandardMaterial({ color: 0xb84c3a, roughness: 0.74 })
+    new THREE.MeshStandardMaterial({
+      map: getRoofTileTex('#9e4434', 4, 2),
+      bumpMap: getRoofBumpTex(4, 2),
+      bumpScale: 0.14,
+      roughness: 0.72
+    })
   );
   roof.position.y = 4.45;
   roof.rotation.y = Math.PI / 8;
@@ -868,18 +919,10 @@ function makeScreenTex(variant = 0) {
   cv.width = 256;
   cv.height = 160;
   const ctx = cv.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 256, 160);
-  if (variant === 0) {
-    g.addColorStop(0, '#0f172a');
-    g.addColorStop(0.55, '#1e3a8a');
-    g.addColorStop(1, '#06b6d4');
-  } else {
-    g.addColorStop(0, '#1e1b4b');
-    g.addColorStop(0.55, '#6d28d9');
-    g.addColorStop(1, '#ec4899');
-  }
-  ctx.fillStyle = g;
+  ctx.fillStyle = variant === 0 ? '#162848' : '#2a1c4a';
   ctx.fillRect(0, 0, 256, 160);
+  ctx.fillStyle = variant === 0 ? '#1e3a6e' : '#4a247a';
+  ctx.fillRect(0, 0, 256, 48);
   // Stylized HUD/code windows
   ctx.fillStyle = 'rgba(255,255,255,0.16)';
   ctx.fillRect(14, 16, 118, 92);
@@ -1180,12 +1223,10 @@ function makePaintingTexture(kind = 'pkin') {
   cv.height = 192;
   const ctx = cv.getContext('2d');
   if (kind === 'pkin') {
-    const g = ctx.createLinearGradient(0, 0, 0, 192);
-    g.addColorStop(0, '#38bdf8');
-    g.addColorStop(0.65, '#fed7aa');
-    g.addColorStop(1, '#fca5a5');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 192);
+    ctx.fillStyle = '#7ec8f2';
+    ctx.fillRect(0, 0, 256, 112);
+    ctx.fillStyle = '#f6d5b0';
+    ctx.fillRect(0, 112, 256, 80);
     ctx.fillStyle = '#e7d5b5';
     ctx.fillRect(92, 74, 72, 118);
     ctx.fillRect(108, 42, 40, 150);
@@ -1196,9 +1237,8 @@ function makePaintingTexture(kind = 'pkin') {
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(196, 138, 22, 0, Math.PI); ctx.fill();
   } else if (kind === 'bridge') {
-    const g = ctx.createLinearGradient(0, 0, 0, 192);
-    g.addColorStop(0, '#1e3a8a'); g.addColorStop(0.55, '#fb923c'); g.addColorStop(1, '#0284c7');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 192);
+    ctx.fillStyle = '#2d5ca8'; ctx.fillRect(0, 0, 256, 86);
+    ctx.fillStyle = '#f3a665'; ctx.fillRect(0, 86, 256, 42);
     ctx.fillStyle = '#0ea5e9'; ctx.fillRect(0, 128, 256, 64);
     ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 6;
     ctx.beginPath(); ctx.moveTo(0, 120); ctx.lineTo(256, 120); ctx.stroke();
@@ -1217,9 +1257,7 @@ function makePaintingTexture(kind = 'pkin') {
       ctx.beginPath(); ctx.moveTo(8 + i * 48, 68 + (i % 2) * 18); ctx.lineTo(31 + i * 48, 40 + (i % 2) * 18); ctx.lineTo(54 + i * 48, 68 + (i % 2) * 18); ctx.fill();
     }
   } else {
-    const g = ctx.createLinearGradient(0, 0, 256, 192);
-    g.addColorStop(0, '#0f172a'); g.addColorStop(1, '#312e81');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 192);
+    ctx.fillStyle = '#172044'; ctx.fillRect(0, 0, 256, 140);
     ctx.fillStyle = '#fde047';
     ctx.beginPath(); ctx.arc(185, 58, 24, 0, Math.PI * 2); ctx.fill();
     for (let i = 0; i < 32; i++) {

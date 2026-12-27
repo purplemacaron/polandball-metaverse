@@ -47,7 +47,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     return zoomed;
   }
 
-  function draw({ player, camYaw, npcs, remotePlayers, vehicles, time, dt }) {
+  function draw({ player, camYaw, npcs, remotePlayers, vehicles, raceTarget, dt }) {
     latestPlayer = player;
     if (ripple) {
       ripple.t += dt;
@@ -71,48 +71,49 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.arc(W * 0.5, H * 0.5, R - 2, 0, Math.PI * 2);
     ctx.clip();
 
-    // Harmonious muted cartographic terrain (NO garish rainbow colors!)
-    ctx.fillStyle = '#38463e';
+    // Clean flat alpine cartography (ZERO gradients, ZERO rainbow soup!)
+    ctx.fillStyle = '#3b4a42';
     ctx.fillRect(0, 0, W, H);
 
-    // Valley meadow inside alpine mountain ring
-    ctx.fillStyle = '#5c7e58';
+    ctx.fillStyle = '#5e825a';
     ctx.beginPath();
     ctx.arc(tx(0), ty(4), worldData.WORLD_BOUND_R * tr.scale, 0, Math.PI * 2);
     ctx.fill();
 
-    // Central cobblestone plaza & stone walkways
-    for (const pl of worldData.CITY_PLAZAS) rect(pl.x0, pl.z0, pl.x1, pl.z1, '#d9d2c4');
-    for (const p of worldData.CITY_PATHS) rect(p.x0, p.z0, p.x1, p.z1, '#ded8cb');
-
-    // SW Mini Soccer pitch
-    rect(-23.0, 36.5, -9.0, 45.5, '#4b7847');
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(tx(-23.0), ty(36.5), 14.0 * tr.scale, 9.0 * tr.scale);
-
-    // Scenic Alpine Stream + Twin Arch Bridges
-    rect(MM_X0 - 20, worldData.STREAM_Z0, MM_X1 + 20, worldData.STREAM_Z1, '#4c8fb0');
-    rect(-4.6, worldData.STREAM_Z0 - 2.2, 4.6, worldData.STREAM_Z1 + 2.2, '#d5d0c6');
-    rect(27.8, worldData.STREAM_Z0 - 2.2, 36.2, worldData.STREAM_Z1 + 2.2, '#343a46');
-
-    // Wide Paved Boulevards
+    // Stone Plazas, Walkways & Continuous European Cobblestone Promenades (NO black asphalt!)
     for (const rd of worldData.CITY_ROADS) {
       const hw = (rd.dir === 'EW' ? rd.len : rd.wid) * 0.5;
       const hh = (rd.dir === 'EW' ? rd.wid : rd.len) * 0.5;
-      rect(rd.cx - hw, rd.cz - hh, rd.cx + hw, rd.cz + hh, '#303642');
+      rect(rd.cx - hw, rd.cz - hh, rd.cx + hw, rd.cz + hh, '#cfc6b6');
     }
     for (const [ix, iz, sx, sz] of worldData.INTERSECTIONS) {
-      rect(ix - sx * 0.5, iz - sz * 0.5, ix + sx * 0.5, iz + sz * 0.5, '#303642');
+      rect(ix - sx * 0.5, iz - sz * 0.5, ix + sx * 0.5, iz + sz * 0.5, '#d5cdc0');
     }
+    for (const pl of worldData.CITY_PLAZAS) rect(pl.x0, pl.z0, pl.x1, pl.z1, '#ded7c9');
+    for (const p of worldData.CITY_PATHS) rect(p.x0, p.z0, p.x1, p.z1, '#ded7c9');
 
-    // All 7 functional buildings in UNIFIED architectural warm-ivory + charcoal outline (ZERO rainbow boxes!)
+    // SW Mini Soccer pitch
+    rect(-23.0, 36.5, -9.0, 45.5, '#4b7847');
+
+    // Lake Geneva + Triple Stone Arch Bridges + Jet d'Eau splash
+    rect(MM_X0 - 20, worldData.STREAM_Z0, MM_X1 + 20, worldData.STREAM_Z1, '#4c94b8');
+    rect(-36.0, worldData.STREAM_Z0 - 2.2, -28.0, worldData.STREAM_Z1 + 2.2, '#ded7c9');
+    rect(-4.6,  worldData.STREAM_Z0 - 2.2,   4.6, worldData.STREAM_Z1 + 2.2, '#ded7c9');
+    rect( 28.0, worldData.STREAM_Z0 - 2.2,  36.0, worldData.STREAM_Z1 + 2.2, '#ded7c9');
+
+    // Jet d'Eau & Flower Clock markers
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(tx(16.0), ty(59.0), 4.0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d52b1e';
+    ctx.beginPath(); ctx.arc(tx(-16.0), ty(67.5), Math.max(4.0, 3.4 * tr.scale), 0, Math.PI * 2); ctx.fill();
+
+    // All 7 Geneva buildings in unified warm ivory (NO harsh outlines, NO rainbow colors!)
     const shortLabels = {
       museum: '미술관',
-      chronicles: '실록',
-      atelier: '소품',
+      chronicles: '기록관',
+      atelier: '아틀리에',
       studio: '작업실',
-      stage: '무대',
+      stage: '홀',
       cafe: '카페',
       garage: '차고'
     };
@@ -122,106 +123,93 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
       const bx = tx(sh.x0), by = ty(sh.z0);
       const bw = (sh.x1 - sh.x0) * tr.scale;
       const bh = (sh.z1 - sh.z0) * tr.scale;
-      ctx.fillStyle = 'rgba(15, 18, 24, 0.28)';
+      ctx.fillStyle = 'rgba(15, 18, 24, 0.22)';
       ctx.fillRect(bx + 2, by + 2, bw, bh);
-      ctx.fillStyle = '#f2ede4';
+      ctx.fillStyle = '#f4efe6';
       ctx.fillRect(bx, by, bw, bh);
-      ctx.strokeStyle = '#242934';
-      ctx.lineWidth = 2.0;
-      ctx.strokeRect(bx, by, bw, bh);
 
-      // Subtle single-accent doorway marker
-      ctx.fillStyle = '#d92d3a';
+      ctx.fillStyle = '#d52b1e';
       ctx.beginPath();
-      ctx.arc(tx(sh.door[0]), ty(sh.door[1]), 3.5, 0, Math.PI * 2);
+      ctx.arc(tx(sh.door[0]), ty(sh.door[1]), 3.2, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#1b1f29';
-      ctx.font = `700 ${Math.max(12, Math.round(4.4 * tr.scale))}px ${KO_FONT}`;
+      ctx.font = `700 ${Math.max(11, Math.round(4.1 * tr.scale))}px ${KO_FONT}`;
       ctx.fillText(shortLabels[sh.id] || '', tx(sh.cx), ty(sh.cz));
     }
 
-    // Central Fountain & South Overlook Gazebo markers
+    // Central Fountain & Overlook Gazebo
     ctx.fillStyle = '#62b2d8';
-    ctx.beginPath();
-    ctx.arc(tx(0), ty(-1.0), Math.max(4.5, 3.2 * tr.scale), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#f2ede4';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(tx(0), ty(-1.0), Math.max(4.2, 3.2 * tr.scale), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f4efe6';
+    ctx.beginPath(); ctx.arc(tx(0), ty(74.0), Math.max(3.8, 3.4 * tr.scale), 0, Math.PI * 2); ctx.fill();
 
-    ctx.fillStyle = '#f2ede4';
-    ctx.beginPath();
-    ctx.arc(tx(0), ty(74.0), Math.max(4.0, 3.6 * tr.scale), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#242934';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-
-    // Trees (subtle dark-sage dots)
-    ctx.fillStyle = 'rgba(40, 74, 42, 0.72)';
+    // Trees
+    ctx.fillStyle = 'rgba(40, 76, 44, 0.72)';
     for (const t of worldData.TREE_COORDS) {
       ctx.beginPath();
-      ctx.arc(tx(t.x), ty(t.z), Math.max(2.6, 1.8 * tr.scale), 0, Math.PI * 2);
+      ctx.arc(tx(t.x), ty(t.z), Math.max(2.5, 1.8 * tr.scale), 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Vehicles (subtle neutral icons)
+    // Active Race Checkpoint beacon on minimap
+    if (raceTarget) {
+      ctx.fillStyle = '#d52b1e';
+      ctx.beginPath();
+      ctx.arc(tx(raceTarget.x), ty(raceTarget.z), 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(tx(raceTarget.x), ty(raceTarget.z), 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Vehicles
     for (const v of vehicles) {
       ctx.save();
       ctx.translate(tx(v.x), ty(v.z));
       ctx.rotate(-v.yaw + Math.PI);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.strokeStyle = '#1b1f29';
-      ctx.lineWidth = 1.2;
+      ctx.fillStyle = '#334155';
       ctx.fillRect(-v.r * 0.48 * tr.scale, -v.r * 0.9 * tr.scale, v.r * 0.96 * tr.scale, v.r * 1.8 * tr.scale);
-      ctx.strokeRect(-v.r * 0.48 * tr.scale, -v.r * 0.9 * tr.scale, v.r * 0.96 * tr.scale, v.r * 1.8 * tr.scale);
       ctx.restore();
     }
 
-    // 12 Silent European NPC dots
+    // International NPC dots
     for (const n of npcs) {
-      const nx = tx(n.x), ny = ty(n.z);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-      ctx.beginPath(); ctx.arc(nx, ny, 3.2, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#1b1f29';
-      ctx.lineWidth = 1.0;
-      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(tx(n.x), ty(n.z), 3.0, 0, Math.PI * 2); ctx.fill();
     }
 
     // Remote real players
     for (const r of remotePlayers.values()) {
       const rx = tx(r.x), ry = ty(r.z);
-      const [c1, c2] = FLAG_DOT[r.country] || ['#d92d3a', '#fff'];
+      const [c1, c2] = FLAG_DOT[r.country] || ['#d52b1e', '#fff'];
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(rx, ry, 7.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(rx, ry, 7.0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = c2;
-      ctx.beginPath(); ctx.arc(rx, ry, 5.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(rx, ry, 5.0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.arc(rx, ry, 5.2, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(rx, ry, 5.0, Math.PI, Math.PI * 2); ctx.fill();
     }
 
     if (ripple) {
       const p = ripple.t / 0.85;
-      ctx.strokeStyle = `rgba(217, 45, 58, ${(1 - p).toFixed(2)})`;
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = `rgba(213, 43, 30, ${(1 - p).toFixed(2)})`;
+      ctx.lineWidth = 3.0;
       ctx.beginPath();
       ctx.arc(tx(ripple.wx), ty(ripple.wz), 8 + p * 28, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Local player FOV cone & single-accent Crimson chevron
+    // Solid translucent FOV sector (ZERO radial gradient!) + Crimson player chevron
     const px = tx(player.x), py = ty(player.z);
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(Math.atan2(-Math.sin(camYaw), Math.cos(camYaw)));
-    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 52);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.20)';
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.arc(0, 0, 52, -Math.PI * 0.5 - 0.5, -Math.PI * 0.5 + 0.5);
+    ctx.arc(0, 0, 44, -Math.PI * 0.5 - 0.48, -Math.PI * 0.5 + 0.48);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -229,10 +217,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(Math.atan2(Math.sin(player.yaw), -Math.cos(player.yaw)));
-    ctx.fillStyle = '#d92d3a';
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2.8;
-    ctx.lineJoin = 'round';
+    ctx.fillStyle = '#d52b1e';
     ctx.beginPath();
     ctx.moveTo(0, -12);
     ctx.lineTo(8.5, 9.0);
@@ -240,16 +225,8 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.lineTo(-8.5, 9.0);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
     ctx.restore();
     ctx.restore();
-
-    // Subtle crisp circular inner rim
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
-    ctx.lineWidth = 3.0;
-    ctx.beginPath();
-    ctx.arc(W * 0.5, H * 0.5, R - 2.5, 0, Math.PI * 2);
-    ctx.stroke();
   }
 
   return { draw, toggleZoom };

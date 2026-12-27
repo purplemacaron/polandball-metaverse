@@ -1,7 +1,7 @@
 import './style.css';
 import * as THREE from 'three';
 import { buildWorld, PLAZA_Y } from './world.js';
-import { createCountryball, EXPR_LIST } from './polandball.js';
+import { createCountryball, EXPR_LIST, COUNTRY_LIST, COUNTRY_NAMES } from './polandball.js';
 import { createVehicles } from './vehicles.js';
 import { createActivities } from './activities.js';
 import { loadLocalProfile, saveLocalProfile, createNetwork } from './network.js';
@@ -47,9 +47,9 @@ function buildSkyEnvironment(renderer) {
         varying vec3 vD;
         void main() {
           float h = clamp(vD.y * 0.5 + 0.5, 0.0, 1.0);
-          vec3 ground = vec3(0.42, 0.48, 0.36);
-          vec3 horizon = vec3(1.0, 0.90, 0.78);
-          vec3 zenith = vec3(0.28, 0.58, 0.90);
+          vec3 ground = vec3(0.46, 0.52, 0.42);
+          vec3 horizon = vec3(0.96, 0.92, 0.85);
+          vec3 zenith = vec3(0.32, 0.62, 0.92);
           vec3 col = mix(ground, horizon, smoothstep(0.30, 0.52, h));
           col = mix(col, zenith, smoothstep(0.52, 0.96, h));
           gl_FragColor = vec4(col, 1.0);
@@ -89,46 +89,46 @@ async function boot() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.03;
+  renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x8ec5ef);
-  scene.fog = new THREE.Fog(0xd8eaf8, 108, 255);
+  scene.background = new THREE.Color(0x8bc4ef);
+  scene.fog = new THREE.Fog(0xdcebf8, 120, 290);
 
   const envTex = buildSkyEnvironment(renderer);
   if (envTex) {
     scene.environment = envTex;
-    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.50;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.54;
   }
 
-  const camera = new THREE.PerspectiveCamera(54, window.innerWidth / Math.max(1, window.innerHeight), 0.25, 520);
+  const camera = new THREE.PerspectiveCamera(54, window.innerWidth / Math.max(1, window.innerHeight), 0.25, 560);
 
-  // Cohesive crisp sunlit stylized game lighting
-  const hemi = new THREE.HemisphereLight(0xf6fbff, 0x678a52, 0.88);
+  // Warm golden-afternoon Alpine-Geneva sunlit lighting
+  const hemi = new THREE.HemisphereLight(0xf8fcff, 0x7c8f5e, 0.92);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff4dd, 1.62);
-  sun.position.set(78, 96, 72);
+  const sun = new THREE.DirectionalLight(0xfff1d4, 1.76);
+  sun.position.set(82, 92, 74);
   sun.castShadow = true;
   const shadowRes = isMobile ? 1024 : 2048;
   sun.shadow.mapSize.set(shadowRes, shadowRes);
   sun.shadow.camera.near = 15;
-  sun.shadow.camera.far = 310;
-  sun.shadow.camera.left = -98;
-  sun.shadow.camera.right = 98;
-  sun.shadow.camera.top = 98;
-  sun.shadow.camera.bottom = -98;
+  sun.shadow.camera.far = 320;
+  sun.shadow.camera.left = -102;
+  sun.shadow.camera.right = 102;
+  sun.shadow.camera.top = 102;
+  sun.shadow.camera.bottom = -102;
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
 
-  const fill = new THREE.DirectionalLight(0xbde0fc, 0.34);
-  fill.position.set(-70, 44, -64);
+  const fill = new THREE.DirectionalLight(0xc2e2fc, 0.40);
+  fill.position.set(-72, 46, -64);
   scene.add(fill);
 
-  // Wait briefly for crisp Korean webfont before painting 3D architectural signs (1.2s offline guard)
+  // Wait briefly for crisp Korean webfont before painting 3D European architectural plaques
   if (document.fonts && document.fonts.ready) {
     await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
   }
@@ -170,28 +170,31 @@ async function boot() {
   playerBall.root.position.set(player.x, player.y, player.z);
   playerBall.root.rotation.y = player.yaw;
 
-  // EXACTLY 12 silent free-roaming European-only NPCs (7 PL, 2 DE, 1 CZ, 1 FR, 1 GB with top hat + monocle)
-  // Randomly spawned across ALL waypoints including inside all 7 functional buildings — ZERO speech/nicknames!
-  const npcCountries = ['PL', 'PL', 'PL', 'PL', 'PL', 'PL', 'PL', 'DE', 'DE', 'CZ', 'FR', 'GB'];
+  // 16 International Geneva Delegates — Pure country names, interactive E-key dialogue, authentic props!
+  const npcDefaultProps = {
+    GB: 'tophat_monocle',
+    US: 'sunglasses',
+    FR: 'beret'
+  };
   const npcExprs = ['Happy', 'Joy', 'Neutral', 'Wink'];
   const wps = worldData.CITY_WAYPOINTS;
   const wpIndices = shuffleArray(wps.map((_, idx) => idx));
 
-  const npcs = npcCountries.map((country, i) => {
+  const npcs = COUNTRY_LIST.map((country, i) => {
     const startIdx = wpIndices[i % wpIndices.length];
     const startNode = wps[startIdx];
     const sx = startNode.x;
     const sz = startNode.z;
     const expr = npcExprs[i % npcExprs.length];
-    // GB automatically wears authentic top hat + monocle!
-    const ball = createCountryball(country, expr, country === 'GB' ? 'tophat_monocle' : '');
-    const sc = 0.84 + (i % 3) * 0.04;
+    const ball = createCountryball(country, expr, npcDefaultProps[country] || '');
+    const sc = 0.85 + (i % 3) * 0.035;
     ball.root.scale.setScalar(sc);
     const gy = worldData.getGroundY(sx, sz);
     ball.root.position.set(sx, gy, sz);
     scene.add(ball.root);
     return {
       country,
+      name: COUNTRY_NAMES[country] || country,
       expr,
       x: sx,
       y: gy,
@@ -201,6 +204,8 @@ async function boot() {
       prevWp: -1,
       stuckTime: 0,
       wait: 0.4 + Math.random() * 2.0,
+      talkFreeze: 0,
+      dlgIdx: 0,
       hopPhase: Math.random() * Math.PI * 2,
       blinkT: 0,
       nextBlink: 2.0 + Math.random() * 4.0,
@@ -239,17 +244,18 @@ async function boot() {
           remoteBalls.delete(id);
         }
       }
+      ui?.setPeerCount(1 + remoteMap.size);
     }
   });
 
   // Camera state
   let camYaw = 0.08;
   let camPitch = 0.22;
-  let camDist = 11.4;
-  let targetCamDist = 11.4;
+  let camDist = 11.6;
+  let targetCamDist = 11.6;
   let overviewMode = false;
   const camTarget = new THREE.Vector3(player.x, player.y + 2.0, player.z);
-  const camPos = new THREE.Vector3(1.2, 5.2, 19.8);
+  const camPos = new THREE.Vector3(1.2, 5.2, 20.2);
 
   function findNearbyAction() {
     if (player.riding) return { kind: 'exitVehicle', icon: 'exit', label: '내리기 (E)' };
@@ -267,10 +273,29 @@ async function boot() {
     }
     if (bestInt) return bestInt;
 
+    // Interactive International Delegates (Pure Country Names!)
+    let bestNpc = null;
+    let bestNpcD = Infinity;
+    for (const n of npcs) {
+      const d = Math.hypot(player.x - n.x, player.z - n.z);
+      if (d < 3.4 && d < bestNpcD) {
+        bestNpc = n;
+        bestNpcD = d;
+      }
+    }
+    if (bestNpc) {
+      return {
+        kind: 'npcTalk',
+        icon: 'talk',
+        npc: bestNpc,
+        label: `${COUNTRY_NAMES[bestNpc.country]}와 대화 (E)`
+      };
+    }
+
     let bestCar = null;
     let bestCarD = Infinity;
     for (const v of vehicles.list) {
-      const range = v.type === 'bus' ? 5.2 : 4.1;
+      const range = v.type === 'bus' ? 5.2 : 4.2;
       const d = Math.hypot(player.x - v.x, player.z - v.z);
       if (d < range && d < bestCarD) { bestCar = v; bestCarD = d; }
     }
@@ -287,6 +312,10 @@ async function boot() {
   }
 
   function triggerAction() {
+    if (ui.isDialogueOpen()) {
+      ui.advanceNpcDialogue();
+      return;
+    }
     if (ui.isModalOpen()) {
       ui.closeModals();
       return;
@@ -312,6 +341,19 @@ async function boot() {
     } else if (act.kind === 'closePiano') {
       activities.setPianoOpen(false);
       player.activity = '';
+    } else if (act.kind === 'npcTalk') {
+      ui.openNpcDialogue(act.npc);
+      activities.spawnParticle(act.npc.x, act.npc.y + 1.7, act.npc.z, 'sparkle', 4, 1.3);
+    } else if (act.kind === 'atelierFitting') {
+      ui.openAtelierModal();
+    } else if (act.kind === 'flagQuiz') {
+      ui.openQuizModal();
+    } else if (act.kind === 'memoryGame') {
+      ui.openMemoryModal();
+    } else if (act.kind === 'raceStart') {
+      activities.startRace(player);
+    } else if (act.kind === 'flowerClock') {
+      activities.chimeFlowerClock(player);
     } else if (act.kind === 'art') {
       ui.openArtViewer(act.artId);
     } else if (act.kind === 'lore') {
@@ -359,6 +401,7 @@ async function boot() {
     const [rx, rz] = worldData.resolveMove(wx, wz, 0.9);
     activities.standUp();
     activities.setPianoOpen(false);
+    ui.closeNpcDialogue();
     ui.closeModals();
     player.riding = null;
     player.x = rx; player.z = rz;
@@ -398,19 +441,23 @@ async function boot() {
       profile.country = nextCountry;
       saveLocalProfile(profile.nick, profile.country, profile.prop);
       playerBall.setCountry(profile.country);
+      ui?.setCountryUI(profile.country);
     },
     onPropChange: (nextProp) => applyProp(nextProp),
     onToggleOverview: () => {
       overviewMode = !overviewMode;
-      targetCamDist = overviewMode ? 56 : 12.2;
+      targetCamDist = overviewMode ? 58 : 12.2;
       camPitch = overviewMode ? 0.68 : 0.22;
     },
     onToggleMapZoom: () => minimap.toggleZoom(),
     onToggleBgm: () => activities.toggleBgm(),
-    onPianoNote: (idx) => activities.playPianoNote(idx, player)
+    onPianoNote: (idx) => activities.playPianoNote(idx, player),
+    onCancelRace: () => activities.cancelRace(),
+    onSound: (freq, dur) => activities.playTone(freq, dur, 'triangle', 0.09)
   });
 
   ui.setBgmMutedUI(activities.isBgmMuted());
+  ui.setPeerCount(network.getPeerCount());
   ui.initPianoBar(activities.PIANO_NOTES);
   ui.btnAction.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -429,6 +476,7 @@ async function boot() {
     if (ui.isTyping()) return;
     if (e.code === 'Escape') {
       ui.closeHub();
+      ui.closeNpcDialogue();
       ui.closeModals();
       activities.setPianoOpen(false);
       return;
@@ -436,6 +484,13 @@ async function boot() {
     if (e.code === 'KeyM') {
       const muted = activities.toggleBgm();
       ui.setBgmMutedUI(muted);
+      return;
+    }
+    if (ui.isDialogueOpen()) {
+      if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        ui.advanceNpcDialogue();
+      }
       return;
     }
     if (ui.isModalOpen()) {
@@ -456,7 +511,7 @@ async function boot() {
       else ui.openHub();
     } else if (e.code === 'KeyV') {
       overviewMode = !overviewMode;
-      targetCamDist = overviewMode ? 56 : 12.2;
+      targetCamDist = overviewMode ? 58 : 12.2;
       camPitch = overviewMode ? 0.68 : 0.22;
     } else if (e.code === 'KeyR') {
       overviewMode = false;
@@ -484,47 +539,34 @@ async function boot() {
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
 
-  // Mouse orbit + wheel zoom
-  let dragging = false, lastMX = 0, lastMY = 0;
-  canvas.addEventListener('mousedown', (e) => { dragging = true; lastMX = e.clientX; lastMY = e.clientY; });
-  window.addEventListener('mousemove', (e) => {
-    if (!dragging) return;
-    camYaw -= (e.clientX - lastMX) * 0.0056;
-    camPitch = Math.max(0.08, Math.min(1.18, camPitch + (e.clientY - lastMY) * 0.0048));
-    lastMX = e.clientX; lastMY = e.clientY;
-  });
-  window.addEventListener('mouseup', () => { dragging = false; });
-  canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    overviewMode = false;
-    targetCamDist = Math.max(5.5, Math.min(64, targetCamDist + e.deltaY * 0.016));
-  }, { passive: false });
-
-  // Multi-touch 1-finger orbit + 2-finger pinch-to-zoom
-  const activeTouches = new Map();
+  // Unified Pointer Events Orbit (1-finger / left-or-right-button drag ANYWHERE including right half + 2-finger pinch zoom!)
+  const camPointers = new Map();
   let lastPinchDist = 0;
-  canvas.addEventListener('touchstart', (e) => {
-    for (const t of e.changedTouches) activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
-    if (activeTouches.size === 2) {
-      const [a, b] = Array.from(activeTouches.values());
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('pointerdown', (e) => {
+    // Allow left, middle, right mouse buttons AND touch/pen anywhere on canvas
+    camPointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    if (camPointers.size === 2) {
+      const [a, b] = Array.from(camPointers.values());
       lastPinchDist = Math.hypot(a.x - b.x, a.y - b.y);
     }
-  }, { passive: true });
-  canvas.addEventListener('touchmove', (e) => {
-    if (activeTouches.size === 1) {
-      const t = e.changedTouches[0];
-      const prev = activeTouches.get(t.identifier);
-      if (prev) {
-        camYaw -= (t.clientX - prev.x) * 0.0068;
-        camPitch = Math.max(0.08, Math.min(1.18, camPitch + (t.clientY - prev.y) * 0.0054));
-        prev.x = t.clientX; prev.y = t.clientY;
-      }
-    } else if (activeTouches.size >= 2) {
-      for (const t of e.changedTouches) {
-        const prev = activeTouches.get(t.identifier);
-        if (prev) { prev.x = t.clientX; prev.y = t.clientY; }
-      }
-      const [a, b] = Array.from(activeTouches.values());
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const prev = camPointers.get(e.pointerId);
+    if (!prev) return;
+    if (camPointers.size === 1) {
+      const sensX = prev.type === 'touch' ? 0.0068 : 0.0056;
+      const sensY = prev.type === 'touch' ? 0.0054 : 0.0048;
+      camYaw -= (e.clientX - prev.x) * sensX;
+      camPitch = Math.max(0.08, Math.min(1.18, camPitch + (e.clientY - prev.y) * sensY));
+      prev.x = e.clientX;
+      prev.y = e.clientY;
+    } else if (camPointers.size >= 2) {
+      prev.x = e.clientX;
+      prev.y = e.clientY;
+      const [a, b] = Array.from(camPointers.values());
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (lastPinchDist > 8) {
         overviewMode = false;
@@ -532,13 +574,19 @@ async function boot() {
       }
       lastPinchDist = d;
     }
-  }, { passive: true });
-  const endTouch = (e) => {
-    for (const t of e.changedTouches) activeTouches.delete(t.identifier);
-    if (activeTouches.size < 2) lastPinchDist = 0;
+  });
+  const endCamPtr = (e) => {
+    camPointers.delete(e.pointerId);
+    if (camPointers.size < 2) lastPinchDist = 0;
   };
-  canvas.addEventListener('touchend', endTouch, { passive: true });
-  canvas.addEventListener('touchcancel', endTouch, { passive: true });
+  canvas.addEventListener('pointerup', endCamPtr);
+  canvas.addEventListener('pointercancel', endCamPtr);
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    overviewMode = false;
+    targetCamDist = Math.max(5.5, Math.min(64, targetCamDist + e.deltaY * 0.016));
+  }, { passive: false });
 
   // Mobile Virtual Analog Joystick + Jump Button
   let joyX = 0, joyY = 0, joyId = null;
@@ -593,20 +641,25 @@ async function boot() {
   let lastNetMs = 0;
   const overlayPlayers = [];
 
-  // Lightweight safe test hook for automated visual verification
+  // Automated verification hooks
   window.__PB_DEBUG__ = {
     warpTo,
     setCam: (yaw, pitch, dist) => {
       overviewMode = false;
       camYaw = yaw; camPitch = pitch; targetCamDist = dist; camDist = dist;
     },
+    getCamYaw: () => camYaw,
+    getCamPitch: () => camPitch,
     triggerAction,
-    getPlayer: () => ({ x: player.x, y: player.y, z: player.z, prop: player.prop, riding: player.riding?.id || null }),
+    getPlayer: () => ({ x: player.x, y: player.y, z: player.z, country: profile.country, prop: player.prop, riding: player.riding?.id || null }),
     getState: () => ({
       bgmMuted: activities.isBgmMuted(),
       npcCount: npcs.length,
       shopCount: worldData.SHOPS.length,
-      inside: worldData.isInsideShop(player.x, player.z)?.id || null
+      inside: worldData.isInsideShop(player.x, player.z)?.id || null,
+      remoteCount: network.remotePlayers.size,
+      peerCount: network.getPeerCount(),
+      race: activities.getRaceState()
     }),
     boardVehicle: (id) => {
       const v = vehicles.list.find((c) => c.id === id);
@@ -615,11 +668,35 @@ async function boot() {
       player.x = v.x; player.y = v.y + v.seatY; player.z = v.z; player.yaw = v.yaw;
       return true;
     },
+    openHub: (tab) => ui.openHub(tab),
+    closeHub: () => ui.closeHub(),
     openArt: (id) => ui.openArtViewer(id),
     openLore: (tab) => ui.openLoreModal(tab),
     openDoodle: () => ui.openDoodleModal(),
-    closeModals: () => ui.closeModals(),
-    getNPCs: () => npcs.map((n) => ({ country: n.country, x: n.x, z: n.z, wp: wps[n.curWp]?.id, stuckTime: n.stuckTime })),
+    openAtelier: () => ui.openAtelierModal(),
+    openQuiz: () => ui.openQuizModal(),
+    openMemory: () => ui.openMemoryModal(),
+    startRace: () => activities.startRace(player),
+    cancelRace: () => activities.cancelRace(),
+    talkNearestNpc: (countryCode) => {
+      const npc = countryCode ? npcs.find((n) => n.country === countryCode) || npcs[0] : npcs[0];
+      if (!npc) return null;
+      warpTo(npc.x, npc.z + 2.1);
+      ui.openNpcDialogue(npc);
+      return npc.name;
+    },
+    sendChat: (txt) => {
+      const msg = network.sendChat(txt);
+      if (msg) {
+        ui.addChatMessage(profile.country, profile.nick, msg.text);
+        player.bubbleText = msg.text;
+        player.bubbleTimer = 6.5;
+      }
+      return msg;
+    },
+    getRemoteCount: () => network.remotePlayers.size,
+    closeModals: () => { ui.closeNpcDialogue(); ui.closeModals(); },
+    getNPCs: () => npcs.map((n) => ({ country: n.country, name: n.name, x: n.x, z: n.z, wp: wps[n.curWp]?.id, stuckTime: n.stuckTime })),
     auditGraph: () => {
       const badEdges = [];
       for (let i = 0; i < wps.length; i++) {
@@ -654,11 +731,23 @@ async function boot() {
   function updateNPCs(dt) {
     for (let i = 0; i < npcs.length; i++) {
       const n = npcs[i];
+      let moving = false;
+
+      if (n.talkFreeze > 0) {
+        n.talkFreeze = Math.max(0, n.talkFreeze - dt);
+        const faceAng = Math.atan2(player.x - n.x, player.z - n.z);
+        n.yaw += shortestAngleDiff(n.yaw, faceAng) * Math.min(1, dt * 8);
+        n.ball.setExpr('Joy');
+        n.ball.root.position.set(n.x, n.y, n.z);
+        n.ball.root.rotation.y = n.yaw;
+        n.ball.pivot.position.y = Math.abs(Math.sin(time * 5.0)) * 0.09;
+        continue;
+      }
+
       const tgtNode = wps[n.curWp];
       const tx = tgtNode.x;
       const tz = tgtNode.z;
       const distT = Math.hypot(tx - n.x, tz - n.z);
-      let moving = false;
       if (distT < 0.85) {
         n.stuckTime = 0;
         n.wait -= dt;
@@ -677,7 +766,6 @@ async function boot() {
         const dz = (tz - n.z) / distT;
         let nx = n.x + dx * n.speed * dt;
         let nz = n.z + dz * n.speed * dt;
-        // Gentle lateral separation so NPCs don't stack on top of each other without pushing into walls
         for (let j = 0; j < npcs.length; j++) {
           if (i === j) continue;
           const sx = nx - npcs[j].x, sz = nz - npcs[j].z, sd = Math.hypot(sx, sz);
@@ -692,7 +780,6 @@ async function boot() {
         if (moved < n.speed * dt * 0.25) {
           n.stuckTime += dt;
           if (n.stuckTime > 0.65) {
-            // Find nearest unobstructed neighbor (or closest waypoint overall) to unstick immediately
             let bestIdx = n.curWp;
             let bestD = Infinity;
             const candidates = tgtNode.neighbors.length ? tgtNode.neighbors : wps.map((_, idx) => idx);
@@ -722,10 +809,9 @@ async function boot() {
       n.ball.pivot.position.y = moving ? Math.abs(Math.sin(n.hopPhase)) * 0.16 : 0;
     }
 
-    // Gentle ball-to-ball separation so no two countryballs ever clip/merge into each other
+    // Gentle ball-to-ball separation so avatars never clip into each other
     for (let i = 0; i < npcs.length; i++) {
       const a = npcs[i];
-      // Separate from player
       if (!player.riding) {
         const dx = a.x - player.x, dz = a.z - player.z;
         const d = Math.hypot(dx, dz);
@@ -738,7 +824,6 @@ async function boot() {
           a.ball.root.position.set(a.x, a.y, a.z);
         }
       }
-      // Separate from other NPCs
       for (let j = i + 1; j < npcs.length; j++) {
         const b = npcs[j];
         const dx = a.x - b.x, dz = a.z - b.z;
@@ -763,7 +848,7 @@ async function boot() {
     time += dt;
 
     let inX = joyX, inZ = joyY;
-    if (!ui.isTyping() && !ui.isModalOpen()) {
+    if (!ui.isTyping() && !ui.isModalOpen() && !ui.isDialogueOpen()) {
       if (keys.has('KeyA') || keys.has('ArrowLeft')) inX -= 1;
       if (keys.has('KeyD') || keys.has('ArrowRight')) inX += 1;
       if (keys.has('KeyW') || keys.has('ArrowUp')) inZ -= 1;
@@ -856,7 +941,7 @@ async function boot() {
 
     if (player.bubbleTimer > 0) player.bubbleTimer = Math.max(0, player.bubbleTimer - dt);
 
-    // 12 Free-roaming silent European NPCs navigating the wall-free doorway graph!
+    // 16 International Geneva delegates navigating the wall-free doorway & stone promenade graph
     updateNPCs(dt);
 
     // Remote real players
@@ -891,8 +976,10 @@ async function boot() {
     vehicles.update(dt, player.riding, player);
     activities.update(dt, player);
     const actState = activities.getState();
+    const raceState = activities.getRaceState();
+    ui.updateRaceHud(raceState);
 
-    // Smooth camera with unobstructed indoor fade zoom + solid wall guard!
+    // Smooth camera with unobstructed indoor fade zoom + solid wall guard
     const insideShop = worldData.isInsideShop(player.x, player.z);
     const effDist = overviewMode
       ? targetCamDist
@@ -920,7 +1007,7 @@ async function boot() {
 
     renderer.render(scene, camera);
 
-    // Real-player-only borderless overhead nicknames & chat bubbles (height adapts to tall hats!)
+    // Real-player-only borderless overhead nicknames & chat bubbles
     overlayPlayers.length = 0;
     overlayPlayers.push({
       id: player.id, nick: profile.nick, country: profile.country, prop: player.prop,
@@ -940,7 +1027,7 @@ async function boot() {
 
     minimap.draw({
       player, camYaw, npcs, remotePlayers: network.remotePlayers,
-      vehicles: vehicles.list, time, dt
+      vehicles: vehicles.list, time, dt, raceTarget: raceState.target
     });
   }
 

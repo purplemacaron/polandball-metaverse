@@ -46,11 +46,10 @@ function makeParticleTex(kind) {
     ctx.fillStyle = '#f43f5e';
     ctx.fillRect(18, 12, 28, 40);
   } else {
-    const g = ctx.createRadialGradient(32, 32, 3, 32, 32, 28);
-    g.addColorStop(0, 'rgba(255,250,240,0.85)');
-    g.addColorStop(1, 'rgba(255,250,240,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = 'rgba(255, 250, 240, 0.58)';
+    ctx.beginPath();
+    ctx.arc(32, 32, 22, 0, Math.PI * 2);
+    ctx.fill();
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -298,6 +297,67 @@ export function createActivities(scene, worldData) {
     spawnParticle(0, PLAZA_Y + 2.6, -1.0, 'sparkle', 10, 2.2);
   }
 
+  function chimeFlowerClock(player) {
+    const notes = [659.25, 587.33, 523.25, 392.0, 523.25, 659.25];
+    notes.forEach((f, i) => setTimeout(() => playTone(f, 0.42, 'sine', 0.09), i * 165));
+    spawnParticle(-16.0, 1.8, 67.5, 'note', 4, 1.6);
+    spawnParticle(-16.0, 1.5, 67.5, 'sparkle', 10, 2.0);
+    if (player) spawnParticle(player.x, player.y + 1.8, player.z, 'sparkle', 5, 1.4);
+  }
+
+  // --- MINI-GAME 3: 3D Geneva Lakeside Checkpoint Time-Attack Race ---
+  const RACE_POINTS = [
+    { x:  32.0, z:  -2.0 },
+    { x:   0.0, z: -28.0 },
+    { x: -32.0, z:  -2.0 },
+    { x: -32.0, z:  59.0 },
+    { x:   0.0, z:  73.0 },
+    { x:  32.0, z:  59.0 },
+    { x:  36.0, z:  26.0 }
+  ];
+  const BEST_RACE_KEY = 'pb_mv_race_best_v5';
+  let bestRaceTime = 0;
+  try { bestRaceTime = Number(localStorage.getItem(BEST_RACE_KEY)) || 0; } catch {}
+
+  const raceRingGrp = new THREE.Group();
+  const ringMat = new THREE.MeshStandardMaterial({ color: 0xd52b1e, emissive: 0xd52b1e, emissiveIntensity: 0.75, roughness: 0.25 });
+  const ringTorus = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 12, 32), ringMat);
+  ringTorus.position.y = 2.65;
+  raceRingGrp.add(ringTorus);
+  const beaconBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.42, 18.0, 12),
+    new THREE.MeshBasicMaterial({ color: 0xfef2f2, transparent: true, opacity: 0.32, depthWrite: false })
+  );
+  beaconBeam.position.y = 9.0;
+  raceRingGrp.add(beaconBeam);
+  raceRingGrp.visible = false;
+  scene.add(raceRingGrp);
+
+  const race = { active: false, idx: 0, elapsed: 0, lastFinish: 0, finishFlash: 0 };
+
+  function placeRaceRing() {
+    const pt = RACE_POINTS[race.idx];
+    if (!pt) { raceRingGrp.visible = false; return; }
+    raceRingGrp.position.set(pt.x, worldData.getGroundY(pt.x, pt.z), pt.z);
+    raceRingGrp.visible = true;
+  }
+
+  function startRace(player) {
+    race.active = true;
+    race.idx = 0;
+    race.elapsed = 0;
+    race.finishFlash = 0;
+    placeRaceRing();
+    playTone(523.25, 0.16, 'triangle', 0.11);
+    setTimeout(() => playTone(783.99, 0.28, 'triangle', 0.12), 130);
+    if (player) spawnParticle(player.x, player.y + 1.8, player.z, 'sparkle', 8, 1.8);
+  }
+
+  function cancelRace() {
+    race.active = false;
+    raceRingGrp.visible = false;
+  }
+
   function sitAt(spot, player) {
     if (sittingSpot === spot) {
       sittingSpot = null;
@@ -317,7 +377,6 @@ export function createActivities(scene, worldData) {
   }
 
   function update(dt, player) {
-    // Smoothly restore BGM volume after piano note ducking
     if (bgmDuckTimer > 0) {
       bgmDuckTimer = Math.max(0, bgmDuckTimer - dt);
       if (bgmDuckTimer === 0 && !bgmMuted && !jukeboxPlaying) {
@@ -327,6 +386,37 @@ export function createActivities(scene, worldData) {
 
     if (Math.random() < dt * 2.2) {
       spawnParticle(0, PLAZA_Y + 2.8, -1.0, 'sparkle', 1, 1.3);
+    }
+
+    // 3D Checkpoint Race update
+    if (race.active) {
+      race.elapsed += dt;
+      ringTorus.rotation.y += dt * 2.2;
+      const pt = RACE_POINTS[race.idx];
+      if (pt && Math.hypot(player.x - pt.x, player.z - pt.z) < 4.5) {
+        spawnParticle(pt.x, worldData.getGroundY(pt.x, pt.z) + 2.0, pt.z, 'sparkle', 10, 2.0);
+        race.idx++;
+        if (race.idx >= RACE_POINTS.length) {
+          race.active = false;
+          raceRingGrp.visible = false;
+          race.lastFinish = race.elapsed;
+          race.finishFlash = 5.0;
+          if (!bestRaceTime || race.elapsed < bestRaceTime) {
+            bestRaceTime = race.elapsed;
+            try { localStorage.setItem(BEST_RACE_KEY, bestRaceTime.toFixed(2)); } catch {}
+          }
+          playTone(523.25, 0.14, 'triangle', 0.12);
+          setTimeout(() => playTone(659.25, 0.14, 'triangle', 0.12), 90);
+          setTimeout(() => playTone(783.99, 0.16, 'triangle', 0.12), 180);
+          setTimeout(() => playTone(1046.5, 0.42, 'triangle', 0.14), 270);
+          spawnParticle(player.x, player.y + 2.2, player.z, 'confetti', 24, 2.6);
+        } else {
+          playTone(587.33 + race.idx * 55, 0.22, 'triangle', 0.11);
+          placeRaceRing();
+        }
+      }
+    } else if (race.finishFlash > 0) {
+      race.finishFlash = Math.max(0, race.finishFlash - dt);
     }
 
     // Soccer ball kick & bounce physics
@@ -403,6 +493,10 @@ export function createActivities(scene, worldData) {
     triggerHorn,
     tuneGarage,
     tossFountainSparkle,
+    chimeFlowerClock,
+    startRace,
+    cancelRace,
+    playTone,
     sitAt,
     standUp,
     spawnParticle,
@@ -410,6 +504,16 @@ export function createActivities(scene, worldData) {
     toggleBgm,
     isBgmMuted: () => bgmMuted,
     update,
+    getRaceState: () => ({
+      active: race.active,
+      idx: race.idx,
+      total: RACE_POINTS.length,
+      elapsed: race.elapsed,
+      lastFinish: race.lastFinish,
+      finishFlash: race.finishFlash,
+      best: bestRaceTime,
+      target: race.active ? RACE_POINTS[race.idx] : null
+    }),
     getState: () => ({ jukeboxPlaying, pianoOpen, sittingSpot, bgmMuted })
   };
 }
