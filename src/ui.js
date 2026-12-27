@@ -1207,12 +1207,13 @@ export function createUI({
   memoryModal.addEventListener('click', (e) => { if (e.target === memoryModal) memoryModal.classList.add('hidden'); });
 
 
-  // --- Modal 7: Real-Time Multiplayer 폴치마인드 (3 Tables · Join/Spectate · 120+ Words · Host Invite Toast) ---
+  // --- Modal 7: Real-Time Multiplayer 폴치마인드 (Pro Smooth Bezier Pen · 3 Tables · Join/Spectate · Zero Circles) ---
   const cmModal = document.getElementById('cm-modal');
   const cmCanvas = document.getElementById('cm-canvas');
   const cmCtx = cmCanvas?.getContext('2d');
   const cmWordDisplay = document.getElementById('cm-word-display');
   const cmTimerBadge = document.getElementById('cm-timer-badge');
+  const cmTimerBar = document.getElementById('cm-timer-bar');
   const cmDrawerBadge = document.getElementById('cm-drawer-badge');
   const cmStartBtn = document.getElementById('cm-start-btn');
   const cmModeBtn = document.getElementById('cm-mode-btn');
@@ -1221,9 +1222,11 @@ export function createUI({
   const cmDrawTools = document.getElementById('cm-draw-tools');
   const cmBrushBtn = document.getElementById('cm-brush-btn');
   const cmEraserBtn = document.getElementById('cm-eraser-btn');
+  const cmFillBtn = document.getElementById('cm-fill-btn');
+  const cmUndoBtn = document.getElementById('cm-undo-btn');
   const cmRerollBtn = document.getElementById('cm-reroll-btn');
   const cmColorsEl = document.getElementById('cm-colors');
-  const cmSizeEl = document.getElementById('cm-size');
+  const cmSizesEl = document.getElementById('cm-sizes');
   const cmClearBtn = document.getElementById('cm-clear-btn');
   const cmBanner = document.getElementById('cm-banner');
   const cmGuessLog = document.getElementById('cm-guess-log');
@@ -1231,6 +1234,15 @@ export function createUI({
   const cmGuessInput = document.getElementById('cm-guess-input');
   const cmGuessSend = document.getElementById('cm-guess-send');
   const cmScoresEl = document.getElementById('cm-scores');
+
+  // Logical coordinate system 560x380 backed by crisp 2x HiDPI 1120x760 pixels
+  const CM_W = 560;
+  const CM_H = 380;
+  if (cmCtx) {
+    cmCtx.setTransform(2, 0, 0, 2, 0, 0);
+    cmCtx.imageSmoothingEnabled = true;
+    cmCtx.imageSmoothingQuality = 'high';
+  }
 
   // Host Invite Notification Banner (Join / Spectate!)
   const cmInviteToast = document.getElementById('cm-invite-toast');
@@ -1267,13 +1279,20 @@ export function createUI({
   const ALL_CM_WORDS = [...CM_WORDS_BY_CAT['컨트리볼'], ...CM_WORDS_BY_CAT['세계'], ...CM_WORDS_BY_CAT['일상']];
 
   const CHOSUNG = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
-  function getChosungHint(word, onlyFirst = false) {
+  function getCharChosung(ch) {
+    const code = ch.charCodeAt(0) - 0xac00;
+    if (code >= 0 && code <= 11171) return CHOSUNG[Math.floor(code / 588)];
+    return ch;
+  }
+
+  function renderHintSlots(word, hintLevel) {
+    // hintLevel: 0 = blank letter boxes, 1 = first char chosung, 2 = all chosung (ZERO circles!)
     return Array.from(word || '').map((ch, idx) => {
-      if (onlyFirst && idx > 0) return '◯';
-      const code = ch.charCodeAt(0) - 0xac00;
-      if (code >= 0 && code <= 11171) return CHOSUNG[Math.floor(code / 588)];
-      return ch;
-    }).join(' ');
+      if (ch === ' ') return `<span style="width:6px"></span>`;
+      const show = hintLevel === 2 || (hintLevel === 1 && idx === 0);
+      const txt = show ? getCharChosung(ch) : '';
+      return `<span class="cm-letter-slot${show ? ' revealed' : ''}">${txt}</span>`;
+    }).join('');
   }
 
   function makeEmptyTable(tid) {
@@ -1289,39 +1308,57 @@ export function createUI({
   let cmCategory = '전체';
   let cmSpectating = false;
   let cmBrushCol = '#18181b';
+  let cmBrushSz = 8;
   let cmTool = 'stroke';
-  let cmDrawing = false, cmLX = 0, cmLY = 0;
+  let cmDrawing = false;
+  let cmCurStrokeId = '';
+  let cmSmoothX = 0, cmSmoothY = 0;
+  let cmMidX = 0, cmMidY = 0;
+  let cmStrokeHistory = [];
 
-  function clearCmCanvas() {
+  function clearCmCanvas(bgCol = '#faf7f0') {
     if (!cmCtx) return;
-    cmCtx.fillStyle = '#faf7f0';
-    cmCtx.fillRect(0, 0, cmCanvas.width, cmCanvas.height);
+    cmCtx.save();
+    cmCtx.setTransform(2, 0, 0, 2, 0, 0);
+    cmCtx.fillStyle = bgCol;
+    cmCtx.fillRect(0, 0, CM_W, CM_H);
+    cmCtx.restore();
   }
   clearCmCanvas();
 
   function mirrorCmToHallScreen() {
     if (!worldData?.pmScreenCanvas || !worldData?.pmScreenTex || !cmCanvas) return;
     const sc = worldData.pmScreenCanvas.getContext('2d');
-    sc.clearRect(0, 0, 560, 380);
-    sc.drawImage(cmCanvas, 0, 0, 560, 380);
+    sc.clearRect(0, 0, CM_W, CM_H);
+    sc.drawImage(cmCanvas, 0, 0, CM_W, CM_H);
     worldData.pmScreenTex.needsUpdate = true;
   }
 
   function drawCmOpOnCtx(ctx, op) {
     if (!ctx || !op) return;
     if (op.t === 'clear') {
-      ctx.fillStyle = '#faf7f0';
-      ctx.fillRect(0, 0, 560, 380);
+      clearCmCanvas('#faf7f0');
+      return;
+    }
+    if (op.t === 'fill') {
+      clearCmCanvas(op.col || '#faf7f0');
       return;
     }
     ctx.save();
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.strokeStyle = op.t === 'erase' ? '#faf7f0' : (op.col || '#18181b');
-    ctx.lineWidth = Math.max(2, Math.min(36, Number(op.sz) || 7));
+    ctx.lineWidth = Math.max(2, Math.min(42, Number(op.sz) || 8));
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    const x0 = Number(op.x0) || 0;
+    const y0 = Number(op.y0) || 0;
+    const cx = op.cx !== undefined ? Number(op.cx) : x0;
+    const cy = op.cy !== undefined ? Number(op.cy) : y0;
+    const x1 = Number(op.x1) || 0;
+    const y1 = Number(op.y1) || 0;
     ctx.beginPath();
-    ctx.moveTo(Number(op.x0) || 0, Number(op.y0) || 0);
-    ctx.lineTo(Number(op.x1) || 0, Number(op.y1) || 0);
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(cx, cy, x1, y1);
     ctx.stroke();
     ctx.restore();
   }
@@ -1362,7 +1399,7 @@ export function createUI({
     cmInviteToast?.classList.add('hidden');
   });
 
-  ['#18181b', '#d52b1e', '#2563eb', '#facc15', '#16a34a', '#f97316', '#a855f7', '#06b6d4', '#ec4899', '#faf7f0'].forEach((col, i) => {
+  ['#18181b', '#64748b', '#d52b1e', '#f97316', '#facc15', '#16a34a', '#06b6d4', '#2563eb', '#7c3aed', '#ec4899', '#92400e', '#faf7f0'].forEach((col, i) => {
     const sw = document.createElement('button');
     sw.type = 'button';
     sw.className = 'doodle-swatch' + (i === 0 ? ' active' : '');
@@ -1377,6 +1414,14 @@ export function createUI({
     cmColorsEl?.appendChild(sw);
   });
 
+  cmSizesEl?.querySelectorAll('[data-sz]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      cmBrushSz = Number(btn.dataset.sz) || 8;
+      cmSizesEl.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
   cmBrushBtn?.addEventListener('click', () => {
     cmTool = 'stroke';
     cmBrushBtn.classList.add('active');
@@ -1386,6 +1431,37 @@ export function createUI({
     cmTool = 'erase';
     cmEraserBtn.classList.add('active');
     cmBrushBtn?.classList.remove('active');
+  });
+  cmFillBtn?.addEventListener('click', () => {
+    const t = cmTables[cmActiveTable];
+    if (!t?.roundId || t.drawerId !== profile.id || t.winner) return;
+    const fillOp = { t: 'fill', col: cmBrushCol };
+    t.ops.push(fillOp);
+    drawCmOpOnCtx(cmCtx, fillOp);
+    mirrorCmToHallScreen();
+    onCatchmindOp?.({ type: 'cm', action: 'fill', tableId: cmActiveTable, roundId: t.roundId, col: cmBrushCol });
+  });
+
+  function undoCmStroke() {
+    const t = cmTables[cmActiveTable];
+    if (!t?.roundId || t.drawerId !== profile.id || t.winner || !t.ops.length) return;
+    const lastSid = cmStrokeHistory.pop();
+    if (lastSid) {
+      t.ops = t.ops.filter((o) => o.sid !== lastSid);
+      redrawActiveTableCanvas();
+      onCatchmindOp?.({ type: 'cm', action: 'undo', tableId: cmActiveTable, roundId: t.roundId, strokeId: lastSid });
+    } else {
+      t.ops.pop();
+      redrawActiveTableCanvas();
+      onCatchmindOp?.({ type: 'cm', action: 'undo', tableId: cmActiveTable, roundId: t.roundId });
+    }
+  }
+  cmUndoBtn?.addEventListener('click', (e) => { e.stopPropagation(); undoCmStroke(); });
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && cmModal && !cmModal.classList.contains('hidden')) {
+      e.preventDefault();
+      undoCmStroke();
+    }
   });
 
   cmTableTabs?.querySelectorAll('[data-table]').forEach((btn) => {
@@ -1415,8 +1491,17 @@ export function createUI({
     const t = cmTables[cmActiveTable] || makeEmptyTable(cmActiveTable);
     const isDrawer = Boolean(t.roundId && t.drawerId === profile.id);
     const elapsed = t.startedAt ? Date.now() - t.startedAt : 0;
-    const remSec = t.roundId && !t.winner ? Math.max(0, Math.ceil((t.durationMs - elapsed) / 1000)) : 0;
+    const remMs = t.roundId && !t.winner ? Math.max(0, (t.durationMs || 60000) - elapsed) : 0;
+    const remSec = Math.ceil(remMs / 1000);
     const timeUp = Boolean(t.roundId && !t.winner && remSec <= 0);
+
+    // Smooth visual countdown bar
+    if (cmTimerBar) {
+      const pct = t.roundId && !t.winner ? (remMs / (t.durationMs || 60000)) * 100 : 0;
+      cmTimerBar.style.width = `${pct.toFixed(1)}%`;
+      cmTimerBar.classList.toggle('warn', remSec <= 25 && remSec > 10);
+      cmTimerBar.classList.toggle('danger', remSec <= 10 && remSec > 0);
+    }
 
     cmTableTabs?.querySelectorAll('[data-table]').forEach((btn) => {
       const tid = btn.dataset.table;
@@ -1434,7 +1519,7 @@ export function createUI({
     }
 
     if (cmTimerBadge) cmTimerBadge.textContent = t.roundId ? `${remSec}s` : '대기';
-    if (cmDrawerBadge) cmDrawerBadge.textContent = t.drawerNick ? `${t.drawerNick} (${t.category || '전체'})` : '';
+    if (cmDrawerBadge) cmDrawerBadge.textContent = t.drawerNick ? `${t.drawerNick} · ${t.category || '전체'}` : '';
 
     if (!t.roundId) {
       if (cmWordDisplay) cmWordDisplay.textContent = `폴치마인드 ${cmActiveTable}번`;
@@ -1453,7 +1538,7 @@ export function createUI({
         cmBanner.classList.remove('hidden');
       }
     } else if (timeUp) {
-      if (cmWordDisplay) cmWordDisplay.textContent = `시간 종료 · ${t.word}`;
+      if (cmWordDisplay) cmWordDisplay.textContent = `정답: ${t.word}`;
       cmDrawTools?.classList.add('hidden');
       cmGuessWrap?.classList.add('hidden');
       if (cmBanner) {
@@ -1463,16 +1548,12 @@ export function createUI({
     } else {
       cmBanner?.classList.add('hidden');
       if (isDrawer) {
-        if (cmWordDisplay) cmWordDisplay.textContent = `제시어: ${t.word}`;
+        if (cmWordDisplay) cmWordDisplay.textContent = t.word;
         cmDrawTools?.classList.remove('hidden');
         cmGuessWrap?.classList.add('hidden');
       } else {
-        const masked = remSec <= 20
-          ? getChosungHint(t.word, false)
-          : remSec <= 35
-            ? getChosungHint(t.word, true)
-            : '◯ '.repeat(Math.max(1, t.word.length)).trim();
-        if (cmWordDisplay) cmWordDisplay.textContent = cmSpectating ? `관전 · ${masked}` : masked;
+        const hintLvl = remSec <= 20 ? 2 : remSec <= 35 ? 1 : 0;
+        if (cmWordDisplay) cmWordDisplay.innerHTML = renderHintSlots(t.word, hintLvl);
         cmDrawTools?.classList.add('hidden');
         cmGuessWrap?.classList.toggle('hidden', cmSpectating);
       }
@@ -1485,13 +1566,15 @@ export function createUI({
 
     if (cmScoresEl) {
       const entries = Object.entries(cmScores || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
-      cmScoresEl.innerHTML = entries.map(([nick, sc]) => `<span class="cm-score-chip">${nick} ${sc}점</span>`).join('');
+      cmScoresEl.innerHTML = entries
+        .map(([nick, sc], idx) => `<span class="cm-score-chip">${idx === 0 ? '👑 ' : ''}${nick} ${sc}</span>`)
+        .join('');
     }
   }
 
   setInterval(() => {
     if (cmModal && !cmModal.classList.contains('hidden')) renderCmUI();
-  }, 1000);
+  }, 500);
 
   function pickCmWord() {
     const pool = CM_WORDS_BY_CAT[cmCategory] || ALL_CM_WORDS;
@@ -1502,6 +1585,7 @@ export function createUI({
     const word = pickCmWord();
     const roundId = `cm_${cmActiveTable}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
     cmSpectating = false;
+    cmStrokeHistory = [];
     cmNotifiedRounds.add(roundId);
     cmTables[cmActiveTable] = {
       tableId: cmActiveTable,
@@ -1546,58 +1630,83 @@ export function createUI({
   function getCmCoords(e) {
     const r = cmCanvas.getBoundingClientRect();
     return [
-      ((e.clientX - r.left) / r.width) * cmCanvas.width,
-      ((e.clientY - r.top) / r.height) * cmCanvas.height
+      Math.max(0, Math.min(CM_W, ((e.clientX - r.left) / r.width) * CM_W)),
+      Math.max(0, Math.min(CM_H, ((e.clientY - r.top) / r.height) * CM_H))
     ];
+  }
+
+  function pushSmoothSegment(t, rawX, rawY) {
+    // Low-pass filter + Quadratic Bezier midpoint smoothing for silky-smooth curves!
+    const nextX = cmSmoothX * 0.34 + rawX * 0.66;
+    const nextY = cmSmoothY * 0.34 + rawY * 0.66;
+    if (Math.hypot(nextX - cmSmoothX, nextY - cmSmoothY) < 1.2) return;
+    const newMidX = (cmSmoothX + nextX) * 0.5;
+    const newMidY = (cmSmoothY + nextY) * 0.5;
+    const op = {
+      t: cmTool,
+      sid: cmCurStrokeId,
+      x0: Number(cmMidX.toFixed(1)),
+      y0: Number(cmMidY.toFixed(1)),
+      cx: Number(cmSmoothX.toFixed(1)),
+      cy: Number(cmSmoothY.toFixed(1)),
+      x1: Number(newMidX.toFixed(1)),
+      y1: Number(newMidY.toFixed(1)),
+      col: cmBrushCol,
+      sz: cmBrushSz
+    };
+    cmSmoothX = nextX;
+    cmSmoothY = nextY;
+    cmMidX = newMidX;
+    cmMidY = newMidY;
+    t.ops.push(op);
+    drawCmOpOnCtx(cmCtx, op);
+    mirrorCmToHallScreen();
+    onCatchmindOp?.({ type: 'cm', action: cmTool, tableId: cmActiveTable, roundId: t.roundId, strokeId: cmCurStrokeId, ...op });
   }
 
   cmCanvas?.addEventListener('pointerdown', (e) => {
     const t = cmTables[cmActiveTable];
     if (!t?.roundId || t.drawerId !== profile.id || t.winner) return;
     cmDrawing = true;
-    [cmLX, cmLY] = getCmCoords(e);
+    cmCurStrokeId = `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    cmStrokeHistory.push(cmCurStrokeId);
+    const [x, y] = getCmCoords(e);
+    cmSmoothX = cmMidX = x;
+    cmSmoothY = cmMidY = y;
     cmCanvas.setPointerCapture(e.pointerId);
-    const sz = Number(cmSizeEl?.value) || 7;
     const op = {
       t: cmTool,
-      x0: Number(cmLX.toFixed(1)),
-      y0: Number(cmLY.toFixed(1)),
-      x1: Number((cmLX + 0.1).toFixed(1)),
-      y1: Number((cmLY + 0.1).toFixed(1)),
+      sid: cmCurStrokeId,
+      x0: Number(x.toFixed(1)),
+      y0: Number(y.toFixed(1)),
+      cx: Number(x.toFixed(1)),
+      cy: Number(y.toFixed(1)),
+      x1: Number((x + 0.1).toFixed(1)),
+      y1: Number((y + 0.1).toFixed(1)),
       col: cmBrushCol,
-      sz
+      sz: cmBrushSz
     };
     t.ops.push(op);
     drawCmOpOnCtx(cmCtx, op);
     mirrorCmToHallScreen();
-    onCatchmindOp?.({ type: 'cm', action: cmTool, tableId: cmActiveTable, roundId: t.roundId, ...op });
+    onCatchmindOp?.({ type: 'cm', action: cmTool, tableId: cmActiveTable, roundId: t.roundId, strokeId: cmCurStrokeId, ...op });
   });
+
   cmCanvas?.addEventListener('pointermove', (e) => {
     const t = cmTables[cmActiveTable];
     if (!cmDrawing || !t || t.drawerId !== profile.id || t.winner) return;
-    const [nx, ny] = getCmCoords(e);
-    if (Math.hypot(nx - cmLX, ny - cmLY) < 1.5) return;
-    const sz = Number(cmSizeEl?.value) || 7;
-    const op = {
-      t: cmTool,
-      x0: Number(cmLX.toFixed(1)),
-      y0: Number(cmLY.toFixed(1)),
-      x1: Number(nx.toFixed(1)),
-      y1: Number(ny.toFixed(1)),
-      col: cmBrushCol,
-      sz
-    };
-    cmLX = nx; cmLY = ny;
-    t.ops.push(op);
-    drawCmOpOnCtx(cmCtx, op);
-    mirrorCmToHallScreen();
-    onCatchmindOp?.({ type: 'cm', action: cmTool, tableId: cmActiveTable, roundId: t.roundId, ...op });
+    const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+    for (const ev of events) {
+      const [rx, ry] = getCmCoords(ev);
+      pushSmoothSegment(t, rx, ry);
+    }
   });
   cmCanvas?.addEventListener('pointerup', () => { cmDrawing = false; });
   cmCanvas?.addEventListener('pointercancel', () => { cmDrawing = false; });
   cmClearBtn?.addEventListener('click', () => {
     const t = cmTables[cmActiveTable];
     if (!t?.roundId || t.drawerId !== profile.id || t.winner) return;
+    cmStrokeHistory = [];
     t.ops = [{ t: 'clear' }];
     clearCmCanvas();
     mirrorCmToHallScreen();
@@ -1658,17 +1767,24 @@ export function createUI({
       if (op.senderId !== profile.id) {
         showCmInviteBanner(tid, op.drawerNick || '플레이어', op.drawerCountry || 'PL', op.roundId);
       }
-    } else if (op.action === 'stroke' || op.action === 'erase' || op.action === 'clear') {
+    } else if (op.action === 'stroke' || op.action === 'erase' || op.action === 'clear' || op.action === 'fill') {
       if (op.roundId && t.roundId && op.roundId !== t.roundId) return;
       const drawOp = op.action === 'clear'
         ? { t: 'clear', opId: op.opId }
-        : { t: op.action, opId: op.opId, x0: op.x0, y0: op.y0, x1: op.x1, y1: op.y1, col: op.col, sz: op.sz };
+        : op.action === 'fill'
+          ? { t: 'fill', opId: op.opId, col: op.col }
+          : { t: op.action, opId: op.opId, sid: op.strokeId || op.sid || '', x0: op.x0, y0: op.y0, cx: op.cx ?? op.x0, cy: op.cy ?? op.y0, x1: op.x1, y1: op.y1, col: op.col, sz: op.sz };
       if (op.action === 'clear') t.ops = [drawOp];
       else t.ops.push(drawOp);
       if (tid === cmActiveTable) {
         drawCmOpOnCtx(cmCtx, drawOp);
         mirrorCmToHallScreen();
       }
+    } else if (op.action === 'undo') {
+      if (op.roundId && t.roundId && op.roundId !== t.roundId) return;
+      if (op.strokeId) t.ops = t.ops.filter((o) => o.sid !== op.strokeId);
+      else if (t.ops.length) t.ops.pop();
+      if (tid === cmActiveTable) redrawActiveTableCanvas();
     } else if (op.action === 'guess') {
       if (op.roundId && t.roundId && op.roundId !== t.roundId) return;
       t.guesses = [...(t.guesses || []), { nick: op.nick || '플레이어', text: op.text || '' }].slice(-18);
@@ -1697,9 +1813,9 @@ export function createUI({
       if (!st) continue;
       const prev = cmTables[tid];
       const isNewRound = Boolean(st.roundId && st.roundId !== prev?.roundId);
-      const opsGrew = Array.isArray(st.ops) && st.ops.length !== (prev?.ops?.length || 0);
+      const opsChanged = Array.isArray(st.ops) && st.ops.length !== (prev?.ops?.length || 0);
       cmTables[tid] = { ...makeEmptyTable(tid), ...st, tableId: tid };
-      if (tid === cmActiveTable && (isNewRound || opsGrew)) activeChanged = true;
+      if (tid === cmActiveTable && (isNewRound || opsChanged)) activeChanged = true;
       if (isNewRound && st.drawerId && st.drawerId !== profile.id && !st.winner && (Date.now() - (st.startedAt || 0) < 55000)) {
         showCmInviteBanner(tid, st.drawerNick || '플레이어', st.drawerCountry || 'PL', st.roundId);
       }

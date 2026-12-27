@@ -239,22 +239,31 @@ function applyWorldOps(world, ops, senderId, now) {
         cm.guesses = [];
         cm.winner = null;
         dirty = true;
-      } else if (action === 'stroke' || action === 'erase' || action === 'clear') {
+      } else if (action === 'stroke' || action === 'erase' || action === 'clear' || action === 'fill' || action === 'undo') {
         if (!cm.roundId || (op.roundId && op.roundId !== cm.roundId)) continue;
         if (action === 'clear') {
           cm.ops = [{ t: 'clear', opId: cleanText(op.opId, 40) }];
+        } else if (action === 'fill') {
+          cm.ops.push({ t: 'fill', opId: cleanText(op.opId, 40), col: cleanColor(op.col) });
+        } else if (action === 'undo') {
+          const sid = cleanText(op.strokeId, 32);
+          if (sid) cm.ops = cm.ops.filter((o) => o.sid !== sid);
+          else if (cm.ops.length > 0) cm.ops.pop();
         } else {
           cm.ops.push({
             t: action,
             opId: cleanText(op.opId, 40),
+            sid: cleanText(op.strokeId || op.sid || '', 32),
             x0: num(op.x0, 0, 560),
             y0: num(op.y0, 0, 380),
+            cx: op.cx !== undefined ? num(op.cx, 0, 560) : num(op.x0, 0, 560),
+            cy: op.cy !== undefined ? num(op.cy, 0, 380) : num(op.y0, 0, 380),
             x1: num(op.x1, 0, 560),
             y1: num(op.y1, 0, 380),
             col: cleanColor(op.col),
-            sz: num(op.sz, 2, 36)
+            sz: num(op.sz, 2, 42)
           });
-          if (cm.ops.length > 700) cm.ops = cm.ops.slice(-700);
+          if (cm.ops.length > 1200) cm.ops = cm.ops.slice(-1200);
         }
         dirty = true;
       } else if (action === 'guess') {

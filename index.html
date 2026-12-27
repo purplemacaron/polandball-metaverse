@@ -392,7 +392,7 @@
   </div>
 
 
-  <!-- Modal 7: Real-Time Multiplayer 폴치마인드 (3 Tables · Join/Spectate · 120+ Words) -->
+  <!-- Modal 7: Real-Time Multiplayer 폴치마인드 (Pro Smooth Pen · 3 Tables · Join/Spectate · 115+ Words) -->
   <div id="cm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="폴치마인드">
     <div class="modal-card cm-card game-glass">
       <div class="modal-head">
@@ -402,9 +402,7 @@
             <button type="button" data-table="2" class="modal-tab">2<span class="cm-live-dot hidden" data-dot="2"></span></button>
             <button type="button" data-table="3" class="modal-tab">3<span class="cm-live-dot hidden" data-dot="3"></span></button>
           </div>
-          <span class="modal-title-icon">
-            <span id="cm-word-display">폴치마인드</span>
-          </span>
+          <div id="cm-word-display" class="cm-word-slots">폴치마인드</div>
           <span id="cm-timer-badge" class="lore-badge">대기</span>
           <span id="cm-drawer-badge" class="muted-stat"></span>
         </div>
@@ -428,24 +426,36 @@
       </div>
 
       <div id="cm-draw-tools" class="doodle-toolbar hidden">
-        <button type="button" id="cm-brush-btn" class="icon-btn active" title="브러시" aria-label="브러시">
+        <button type="button" id="cm-brush-btn" class="icon-btn active" title="부드러운 펜" aria-label="브러시">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
         </button>
         <button type="button" id="cm-eraser-btn" class="icon-btn" title="지우개" aria-label="지우개">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/></svg>
         </button>
+        <button type="button" id="cm-fill-btn" class="icon-btn" title="배경 채우기" aria-label="배경 채우기">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/></svg>
+        </button>
         <div id="cm-colors" class="doodle-colors"></div>
-        <input id="cm-size" type="range" min="3" max="24" value="7" aria-label="브러시 크기" />
+        <div id="cm-sizes" class="cm-sizes">
+          <button type="button" data-sz="4" class="icon-btn-sm cm-sz-btn" aria-label="가는 펜"><span style="width:5px;height:5px"></span></button>
+          <button type="button" data-sz="8" class="icon-btn-sm cm-sz-btn active" aria-label="보통 펜"><span style="width:9px;height:9px"></span></button>
+          <button type="button" data-sz="15" class="icon-btn-sm cm-sz-btn" aria-label="굵은 펜"><span style="width:13px;height:13px"></span></button>
+          <button type="button" data-sz="26" class="icon-btn-sm cm-sz-btn" aria-label="매우 굵은 펜"><span style="width:17px;height:17px"></span></button>
+        </div>
+        <button type="button" id="cm-undo-btn" class="icon-btn" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+        </button>
         <button type="button" id="cm-reroll-btn" class="icon-btn" title="제시어 변경" aria-label="제시어 변경">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
         </button>
-        <button type="button" id="cm-clear-btn" class="icon-btn" title="지우기" aria-label="전체 지우기">
+        <button type="button" id="cm-clear-btn" class="icon-btn" title="전체 지우기" aria-label="전체 지우기">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
         </button>
       </div>
 
       <div class="doodle-canvas-wrap cm-canvas-wrap">
-        <canvas id="cm-canvas" width="560" height="380"></canvas>
+        <div class="cm-timer-track"><div id="cm-timer-bar" class="cm-timer-bar"></div></div>
+        <canvas id="cm-canvas" width="1120" height="760"></canvas>
         <div id="cm-banner" class="cm-banner hidden"></div>
       </div>
 
