@@ -4,9 +4,11 @@ import {
   PROP_META,
   COUNTRY_LIST,
   COUNTRY_NAMES,
-  NPC_DIALOGUES
+  NPC_DIALOGUES,
+  GENEVA_COMMON_DIALOGUES
 } from './polandball.js';
 import { COLLAB_ARTWORKS } from './world.js';
+import { getNationalFlagTex } from './textures.js';
 
 let faceSvgSeq = 0;
 let flagSvgSeq = 0;
@@ -39,7 +41,6 @@ export function makeFaceSVG(expr) {
             <path d="M30 22 L43 22 C43 27.5 30 27.5 30 22Z" fill="#fff" stroke="#16181f" stroke-width="2.4" stroke-linejoin="round"/>`;
   }
   const uid = `pb_${expr}_${++faceSvgSeq}`;
-  // Clean outline-free sphere icon
   return `<svg viewBox="0 0 56 56" width="100%" height="100%" style="display:block">
     <defs><clipPath id="${uid}"><circle cx="28" cy="28" r="23"/></clipPath></defs>
     <g clip-path="url(#${uid})">
@@ -59,20 +60,41 @@ export function makeMiniFlagSVG(code) {
   } else if (code === 'CH') {
     inner = `<rect width="20" height="20" fill="#d52b1e"/><rect x="8" y="4.2" width="4" height="11.6" fill="#fff"/><rect x="4.2" y="8" width="11.6" height="4" fill="#fff"/>`;
   } else if (code === 'UN') {
-    inner = `<rect width="20" height="20" fill="#4b92db"/>
-      <circle cx="10" cy="10" r="4.8" fill="none" stroke="#fff" stroke-width="1.05"/>
-      <circle cx="10" cy="10" r="2.2" fill="none" stroke="#fff" stroke-width="0.9"/>
-      <line x1="10" y1="5.2" x2="10" y2="14.8" stroke="#fff" stroke-width="0.85"/>
-      <line x1="5.2" y1="10" x2="14.8" y2="10" stroke="#fff" stroke-width="0.85"/>
-      <path d="M4.2 13.4 A7.0 7.0 0 0 0 15.8 13.4" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round"/>`;
+    inner = `<rect width="20" height="20" fill="#5b92e5"/>
+      <circle cx="10" cy="9.4" r="4.6" fill="none" stroke="#fff" stroke-width="0.65"/>
+      <circle cx="10" cy="9.4" r="2.4" fill="none" stroke="#fff" stroke-width="0.55"/>
+      <line x1="10" y1="4.8" x2="10" y2="14.0" stroke="#fff" stroke-width="0.5"/>
+      <line x1="5.4" y1="9.4" x2="14.6" y2="9.4" stroke="#fff" stroke-width="0.5"/>
+      <path d="M7.2 7.4 L9.0 6.8 L9.6 8.2 L7.8 9.0 Z M10.6 7.0 L13.4 7.8 L13.2 10.6 L11.0 10.8 Z M9.6 10.8 L11.4 11.2 L10.8 13.4 L9.6 12.8 Z" fill="#fff"/>
+      <path d="M5.4 6.4 A6.6 6.6 0 1 0 14.6 6.4" fill="none" stroke="#fff" stroke-width="1.35" stroke-dasharray="1.4 0.7" stroke-linecap="round"/>`;
   } else if (code === 'KR') {
     inner = `<rect width="20" height="20" fill="#fff"/>
-      <path d="M6.2 10 A3.8 3.8 0 0 1 13.8 10 A1.9 1.9 0 0 1 10 10 A1.9 1.9 0 0 0 6.2 10Z" fill="#cd2e3a"/>
-      <path d="M13.8 10 A3.8 3.8 0 0 1 6.2 10 A1.9 1.9 0 0 1 10 10 A1.9 1.9 0 0 0 13.8 10Z" fill="#0047a0"/>
-      <line x1="3.4" y1="6.4" x2="5.6" y2="4.2" stroke="#18181b" stroke-width="1.2"/>
-      <line x1="14.4" y1="4.2" x2="16.6" y2="6.4" stroke="#18181b" stroke-width="1.2"/>
-      <line x1="3.4" y1="13.6" x2="5.6" y2="15.8" stroke="#18181b" stroke-width="1.2"/>
-      <line x1="14.4" y1="15.8" x2="16.6" y2="13.6" stroke="#18181b" stroke-width="1.2"/>`;
+      <g transform="translate(10 10) rotate(33.7)">
+        <path d="M-3.8 0 A3.8 3.8 0 0 1 3.8 0 Z" fill="#cd2e3a"/>
+        <path d="M-3.8 0 A3.8 3.8 0 0 0 3.8 0 Z" fill="#0047a0"/>
+        <circle cx="-1.9" cy="0" r="1.9" fill="#cd2e3a"/>
+        <circle cx="1.9" cy="0" r="1.9" fill="#0047a0"/>
+      </g>
+      <g fill="#111318">
+        <g transform="translate(4.8 6.5) rotate(-56.3)">
+          <rect x="-2.0" y="-1.3" width="4.0" height="0.62"/><rect x="-2.0" y="-0.31" width="4.0" height="0.62"/><rect x="-2.0" y="0.68" width="4.0" height="0.62"/>
+        </g>
+        <g transform="translate(15.2 13.5) rotate(-56.3)">
+          <rect x="-2.0" y="-1.3" width="1.75" height="0.62"/><rect x="0.25" y="-1.3" width="1.75" height="0.62"/>
+          <rect x="-2.0" y="-0.31" width="1.75" height="0.62"/><rect x="0.25" y="-0.31" width="1.75" height="0.62"/>
+          <rect x="-2.0" y="0.68" width="1.75" height="0.62"/><rect x="0.25" y="0.68" width="1.75" height="0.62"/>
+        </g>
+        <g transform="translate(15.2 6.5) rotate(56.3)">
+          <rect x="-2.0" y="-1.3" width="1.75" height="0.62"/><rect x="0.25" y="-1.3" width="1.75" height="0.62"/>
+          <rect x="-2.0" y="-0.31" width="4.0" height="0.62"/>
+          <rect x="-2.0" y="0.68" width="1.75" height="0.62"/><rect x="0.25" y="0.68" width="1.75" height="0.62"/>
+        </g>
+        <g transform="translate(4.8 13.5) rotate(56.3)">
+          <rect x="-2.0" y="-1.3" width="4.0" height="0.62"/>
+          <rect x="-2.0" y="-0.31" width="1.75" height="0.62"/><rect x="0.25" y="-0.31" width="1.75" height="0.62"/>
+          <rect x="-2.0" y="0.68" width="4.0" height="0.62"/>
+        </g>
+      </g>`;
   } else if (code === 'US') {
     inner = `<rect width="20" height="20" fill="#fff"/>
       <rect y="0" width="20" height="2.2" fill="#b22234"/>
@@ -466,20 +488,36 @@ export function createUI({
     }
   }
 
-  // --- NPC Dialogue Bar (Pure Country Names ONLY — ZERO ~공/~볼!) ---
+  // --- NPC Dialogue Bar (Pure Country Names ONLY — Randomized across 112+ lines!) ---
+  let activeDlgQueue = [];
+  let lastSpokenLine = '';
+
+  function buildRandomNpcQueue(country) {
+    const own = shuffle(NPC_DIALOGUES[country] || ['제네바 광장에서 만나 반가워요!']);
+    const common = shuffle(GENEVA_COMMON_DIALOGUES);
+    // Mix 3 nation-specific lines + 3 random Geneva plaza lines, never repeating the last shown line first
+    const mixed = shuffle([...own.slice(0, 3), ...common.slice(0, 3)]);
+    if (mixed.length > 1 && mixed[0] === lastSpokenLine) {
+      [mixed[0], mixed[1]] = [mixed[1], mixed[0]];
+    }
+    return mixed;
+  }
+
   function renderNpcLine() {
     if (!activeNpc) return;
-    const lines = NPC_DIALOGUES[activeNpc.country] || ['제네바 광장에서 만나 반가워요!'];
-    const idx = (activeNpc.dlgIdx || 0) % lines.length;
+    const idx = activeNpc.dlgIdx || 0;
+    const line = activeDlgQueue[idx] || '제네바 광장에서 만나 반가워요!';
+    lastSpokenLine = line;
     npcDlgFlag.innerHTML = makeMiniFlagSVG(activeNpc.country);
     npcDlgName.textContent = COUNTRY_NAMES[activeNpc.country] || activeNpc.country;
-    npcDlgText.textContent = lines[idx];
-    npcDlgNext.textContent = idx + 1 < lines.length ? '다음 대화 (E)' : '대화 마치기 (E)';
+    npcDlgText.textContent = line;
+    npcDlgNext.textContent = idx + 1 < activeDlgQueue.length ? '다음 대화 (E)' : '대화 마치기 (E)';
   }
   function openNpcDialogue(npc) {
     closeHub();
     closeModals();
     activeNpc = npc;
+    activeDlgQueue = buildRandomNpcQueue(npc.country);
     activeNpc.dlgIdx = 0;
     activeNpc.talkFreeze = 8.0;
     renderNpcLine();
@@ -488,9 +526,8 @@ export function createUI({
   }
   function advanceNpcDialogue() {
     if (!activeNpc) return;
-    const lines = NPC_DIALOGUES[activeNpc.country] || ['제네바 광장에서 만나 반가워요!'];
     activeNpc.dlgIdx = (activeNpc.dlgIdx || 0) + 1;
-    if (activeNpc.dlgIdx >= lines.length) {
+    if (activeNpc.dlgIdx >= activeDlgQueue.length) {
       closeNpcDialogue();
       return;
     }
@@ -777,11 +814,24 @@ export function createUI({
     renderQuizRound();
   }
 
+  function renderQuizFlag(code) {
+    quizFlagBox.innerHTML = '';
+    const tex = getNationalFlagTex(code);
+    const img = document.createElement('img');
+    img.src = tex.image.toDataURL('image/png');
+    img.alt = COUNTRY_NAMES[code] || code;
+    img.style.width = '156px';
+    img.style.height = '104px';
+    img.style.borderRadius = '8px';
+    img.style.objectFit = 'cover';
+    quizFlagBox.appendChild(img);
+  }
+
   function renderQuizRound() {
     if (quizRound >= quizOrder.length) {
       quizProgress.textContent = `완료`;
       quizScoreEl.textContent = `점수 ${quizScore} / ${quizOrder.length}`;
-      quizFlagBox.innerHTML = makeMiniFlagSVG('UN');
+      renderQuizFlag('UN');
       quizFeedback.textContent = quizScore >= 9
         ? `완벽해요! ${quizScore}/${quizOrder.length}점 · 제네바 외교관 등급`
         : `퀴즈 종료! ${quizScore}/${quizOrder.length}점을 기록했습니다.`;
@@ -799,7 +849,7 @@ export function createUI({
     const answer = quizOrder[quizRound];
     quizProgress.textContent = `${quizRound + 1} / ${quizOrder.length}`;
     quizScoreEl.textContent = `점수 ${quizScore}`;
-    quizFlagBox.innerHTML = makeMiniFlagSVG(answer);
+    renderQuizFlag(answer);
     quizFeedback.textContent = '이 국기의 국가 이름을 선택하세요';
 
     const distractors = shuffle(COUNTRY_LIST.filter((c) => c !== answer)).slice(0, 3);

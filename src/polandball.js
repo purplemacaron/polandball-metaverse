@@ -1,5 +1,13 @@
 import * as THREE from 'three';
-import { getWoodTex } from './textures.js';
+import {
+  getWoodTex,
+  drawTaegeukgi,
+  drawUNEmblem,
+  drawMapleLeaf,
+  drawBrazilEmblem,
+  drawSpainCrest,
+  drawFiveStar
+} from './textures.js';
 
 export const EXPR_LIST = ['Happy', 'Joy', 'Neutral', 'Angry', 'Sad', 'Shocked', 'Wink', 'Sleepy'];
 
@@ -28,86 +36,154 @@ export const COUNTRY_NAMES = {
   ES: '스페인'
 };
 
+// 32 shared Geneva international plaza banter lines mixed randomly with nation-specific lines (112+ total!)
+export const GENEVA_COMMON_DIALOGUES = [
+  '알프스 설산이 이렇게 가까이 보이다니, 제네바 날씨는 언제 와도 그림 같네요!',
+  '남쪽 레만 호수에서 치솟는 제트 도 분수 물줄기 보셨어요? 가까이 가면 엄청 시원해요.',
+  '아스팔트 대신 유럽풍 석조 산책로만 깔려 있어서 걷기만 해도 기분이 좋아져요.',
+  '팔레 데 나시옹 안쪽에 2023년부터 2025년까지의 세계지도 합작이 크게 전시되어 있대요!',
+  '생피에르 아틀리에 거울 앞에서 E 키를 누르면 16개국 외형이랑 9가지 소품을 다 바꿔볼 수 있어요.',
+  '레만 작업실에 가면 이젤에 직접 손그림을 그릴 수도 있고, 세계 국기 퀴즈도 풀 수 있답니다.',
+  '카페 뒤 부르드푸르 안쪽 게임 테이블에서 국기 카드 짝맞추기 최고 기록에 도전해 보세요!',
+  '제네바 차고 앞 빨간 체크 아치에서 E 키를 누르면 호반 7개 체크포인트 타임어택 레이스가 시작돼요!',
+  '빅토리아 홀 무대 위에 그랜드 피아노랑 주크박스가 있어요. 직접 연주해 보셨나요?',
+  '남쪽 잔디밭 미니 축구장에서 공을 골대 안으로 차 넣으면 축하 폭죽이 터진대요!',
+  '남쪽 꽃시계 앞에서 E 키를 누르면 맑은 오르골 차임벨 멜로디가 울려 퍼져요.',
+  '다른 친구한테 초대 링크를 보내면 같은 제네바 광장에서 실시간으로 만나 채팅할 수 있어요!',
+  '제네바 기록관에는 오래된 규정과 연표가 정리되어 있어요. 시계탑이 멋지죠?',
+  '오픈톱 스포츠카나 카트를 타고 석조 아치 다리를 건너 호반 전망대까지 달려보세요!',
+  '우측 상단 원형 미니맵에서 가고 싶은 건물을 클릭하면 바로 순간이동할 수 있다는 거 알고 계셨나요?',
+  '광장 분수 앞에서 E 키를 누르면 반짝이는 물보라가 튀어 올라요. 소원 하나 빌어보세요!',
+  '유럽풍 2층 발코니에 핀 붉은 제라늄 꽃들이 제네바 거리 분위기랑 너무 잘 어울려요.',
+  '오늘 국제회의 안건이 뭐였더라... 아, 일단 카페에서 에스프레소부터 한 잔 마시고 생각하죠!',
+  '각 나라 대표들이 한 광장에 모여 자유롭게 어울리는 풍경이 참 평화롭네요.',
+  '잠시 다리 아프면 광장 벤치나 호반 정자 옆 의자에 앉아서 설산을 감상해 보세요.',
+  'M 키를 누르거나 미니맵 아래 스피커 버튼으로 배경음악을 켜고 끌 수 있어요.',
+  '숫자 키 1번부터 8번을 누르면 표정을 바로바로 바꿀 수 있대요! 윙크 한 번 해보세요.',
+  'V 키를 누르면 제네바 광장 전체를 한눈에 내려다보는 항공 시점으로 전환돼요.',
+  '다리가 세 개나 놓여 있어서 서쪽, 중앙, 동쪽 어느 길로 가도 호반 산책로가 끊기지 않아요.',
+  '저기 셔틀버스가 광장 주변을 천천히 순환하고 있네요. 올라타고 제네바 투어도 가능해요!',
+  '기록관 시계탑이 보이는 각도에서 스크린샷 찍으면 진짜 유럽 엽서처럼 예쁘게 나와요.',
+  '국기 가로수길 아래를 걷다 보면 전 세계가 한 동네 이웃처럼 느껴져서 좋아요.',
+  '오늘 저녁에는 빅토리아 홀에서 즉흥 피아노 연주회를 열어볼까 봐요!',
+  '제네바는 어느 골목으로 들어가도 건물이 다 열려 있어서 구경하는 재미가 쏠쏠하네요.',
+  '스위스 국기와 유엔 국기가 나란히 휘날리는 모습이 제네바 광장의 상징이죠!',
+  '차고 안 정비 콘솔에서 E 키를 누르면 차량 경적 소리를 바꾸고 주차 위치를 정리할 수 있어요.',
+  '잠깐 쉬어가는 여행자도, 오래 머무는 단골도 모두 환영받는 곳이 바로 제네바 광장이에요.'
+];
+
 export const NPC_DIALOGUES = {
   PL: [
     '제네바 광장 공기가 정말 상쾌하네요! 팔레 데 나시옹에서 2023~2025 세계지도 합작도 꼭 보고 가세요.',
     '우주 진출은 아직 준비 중이지만, 제네바 국제회의에는 빠지지 않고 참석하고 있어요!',
-    '카페 뒤 부르드푸르에 가면 따뜻한 피에로기랑 에스프레소가 준비되어 있답니다.'
+    '카페 뒤 부르드푸르에 가면 따뜻한 피에로기랑 에스프레소가 준비되어 있답니다.',
+    '아틀리에에 가면 전통 뚫어뻥 소품도 있어요. 농담 아니고 은근 잘 어울린다니까요!',
+    '빨강이 위, 흰색이 아래! 저랑 헷갈리지 않게 국기 방향 잘 기억해 주세요.'
   ],
   CH: [
     '제네바에 오신 걸 환영합니다! 어떤 분쟁이 있든 여기서는 언제나 중립과 평화가 원칙이에요.',
     '남쪽 레만 호수에서 140미터 높이로 치솟는 제트 도 분수와 꽃시계는 꼭 들러보셔야 해요.',
-    '시계처럼 정확한 일정으로 국제회의가 진행 중입니다. 호반 산책로도 천천히 걸어보세요.'
+    '시계처럼 정확한 일정으로 국제회의가 진행 중입니다. 호반 산책로도 천천히 걸어보세요.',
+    '알프스 치즈 퐁듀 한 냄비 생각나는 오후네요. 제네바에서는 시간 약속이 생명이랍니다!',
+    '저희 스위스 국기는 정사각형 비율의 십자가가 자부심이죠. 광장 중앙에서 멋지게 휘날리고 있어요.'
   ],
   UN: [
     '제네바 팔레 데 나시옹 광장에 모인 세계 각국 대표들을 환영합니다.',
     '레만 작업실의 국기 퀴즈 단말기에서 세계 각국 국기 상식을 겨뤄볼 수 있어요.',
-    '다양한 나라가 한 광장에 모여 대화하고 음악을 나누는 것이 바로 제네바의 정신이죠.'
+    '다양한 나라가 한 광장에 모여 대화하고 음악을 나누는 것이 바로 제네바의 정신이죠.',
+    '제 깃발 속 북극 중심 세계지도와 올리브 가지는 전 세계의 평화와 연대를 상징합니다.',
+    '오늘도 각국 대표들이 분쟁 없이 미니 축구와 피아노로 화합하는 모습이 보기 좋군요.'
   ],
   KR: [
     '안녕하세요! 제네바까지 오느라 비행기 오래 탔는데 레만 호수 풍경 보니 피로가 싹 풀리네요.',
     '생피에르 아틀리에에 가면 원하는 국가 외형과 소품으로 자유롭게 갈아입을 수 있어요!',
-    '카페 게임 테이블에서 국기 카드 짝맞추기 한 판 해보셨나요? 은근 중독성 있더라고요.'
+    '카페 게임 테이블에서 국기 카드 짝맞추기 한 판 해보셨나요? 은근 중독성 있더라고요.',
+    '태극기의 건·곤·감·리 사괘와 기울어진 태극 문양까지 깔끔하게 그려지니 정말 뿌듯하네요!',
+    '제네바 광장 구경하다가 배고프면 따뜻한 커피 한 잔 마시며 여유를 즐겨보세요.'
   ],
   US: [
     '제네바 회의 잠깐 쉬는 시간에 선글라스 쓰고 광장 산책 중이야. 날씨 끝내주네!',
     '제네바 차고 앞 스타트 게이트에서 호반 체크포인트 타임어택 레이스에 도전해봐!',
-    '오픈톱 스포츠카로 석조 산책로 한 바퀴 돌면 기분이 확 트인다고.'
+    '오픈톱 스포츠카로 석조 산책로 한 바퀴 돌면 기분이 확 트인다고.',
+    '별 50개랑 줄무늬 13개 다 잘 보이지? 오늘 제네바 하늘 아래서 유독 선명하네!',
+    '선글라스는 실내에서도 벗지 않는 게 멋이지. 아틀리에 가면 너도 하나 맞춰봐!'
   ],
   GB: [
     '실크헷과 단안경을 갖춰 입어야 비로소 외교 무대에 설 자격이 생기는 법이지요.',
     '차 한 잔의 여유가 필요하다면 남서쪽 카페 뒤 부르드푸르를 추천합니다.',
-    '생피에르 아틀리에에서 다양한 모자와 소품을 직접 착용해 보실 수 있습니다.'
+    '생피에르 아틀리에에서 다양한 모자와 소품을 직접 착용해 보실 수 있습니다.',
+    '비 오는 런던보다 햇살 가득한 제네바 호반에서 마시는 홍차가 한층 더 우아하군요.',
+    '영국으로 갈아입으면 실크헷과 단안경이 자동으로 착장되는 품격, 확인해 보셨나요?'
   ],
   FR: [
     '제네바는 프랑스 국경 바로 옆이라 걸어서도 금방이지요. 바게트 향기가 여기까지 나는 것 같아요.',
     '빅토리아 홀 무대에서 그랜드 피아노를 직접 연주해 보셨나요? 음향이 아주 훌륭하답니다.',
-    '유럽풍 석조 거리를 거닐며 미술관 합작 작품을 감상하는 오후가 제일 좋아요.'
+    '유럽풍 석조 거리를 거닐며 미술관 합작 작품을 감상하는 오후가 제일 좋아요.',
+    '베레모에 바게트까지 갖추면 완벽한 파리지앵 스타일이지요. 아틀리에에 둘 다 있어요!',
+    '몽블랑 설산이 저 너머로 보이네요. 제네바와 프랑스를 잇는 가장 아름다운 배경이죠.'
   ],
   DE: [
     '모든 건물과 석조 보행로가 깔끔하게 정돈되어 있군요. 제네바의 질서는 마음에 듭니다.',
     '기록관에서 규정과 연표를 읽고 나면 이 광장의 역사를 한눈에 알 수 있습니다.',
-    '차고 앞 정비 콘솔에서 차량 클락션 튜닝과 위치 초기화도 가능합니다.'
+    '차고 앞 정비 콘솔에서 차량 클락션 튜닝과 위치 초기화도 가능합니다.',
+    '체크포인트 타임어택 레이스의 코너링 효율을 계산해 봤는데, 동쪽 다리 진입이 핵심이더군요.',
+    '일정표대로 오전에는 회의, 오후에는 미술관 관람, 저녁에는 피아노 감상을 진행 중입니다.'
   ],
   JP: [
     '알프스 설산과 레만 호수가 어우러진 풍경이 정말 평화롭네요.',
     '작업실 이젤에 직접 손그림을 그려두면 건물 안 벽면에 실시간으로 전시돼요!',
-    '남쪽 꽃시계 앞에 서서 E 키를 누르면 맑은 차임벨 소리가 울려 퍼집니다.'
+    '남쪽 꽃시계 앞에 서서 E 키를 누르면 맑은 차임벨 소리가 울려 퍼집니다.',
+    '제네바 호반의 고요한 물결을 보고 있으니 마음까지 차분해지는 기분이에요.',
+    '미술관에 전시된 세계지도 합작들을 확대해 보면 디테일이 정말 섬세하더라고요!'
   ],
   CZ: [
     '제네바 광장 벤치에 앉아서 분수 구경하는 게 최고예요. 옆자리 비어 있으니 잠깐 쉬어가세요.',
     '남쪽 잔디밭 미니 축구장에서 공을 골대 안으로 차 넣으면 축하 폭죽이 터져요!',
-    '미술관에 걸린 3년 치 세계지도 합작은 확대해서 구석구석 보면 숨은 디테일이 엄청 많아요.'
+    '미술관에 걸린 3년 치 세계지도 합작은 확대해서 구석구석 보면 숨은 디테일이 엄청 많아요.',
+    '프라하 못지않게 제네바의 석조 건축물과 지붕 색감도 참 아늑하네요.',
+    '오늘 카페에서 시원한 음료 한 잔 마시고 호반 정자까지 산책 갈 계획이에요.'
   ],
   IT: [
     '이탈리아에서 알프스만 넘으면 바로 제네바예요! 에스프레소 향기가 나를 부르네요.',
     '빅토리아 홀의 주크박스를 켜면 신나는 멜로디와 무대 조명이 함께 켜집니다.',
-    '남쪽 다리를 건너면 레만 호수와 알프스를 한눈에 보는 전망대 정자가 나와요.'
+    '남쪽 다리를 건너면 레만 호수와 알프스를 한눈에 보는 전망대 정자가 나와요.',
+    '오픈톱 빨간 로드스터를 보니 이탈리아 스포츠카 감성이 살아나네요! 한 번 몰아보세요.',
+    '따뜻한 햇살, 예쁜 석조 광장, 맛있는 커피까지 완벽한 오후로군요!'
   ],
   UA: [
     '푸른 하늘과 황금빛 햇살이 레만 호수에 반사되는 모습이 참 아름답네요.',
     '제네바 광장 국기 가로수길을 걸으며 세계 각국 친구들과 인사를 나누고 있어요.',
-    '기록관에 들러 연표를 읽어보고, 미술관에서 역대 합작도 감상해 보세요.'
+    '기록관에 들러 연표를 읽어보고, 미술관에서 역대 합작도 감상해 보세요.',
+    '푸른 하늘과 황금 들판처럼 제네바의 풍경도 밝고 희망차서 기분이 좋아집니다.',
+    '호반 산책로를 따라 들꽃이 피어 있는 걸 보니 봄바람이 불어오는 것 같아요.'
   ],
   SE: [
     '알프스 바람이 북유럽만큼이나 청량하네요. 산책하기 딱 좋은 날이에요.',
     '아틀리에에서 산타 모자나 베레모를 쓰고 호반을 달리면 분위기가 확 달라져요.',
-    '다른 유저가 같은 방에 접속하면 실시간으로 채팅하고 함께 돌아다닐 수 있어요!'
+    '다른 유저가 같은 방에 접속하면 실시간으로 채팅하고 함께 돌아다닐 수 있어요!',
+    '카페 뒤 부르드푸르에서 따뜻한 커피와 함께 잠시 피카(Fika) 타임을 가져볼까요?',
+    '미니멀하고 반투명한 화면 덕분에 설산과 호수 풍경이 가려지지 않아 참 좋아요.'
   ],
   CA: [
     '안녕! 제네바의 눈 덮인 산봉우리를 보니 고향 로키산맥이 떠오르네.',
     '카페에서 따뜻한 음료 한 잔 마시고 호반 산책로 따라 쭉 걸어보는 걸 추천해!',
-    '혹시 국기 퀴즈 만점 도전해봤어? 레만 작업실 앞에서 바로 시작할 수 있어.'
+    '혹시 국기 퀴즈 만점 도전해봤어? 레만 작업실 앞에서 바로 시작할 수 있어.',
+    '내 단풍잎 문양 어때? 11개 꼭짓점까지 선명하게 그려져서 아주 마음에 들어!',
+    '길에서 누구랑 마주쳐도 편하게 E 키로 말 걸어줘, 언제든 반갑게 인사할게!'
   ],
   BR: [
     '남쪽 잔디밭에 미니 축구장 있는 거 봤어?! 당장 공 차러 가자고!',
     '빅토리아 홀 무대 연단에서 E 키를 누르면 화려한 축하 콘페티가 쏟아져 나와!',
-    '제네바가 이렇게 활기찬 도시인 줄 몰랐어. 오늘 하루 종일 놀아야지!'
+    '제네바가 이렇게 활기찬 도시인 줄 몰랐어. 오늘 하루 종일 놀아야지!',
+    '주크박스 켜고 리듬에 맞춰 점프하면 광장 분위기가 완전히 카니발이라니까!',
+    '내 국기 안쪽 남십자성 별자리까지 제대로 찍혔어! 자세히 한번 봐봐!'
   ],
   ES: [
     '제네바의 햇살 아래 유럽풍 광장을 걷는 기분이 정말 근사하네요.',
     '오픈톱 카브리올레를 타고 동쪽 다리를 건너 호반 전망대까지 드라이브해 보세요!',
-    '팔레 데 나시옹 미술관 안 명예의 전당 트로피 앞에서 E 키를 눌러보세요.'
+    '팔레 데 나시옹 미술관 안 명예의 전당 트로피 앞에서 E 키를 눌러보세요.',
+    '유럽풍 발코니와 석조 아치 다리가 어우러져 걷기만 해도 축제가 열린 기분이에요!',
+    '조금 이따가 카페에서 쉬면서 카드 짝맞추기 한 판 겨뤄볼까요?'
   ]
 };
 
@@ -218,25 +294,101 @@ export function getFlagTexture(code) {
   cv.width = W;
   cv.height = H;
   const ctx = cv.getContext('2d');
+
+  // Vector-rendered front-emblem countries: paint crisp seamless 360° field + exact official Canvas2D emblem centered on +Z front face (512, 256)!
+  const vectorEmblemCountries = new Set(['KR', 'UN', 'CH', 'JP', 'CA', 'BR', 'ES', 'US']);
+  if (vectorEmblemCountries.has(code)) {
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    if (code === 'KR') {
+      ctx.fillStyle = '#f8f9fc';
+      ctx.fillRect(0, 0, W, H);
+      // Official tilted Taegeuk + exact 건·곤·감·리 trigrams cleanly framed on front face
+      drawTaegeukgi(ctx, cx, cy + 4, 62);
+    } else if (code === 'UN') {
+      ctx.fillStyle = '#5b92e5';
+      ctx.fillRect(0, 0, W, H);
+      // Official North-Pole World Map + Twin Symmetrical 13-pair Olive Leaf Wreath!
+      drawUNEmblem(ctx, cx, cy + 8, 128);
+    } else if (code === 'CH') {
+      ctx.fillStyle = '#d52b1e';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffffff';
+      const arm = 178, thick = 56;
+      ctx.fillRect(cx - thick * 0.5, cy - arm * 0.5, thick, arm);
+      ctx.fillRect(cx - arm * 0.5, cy - thick * 0.5, arm, thick);
+    } else if (code === 'JP') {
+      ctx.fillStyle = '#f8f9fc';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#bc002d';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 86, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (code === 'CA') {
+      // Seamless red sides + wide crisp white front & back center with official 11-point maple leaf
+      ctx.fillStyle = '#d80621';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#f8f9fc';
+      ctx.fillRect(cx - 148, 0, 296, H);
+      drawMapleLeaf(ctx, cx, cy + 6, 102);
+    } else if (code === 'BR') {
+      ctx.fillStyle = '#009c3b';
+      ctx.fillRect(0, 0, W, H);
+      drawBrazilEmblem(ctx, cx, cy + 4, 380, 250);
+    } else if (code === 'ES') {
+      ctx.fillStyle = '#aa151b';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#f1bf00';
+      ctx.fillRect(0, H * 0.25, W, H * 0.50);
+      drawSpainCrest(ctx, cx - 72, cy + 4, 72);
+    } else if (code === 'US') {
+      // Exact 13 horizontal stripes wrapping 360° + official blue canton & crisp 5-point stars on upper-left front
+      const topY = H * 0.08;
+      const botY = H * 0.92;
+      const sh = (botY - topY) / 13;
+      ctx.fillStyle = '#b22234';
+      ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 13; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#b22234' : '#f8f9fc';
+        ctx.fillRect(0, topY + i * sh, W, sh + 1);
+      }
+      const cX = cx - 220;
+      const cY = topY;
+      const cW = 224;
+      const cH = sh * 7;
+      ctx.fillStyle = '#3c3b6e';
+      ctx.fillRect(cX, cY, cW, cH);
+      ctx.fillStyle = '#ffffff';
+      for (let row = 0; row < 9; row++) {
+        const cols = row % 2 === 0 ? 6 : 5;
+        const sy = cY + ((row + 1) / 10) * cH;
+        for (let col = 0; col < cols; col++) {
+          const sx = cX + ((col * 2 + (row % 2 === 0 ? 1 : 2)) / 12) * cW;
+          drawFiveStar(ctx, sx, sy, 6.2);
+        }
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    flagTexCache.set(code, tex);
+    return tex;
+  }
+
+  // Seamless spherical pixel-exact shader for full-wrap bands, crosses & Union Jack (PL, DE, UA, CZ, FR, IT, SE, GB)
   const img = ctx.createImageData(W, H);
   const data = img.data;
 
   const WHITE  = [248, 249, 252];
   const RED_PL = [217, 32, 56];
-  const RED_CH = [213, 43, 30];
-  const BLU_UN = [75, 146, 219];
-  const RED_KR = [205, 46, 58];
-  const BLU_KR = [0, 71, 160];
   const BLK    = [22, 24, 30];
-  const RED_US = [184, 32, 48];
-  const BLU_US = [38, 56, 108];
   const BLU_GB = [1, 33, 105];
   const RED_GB = [200, 16, 46];
   const BLU_FR = [0, 85, 164];
   const RED_FR = [235, 62, 52];
   const RED_DE = [214, 24, 34];
   const GLD_DE = [248, 200, 28];
-  const RED_JP = [188, 0, 45];
   const BLU_CZ = [17, 69, 126];
   const RED_CZ = [215, 20, 26];
   const GRN_IT = [0, 146, 70];
@@ -245,14 +397,8 @@ export function getFlagTexture(code) {
   const YEL_UA = [255, 213, 0];
   const BLU_SE = [0, 106, 167];
   const YEL_SE = [254, 204, 2];
-  const RED_CA = [216, 16, 36];
-  const GRN_BR = [0, 156, 59];
-  const YEL_BR = [255, 223, 0];
-  const BLU_BR = [0, 39, 118];
-  const RED_ES = [170, 21, 27];
-  const YEL_ES = [241, 191, 0];
 
-  const aa = 0.004; // Razor-crisp edge anti-aliasing, ZERO visible color gradient bleed
+  const aa = 0.004;
   const invDiagNorm = 1 / Math.hypot(1, 0.72);
 
   for (let py = 0; py < H; py++) {
@@ -264,63 +410,13 @@ export function getFlagTexture(code) {
       const u = px / (W - 1);
       const lon = (u - 0.5) * Math.PI * 2;
       const x = Math.sin(lon) * cl;
-      const z = Math.cos(lon) * cl;
 
       let rgb = RED_PL;
       if (code === 'PL') {
         rgb = mixRGB(WHITE, RED_PL, smoothstep(-aa, aa, y));
-      } else if (code === 'CH') {
-        const ax = Math.abs(x), ay = Math.abs(y);
-        const vBar = smoothstep(0.145 + aa, 0.145 - aa, ax) * smoothstep(0.42 + aa, 0.42 - aa, ay);
-        const hBar = smoothstep(0.42 + aa, 0.42 - aa, ax) * smoothstep(0.145 + aa, 0.145 - aa, ay);
-        rgb = mixRGB(RED_CH, WHITE, Math.max(vBar, hBar));
-      } else if (code === 'UN') {
-        const r = Math.hypot(x, y);
-        const outerRing = smoothstep(0.46 + aa, 0.46 - aa, r) * smoothstep(0.39 - aa, 0.39 + aa, r) * smoothstep(-0.32, -0.28, y);
-        const globeRing = smoothstep(0.32 + aa, 0.32 - aa, r) * smoothstep(0.28 - aa, 0.28 + aa, r);
-        const innerRing = smoothstep(0.18 + aa, 0.18 - aa, r) * smoothstep(0.15 - aa, 0.15 + aa, r);
-        const axes = (smoothstep(0.018 + aa, 0.018 - aa, Math.abs(x)) + smoothstep(0.018 + aa, 0.018 - aa, Math.abs(y))) * smoothstep(0.31 + aa, 0.31 - aa, r);
-        const diagAxes = (smoothstep(0.016 + aa, 0.016 - aa, Math.abs(x - y) * 0.707) + smoothstep(0.016 + aa, 0.016 - aa, Math.abs(x + y) * 0.707)) * smoothstep(0.31 + aa, 0.31 - aa, r);
-        rgb = mixRGB(BLU_UN, WHITE, Math.min(1, Math.max(outerRing, globeRing, innerRing, axes, diagAxes)));
-      } else if (code === 'KR') {
-        rgb = WHITE;
-        const r = Math.hypot(x, y);
-        if (r < 0.34 + aa) {
-          const inDisc = smoothstep(0.32 + aa, 0.32 - aa, r);
-          // Taegeuk S-curve split
-          const sCurve = y - Math.sin((x / 0.32) * Math.PI) * 0.095;
-          const isRed = smoothstep(-aa, aa, sCurve);
-          const tCol = mixRGB(BLU_KR, RED_KR, isRed);
-          rgb = mixRGB(WHITE, tCol, inDisc);
-        } else {
-          // Clean 4 corner trigrams (Geon, Gon, Gam, Ri)
-          const ax = Math.abs(x), ay = Math.abs(y);
-          const diag = (ax + ay) * 0.7071;
-          const perp = Math.abs(ax - ay) * 0.7071;
-          if (perp < 0.13 && diag > 0.45 && diag < 0.66) {
-            const bar = ((diag - 0.45) / 0.07) % 1;
-            const onBar = bar < 0.56 ? 1 : 0;
-            const splitGap = (x > 0 && y < 0) || (x < 0 && y < 0 && Math.floor((diag - 0.45) / 0.07) === 1) || (x > 0 && y > 0 && Math.floor((diag - 0.45) / 0.07) !== 1);
-            const inGap = splitGap && perp < 0.022;
-            if (onBar && !inGap) rgb = BLK;
-          }
-        }
-      } else if (code === 'US') {
-        const stripe = Math.floor((y + 1.0) * 6.5);
-        rgb = stripe % 2 === 0 ? RED_US : WHITE;
-        const inCanton = x < 0.04 && y > 0.02 && z > -0.25;
-        if (inCanton) {
-          rgb = BLU_US;
-          const gx = ((x + 1.0) * 6.5) % 1;
-          const gy = ((y + 1.0) * 6.5) % 1;
-          if (Math.hypot(gx - 0.5, gy - 0.5) < 0.18) rgb = WHITE;
-        }
       } else if (code === 'DE') {
         rgb = mixRGB(GLD_DE, RED_DE, smoothstep(-0.31 - aa, -0.31 + aa, y));
         rgb = mixRGB(rgb, BLK, smoothstep(0.31 - aa, 0.31 + aa, y));
-      } else if (code === 'JP') {
-        const r = Math.hypot(x, y);
-        rgb = mixRGB(WHITE, RED_JP, smoothstep(0.38 + aa, 0.38 - aa, r));
       } else if (code === 'UA') {
         rgb = mixRGB(YEL_UA, BLU_UA, smoothstep(-aa, aa, y));
       } else if (code === 'CZ') {
@@ -337,31 +433,6 @@ export function getFlagTexture(code) {
         const hBar = smoothstep(0.165 + aa, 0.165 - aa, Math.abs(y));
         const vBar = smoothstep(0.165 + aa, 0.165 - aa, Math.abs(x + 0.16));
         rgb = mixRGB(BLU_SE, YEL_SE, Math.max(hBar, vBar));
-      } else if (code === 'CA') {
-        rgb = mixRGB(WHITE, RED_CA, smoothstep(-0.42 + aa, -0.42 - aa, x));
-        rgb = mixRGB(rgb, RED_CA, smoothstep(0.42 - aa, 0.42 + aa, x));
-        // Stylized Canadian maple leaf center
-        const ax = Math.abs(x);
-        const leafCore = (ax < 0.18 && y > -0.14 && y < 0.24 && (ax + Math.max(0, y - 0.04) * 0.72 < 0.24));
-        const leafTop = (ax < 0.09 && y >= 0.14 && y < 0.34 && ax < (0.34 - y) * 0.6);
-        const stem = (ax < 0.025 && y <= -0.12 && y > -0.28);
-        if (leafCore || leafTop || stem) rgb = RED_CA;
-      } else if (code === 'BR') {
-        rgb = GRN_BR;
-        const diamond = Math.abs(x) * 1.25 + Math.abs(y) * 1.65;
-        rgb = mixRGB(rgb, YEL_BR, smoothstep(0.84 + aa, 0.84 - aa, diamond));
-        const r = Math.hypot(x, y);
-        const inGlobe = smoothstep(0.31 + aa, 0.31 - aa, r);
-        const band = smoothstep(0.045 + aa, 0.045 - aa, Math.abs(y + x * 0.22 - 0.02));
-        const gCol = mixRGB(BLU_BR, WHITE, band);
-        rgb = mixRGB(rgb, gCol, inGlobe);
-      } else if (code === 'ES') {
-        rgb = mixRGB(RED_ES, YEL_ES, smoothstep(-0.44 - aa, -0.44 + aa, y) * smoothstep(0.44 + aa, 0.44 - aa, y));
-        // Minimalist Spanish coat of arms crest on left
-        const ex = x + 0.24, ey = y;
-        if (Math.abs(ex) < 0.10 && Math.abs(ey) < 0.14) {
-          rgb = ey > 0.08 ? [210, 152, 24] : RED_ES;
-        }
       } else if (code === 'GB') {
         const s1 = (y - 0.72 * x) * invDiagNorm;
         const s2 = (y + 0.72 * x) * invDiagNorm;

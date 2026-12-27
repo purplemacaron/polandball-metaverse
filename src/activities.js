@@ -3,7 +3,7 @@ import { buildSoccerBall } from './models.js';
 import { PLAZA_Y } from './world.js';
 
 const BGM_STORAGE_KEY = 'pb_mv_bgm_muted';
-const BGM_BASE_VOL = 0.34;
+const BGM_BASE_VOL = 0.50;
 
 const PIANO_NOTES = [
   { label: 'C', freq: 261.63, key: 'Digit1' },
@@ -81,31 +81,43 @@ export function createActivities(scene, worldData) {
   const bgm = new Audio('/audio/bgm.mp3');
   bgm.loop = true;
   bgm.volume = BGM_BASE_VOL;
-  bgm.preload = 'metadata';
+  bgm.preload = 'auto';
+  bgm.playsInline = true;
 
   function syncBgmPlayback() {
     if (bgmMuted || jukeboxPlaying) {
       bgm.pause();
-      return;
+      return Promise.resolve(false);
     }
-    if (!bgmUnlocked) return;
-    bgm.volume = bgmDuckTimer > 0 ? 0.10 : BGM_BASE_VOL;
-    const p = bgm.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(() => {}); // Silently ignore strict autoplay policy blocks
+    bgm.volume = bgmDuckTimer > 0 ? 0.12 : BGM_BASE_VOL;
+    if (!bgm.paused) {
+      bgmUnlocked = true;
+      return Promise.resolve(true);
+    }
+    try {
+      const p = bgm.play();
+      if (p && typeof p.then === 'function') {
+        return p.then(() => {
+          bgmUnlocked = true;
+          return true;
+        }).catch(() => false);
+      }
+      bgmUnlocked = true;
+      return Promise.resolve(true);
+    } catch {
+      return Promise.resolve(false);
     }
   }
 
   function unlockBgm() {
-    if (bgmUnlocked) return;
-    bgmUnlocked = true;
-    syncBgmPlayback();
+    if (bgmMuted || jukeboxPlaying) return Promise.resolve(false);
+    if (bgmUnlocked && !bgm.paused) return Promise.resolve(true);
+    return syncBgmPlayback();
   }
 
   function toggleBgm() {
     bgmMuted = !bgmMuted;
     try { localStorage.setItem(BGM_STORAGE_KEY, bgmMuted ? '1' : '0'); } catch {}
-    bgmUnlocked = true;
     syncBgmPlayback();
     return bgmMuted;
   }
@@ -503,6 +515,7 @@ export function createActivities(scene, worldData) {
     unlockBgm,
     toggleBgm,
     isBgmMuted: () => bgmMuted,
+    isBgmPlaying: () => !bgm.paused,
     update,
     getRaceState: () => ({
       active: race.active,

@@ -464,11 +464,20 @@ async function boot() {
     triggerAction();
   });
 
-  // Unlock BGM cleanly on first user interaction
-  const unlockOnce = () => activities.unlockBgm();
-  window.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
-  window.addEventListener('keydown', unlockOnce, { once: true });
-  window.addEventListener('touchstart', unlockOnce, { once: true, passive: true });
+  // Resilient BGM unlock: try immediately at boot AND retry on click/touchend/pointerup/keydown until playback actually starts!
+  const unlockEvents = ['click', 'touchend', 'pointerup', 'keydown'];
+  const tryUnlockBgm = () => {
+    activities.unlockBgm().then((started) => {
+      if (started) {
+        unlockEvents.forEach((ev) => window.removeEventListener(ev, tryUnlockBgm, true));
+      }
+    });
+  };
+  unlockEvents.forEach((ev) => window.addEventListener(ev, tryUnlockBgm, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) activities.unlockBgm();
+  });
+  tryUnlockBgm();
 
   // Keyboard controls (ALL interactions unified on E key, M toggles BGM!)
   const keys = new Set();
@@ -654,6 +663,7 @@ async function boot() {
     getPlayer: () => ({ x: player.x, y: player.y, z: player.z, country: profile.country, prop: player.prop, riding: player.riding?.id || null }),
     getState: () => ({
       bgmMuted: activities.isBgmMuted(),
+      bgmPlaying: activities.isBgmPlaying(),
       npcCount: npcs.length,
       shopCount: worldData.SHOPS.length,
       inside: worldData.isInsideShop(player.x, player.z)?.id || null,
@@ -661,6 +671,11 @@ async function boot() {
       peerCount: network.getPeerCount(),
       race: activities.getRaceState()
     }),
+    setCountry: (code) => {
+      profile.country = code;
+      playerBall.setCountry(code);
+      ui.setCountryUI(code);
+    },
     boardVehicle: (id) => {
       const v = vehicles.list.find((c) => c.id === id);
       if (!v) return false;
