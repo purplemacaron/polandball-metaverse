@@ -1207,7 +1207,7 @@ export function createUI({
   memoryModal.addEventListener('click', (e) => { if (e.target === memoryModal) memoryModal.classList.add('hidden'); });
 
 
-  // --- Modal 7: Real-Time Multiplayer 폴치마인드 (PolchMind) ---
+  // --- Modal 7: Real-Time Multiplayer 폴치마인드 (3 Tables · Join/Spectate · 120+ Words · Host Invite Toast) ---
   const cmModal = document.getElementById('cm-modal');
   const cmCanvas = document.getElementById('cm-canvas');
   const cmCtx = cmCanvas?.getContext('2d');
@@ -1215,42 +1215,82 @@ export function createUI({
   const cmTimerBadge = document.getElementById('cm-timer-badge');
   const cmDrawerBadge = document.getElementById('cm-drawer-badge');
   const cmStartBtn = document.getElementById('cm-start-btn');
+  const cmModeBtn = document.getElementById('cm-mode-btn');
+  const cmTableTabs = document.getElementById('cm-table-tabs');
+  const cmCatTabs = document.getElementById('cm-cat-tabs');
   const cmDrawTools = document.getElementById('cm-draw-tools');
   const cmBrushBtn = document.getElementById('cm-brush-btn');
   const cmEraserBtn = document.getElementById('cm-eraser-btn');
+  const cmRerollBtn = document.getElementById('cm-reroll-btn');
   const cmColorsEl = document.getElementById('cm-colors');
   const cmSizeEl = document.getElementById('cm-size');
   const cmClearBtn = document.getElementById('cm-clear-btn');
   const cmBanner = document.getElementById('cm-banner');
+  const cmGuessLog = document.getElementById('cm-guess-log');
   const cmGuessWrap = document.getElementById('cm-guess-wrap');
   const cmGuessInput = document.getElementById('cm-guess-input');
   const cmGuessSend = document.getElementById('cm-guess-send');
   const cmScoresEl = document.getElementById('cm-scores');
 
-  const CM_WORDS = [
-    '폴란드', '스위스', '대한민국', '미국', '영국', '프랑스', '독일', '일본', '이탈리아', '캐나다',
-    '브라질', '우주선', '뚫어뻥', '바게트', '실크헷', '선글라스', '에펠탑', '피라미드', '축구공', '열기구',
-    '피아노', '분수', '꽃시계', '커피', '치즈', '고양이', '강아지', '사과', '피자', '눈사람',
-    '무지개', '비행기', '자동차', '우산', '기타', '왕관', '별', '달', '태양', '나무',
-    '물고기', '펭귄', '공룡', '로봇', '케이크'
-  ];
+  // Host Invite Notification Banner (Join / Spectate!)
+  const cmInviteToast = document.getElementById('cm-invite-toast');
+  const cmInviteFlag = document.getElementById('cm-invite-flag');
+  const cmInviteText = document.getElementById('cm-invite-text');
+  const cmInviteJoin = document.getElementById('cm-invite-join');
+  const cmInviteWatch = document.getElementById('cm-invite-watch');
+  const cmInviteClose = document.getElementById('cm-invite-close');
+  let cmInviteTableId = '1';
+  let cmInviteTimer = null;
+  let cmNotifiedRounds = new Set();
+
+  const CM_WORDS_BY_CAT = {
+    '컨트리볼': [
+      '폴란드', '스위스', '대한민국', '미국', '영국', '프랑스', '독일', '일본', '이탈리아', '캐나다',
+      '브라질', '스페인', '스웨덴', '우크라이나', '체코', '유엔', '이스라엘', '네팔', '카자흐스탄', '시랜드',
+      '우주선', '뚫어뻥', '실크헷', '단안경', '선글라스', '베레모', '바게트', '역국기', '태극기', '올리브가지',
+      '제네바', '알프스', '레만호수', '꽃시계', '세계지도'
+    ],
+    '세계': [
+      '에펠탑', '피라미드', '자유의여신상', '콜로세움', '만리장성', '타지마할', '후지산', '몽블랑', '빅벤', '오페라하우스',
+      '북극', '남극', '사막', '화산', '섬', '다리', '성', '등대', '분수', '열기구',
+      '비행기', '기차', '잠수함', '요트', '나침반', '지구본', '여권', '지도', '깃발', '트로피',
+      '올림픽', '월드컵', '축구장', '미술관', '시계탑'
+    ],
+    '일상': [
+      '축구공', '피아노', '기타', '드럼', '마이크', '커피', '치즈', '피자', '햄버거', '초밥',
+      '김치', '라면', '케이크', '아이스크림', '사과', '바나나', '수박', '딸기', '고양이', '강아지',
+      '펭귄', '공룡', '고래', '물고기', '나비', '부엉이', '눈사람', '무지개', '번개', '우산',
+      '자동차', '자전거', '로봇', '유령', '왕관', '다이아몬드', '별', '달', '태양', '선인장',
+      '책', '안경', '카메라', '컴퓨터', '낚싯대'
+    ]
+  };
+  const ALL_CM_WORDS = [...CM_WORDS_BY_CAT['컨트리볼'], ...CM_WORDS_BY_CAT['세계'], ...CM_WORDS_BY_CAT['일상']];
+
   const CHOSUNG = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
-  function getChosungHint(word) {
-    return Array.from(word || '').map((ch) => {
+  function getChosungHint(word, onlyFirst = false) {
+    return Array.from(word || '').map((ch, idx) => {
+      if (onlyFirst && idx > 0) return '◯';
       const code = ch.charCodeAt(0) - 0xac00;
       if (code >= 0 && code <= 11171) return CHOSUNG[Math.floor(code / 588)];
       return ch;
     }).join(' ');
   }
 
-  let cmState = {
-    roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL',
-    word: '', startedAt: 0, durationMs: 60000, ops: [], scores: {}, winner: null
-  };
+  function makeEmptyTable(tid) {
+    return {
+      tableId: tid, roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL',
+      category: '전체', word: '', startedAt: 0, durationMs: 60000, ops: [], guesses: [], winner: null
+    };
+  }
+
+  let cmTables = { '1': makeEmptyTable('1'), '2': makeEmptyTable('2'), '3': makeEmptyTable('3') };
+  let cmScores = {};
+  let cmActiveTable = '1';
+  let cmCategory = '전체';
+  let cmSpectating = false;
   let cmBrushCol = '#18181b';
   let cmTool = 'stroke';
   let cmDrawing = false, cmLX = 0, cmLY = 0;
-  let cmSeenOps = new Set();
 
   function clearCmCanvas() {
     if (!cmCtx) return;
@@ -1259,25 +1299,70 @@ export function createUI({
   }
   clearCmCanvas();
 
-  function drawCmOp(op) {
-    if (!cmCtx || !op) return;
-    if (op.t === 'clear') {
-      clearCmCanvas();
-      return;
-    }
-    cmCtx.save();
-    cmCtx.strokeStyle = op.t === 'erase' ? '#faf7f0' : (op.col || '#18181b');
-    cmCtx.lineWidth = Math.max(2, Math.min(36, Number(op.sz) || 7));
-    cmCtx.lineCap = 'round';
-    cmCtx.lineJoin = 'round';
-    cmCtx.beginPath();
-    cmCtx.moveTo(Number(op.x0) || 0, Number(op.y0) || 0);
-    cmCtx.lineTo(Number(op.x1) || 0, Number(op.y1) || 0);
-    cmCtx.stroke();
-    cmCtx.restore();
+  function mirrorCmToHallScreen() {
+    if (!worldData?.pmScreenCanvas || !worldData?.pmScreenTex || !cmCanvas) return;
+    const sc = worldData.pmScreenCanvas.getContext('2d');
+    sc.clearRect(0, 0, 560, 380);
+    sc.drawImage(cmCanvas, 0, 0, 560, 380);
+    worldData.pmScreenTex.needsUpdate = true;
   }
 
-  ['#18181b', '#d52b1e', '#2563eb', '#facc15', '#16a34a', '#f97316', '#a855f7', '#faf7f0'].forEach((col, i) => {
+  function drawCmOpOnCtx(ctx, op) {
+    if (!ctx || !op) return;
+    if (op.t === 'clear') {
+      ctx.fillStyle = '#faf7f0';
+      ctx.fillRect(0, 0, 560, 380);
+      return;
+    }
+    ctx.save();
+    ctx.strokeStyle = op.t === 'erase' ? '#faf7f0' : (op.col || '#18181b');
+    ctx.lineWidth = Math.max(2, Math.min(36, Number(op.sz) || 7));
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(Number(op.x0) || 0, Number(op.y0) || 0);
+    ctx.lineTo(Number(op.x1) || 0, Number(op.y1) || 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function redrawActiveTableCanvas() {
+    clearCmCanvas();
+    const t = cmTables[cmActiveTable] || makeEmptyTable(cmActiveTable);
+    if (Array.isArray(t.ops)) {
+      for (const op of t.ops) drawCmOpOnCtx(cmCtx, op);
+    }
+    mirrorCmToHallScreen();
+  }
+
+  function showCmInviteBanner(tid, drawerNick, drawerCountry, roundId) {
+    if (!cmInviteToast || !roundId || cmNotifiedRounds.has(roundId)) return;
+    cmNotifiedRounds.add(roundId);
+    cmInviteTableId = tid;
+    if (cmInviteFlag) cmInviteFlag.innerHTML = makeMiniFlagSVG(drawerCountry || 'PL');
+    if (cmInviteText) cmInviteText.textContent = `${drawerNick} · 폴치마인드 ${tid}번 개최!`;
+    cmInviteToast.classList.remove('hidden');
+    onSound?.(659.25, 0.14);
+    if (cmInviteTimer) clearTimeout(cmInviteTimer);
+    cmInviteTimer = setTimeout(() => cmInviteToast.classList.add('hidden'), 14000);
+  }
+
+  cmInviteJoin?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cmInviteToast?.classList.add('hidden');
+    openCatchmindModal(cmInviteTableId, false);
+  });
+  cmInviteWatch?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cmInviteToast?.classList.add('hidden');
+    openCatchmindModal(cmInviteTableId, true);
+  });
+  cmInviteClose?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cmInviteToast?.classList.add('hidden');
+  });
+
+  ['#18181b', '#d52b1e', '#2563eb', '#facc15', '#16a34a', '#f97316', '#a855f7', '#06b6d4', '#ec4899', '#faf7f0'].forEach((col, i) => {
     const sw = document.createElement('button');
     sw.type = 'button';
     sw.className = 'doodle-swatch' + (i === 0 ? ' active' : '');
@@ -1303,93 +1388,147 @@ export function createUI({
     cmBrushBtn?.classList.remove('active');
   });
 
+  cmTableTabs?.querySelectorAll('[data-table]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      cmActiveTable = btn.dataset.table || '1';
+      redrawActiveTableCanvas();
+      renderCmUI();
+    });
+  });
+
+  cmCatTabs?.querySelectorAll('[data-cat]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      cmCategory = btn.dataset.cat || '전체';
+      cmCatTabs.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  cmModeBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cmSpectating = !cmSpectating;
+    renderCmUI();
+  });
+
   function renderCmUI() {
-    const isDrawer = Boolean(cmState.roundId && cmState.drawerId === profile.id);
-    const elapsed = cmState.startedAt ? Date.now() - cmState.startedAt : 0;
-    const remSec = cmState.roundId && !cmState.winner
-      ? Math.max(0, Math.ceil((cmState.durationMs - elapsed) / 1000))
-      : 0;
-    const timeUp = Boolean(cmState.roundId && !cmState.winner && remSec <= 0);
+    const t = cmTables[cmActiveTable] || makeEmptyTable(cmActiveTable);
+    const isDrawer = Boolean(t.roundId && t.drawerId === profile.id);
+    const elapsed = t.startedAt ? Date.now() - t.startedAt : 0;
+    const remSec = t.roundId && !t.winner ? Math.max(0, Math.ceil((t.durationMs - elapsed) / 1000)) : 0;
+    const timeUp = Boolean(t.roundId && !t.winner && remSec <= 0);
 
-    if (cmTimerBadge) cmTimerBadge.textContent = cmState.roundId ? `${remSec}s` : '대기';
-    if (cmDrawerBadge) cmDrawerBadge.textContent = cmState.drawerNick ? `출제: ${cmState.drawerNick}` : '';
+    cmTableTabs?.querySelectorAll('[data-table]').forEach((btn) => {
+      const tid = btn.dataset.table;
+      btn.classList.toggle('active', tid === cmActiveTable);
+      const tb = cmTables[tid];
+      const activeNow = Boolean(tb?.roundId && !tb.winner && (Date.now() - (tb.startedAt || 0) < (tb.durationMs || 60000)));
+      const dot = btn.querySelector(`[data-dot="${tid}"]`);
+      dot?.classList.toggle('hidden', !activeNow);
+    });
 
-    if (!cmState.roundId) {
-      if (cmWordDisplay) cmWordDisplay.textContent = '폴치마인드';
+    if (cmModeBtn) {
+      cmModeBtn.classList.toggle('hidden', isDrawer);
+      cmModeBtn.textContent = cmSpectating ? '관전 중' : '참가 중';
+      cmModeBtn.classList.toggle('accent-btn', !cmSpectating);
+    }
+
+    if (cmTimerBadge) cmTimerBadge.textContent = t.roundId ? `${remSec}s` : '대기';
+    if (cmDrawerBadge) cmDrawerBadge.textContent = t.drawerNick ? `${t.drawerNick} (${t.category || '전체'})` : '';
+
+    if (!t.roundId) {
+      if (cmWordDisplay) cmWordDisplay.textContent = `폴치마인드 ${cmActiveTable}번`;
       cmDrawTools?.classList.add('hidden');
       cmGuessWrap?.classList.add('hidden');
       if (cmBanner) {
-        cmBanner.textContent = '출제 버튼을 눌러 폴치마인드를 시작하세요!';
+        cmBanner.textContent = `개최 버튼을 눌러 ${cmActiveTable}번 테이블 폴치마인드를 시작하세요!`;
         cmBanner.classList.remove('hidden');
       }
-    } else if (cmState.winner) {
-      if (cmWordDisplay) cmWordDisplay.textContent = `정답: ${cmState.winner.word || cmState.word}`;
+    } else if (t.winner) {
+      if (cmWordDisplay) cmWordDisplay.textContent = `정답: ${t.winner.word || t.word}`;
       cmDrawTools?.classList.add('hidden');
       cmGuessWrap?.classList.add('hidden');
       if (cmBanner) {
-        cmBanner.textContent = `🎉 ${cmState.winner.nick} 정답! (${cmState.winner.word || cmState.word})`;
+        cmBanner.textContent = `🎉 ${t.winner.nick} 정답! (${t.winner.word || t.word})`;
         cmBanner.classList.remove('hidden');
       }
     } else if (timeUp) {
-      if (cmWordDisplay) cmWordDisplay.textContent = `시간 종료 · ${cmState.word}`;
+      if (cmWordDisplay) cmWordDisplay.textContent = `시간 종료 · ${t.word}`;
       cmDrawTools?.classList.add('hidden');
       cmGuessWrap?.classList.add('hidden');
       if (cmBanner) {
-        cmBanner.textContent = `⏰ 시간 종료! 정답은 "${cmState.word}"`;
+        cmBanner.textContent = `⏰ 시간 종료! 정답은 "${t.word}"`;
         cmBanner.classList.remove('hidden');
       }
     } else {
       cmBanner?.classList.add('hidden');
       if (isDrawer) {
-        if (cmWordDisplay) cmWordDisplay.textContent = `제시어: ${cmState.word}`;
+        if (cmWordDisplay) cmWordDisplay.textContent = `제시어: ${t.word}`;
         cmDrawTools?.classList.remove('hidden');
         cmGuessWrap?.classList.add('hidden');
       } else {
-        const showHint = remSec <= 30;
-        const masked = showHint ? getChosungHint(cmState.word) : '◯ '.repeat(Math.max(1, cmState.word.length)).trim();
-        if (cmWordDisplay) cmWordDisplay.textContent = masked;
+        const masked = remSec <= 20
+          ? getChosungHint(t.word, false)
+          : remSec <= 35
+            ? getChosungHint(t.word, true)
+            : '◯ '.repeat(Math.max(1, t.word.length)).trim();
+        if (cmWordDisplay) cmWordDisplay.textContent = cmSpectating ? `관전 · ${masked}` : masked;
         cmDrawTools?.classList.add('hidden');
-        cmGuessWrap?.classList.remove('hidden');
+        cmGuessWrap?.classList.toggle('hidden', cmSpectating);
       }
     }
 
+    if (cmGuessLog) {
+      const gs = (t.guesses || []).slice(-6);
+      cmGuessLog.innerHTML = gs.map((g) => `<span class="cm-guess-chip"><strong>${g.nick}</strong>${g.text}</span>`).join('');
+    }
+
     if (cmScoresEl) {
-      const entries = Object.entries(cmState.scores || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const entries = Object.entries(cmScores || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
       cmScoresEl.innerHTML = entries.map(([nick, sc]) => `<span class="cm-score-chip">${nick} ${sc}점</span>`).join('');
     }
   }
 
   setInterval(() => {
-    if (cmModal && !cmModal.classList.contains('hidden') && cmState.roundId && !cmState.winner) {
-      renderCmUI();
-    }
+    if (cmModal && !cmModal.classList.contains('hidden')) renderCmUI();
   }, 1000);
 
+  function pickCmWord() {
+    const pool = CM_WORDS_BY_CAT[cmCategory] || ALL_CM_WORDS;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
   function startCatchmindRound() {
-    const word = CM_WORDS[Math.floor(Math.random() * CM_WORDS.length)];
-    const roundId = `cm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
-    cmSeenOps.clear();
-    cmState = {
-      ...cmState,
+    const word = pickCmWord();
+    const roundId = `cm_${cmActiveTable}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    cmSpectating = false;
+    cmNotifiedRounds.add(roundId);
+    cmTables[cmActiveTable] = {
+      tableId: cmActiveTable,
       roundId,
       drawerId: profile.id,
       drawerNick: profile.nick,
       drawerCountry: profile.country,
+      category: cmCategory,
       word,
       startedAt: Date.now(),
       durationMs: 60000,
       ops: [],
+      guesses: [],
       winner: null
     };
     clearCmCanvas();
+    mirrorCmToHallScreen();
     renderCmUI();
     onSound?.(587.33, 0.14);
     onCatchmindOp?.({
       type: 'cm',
       action: 'start',
+      tableId: cmActiveTable,
       roundId,
       drawerNick: profile.nick,
       drawerCountry: profile.country,
+      category: cmCategory,
       word
     });
   }
@@ -1397,6 +1536,11 @@ export function createUI({
   cmStartBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     startCatchmindRound();
+  });
+  cmRerollBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const t = cmTables[cmActiveTable];
+    if (t && t.drawerId === profile.id) startCatchmindRound();
   });
 
   function getCmCoords(e) {
@@ -1408,7 +1552,8 @@ export function createUI({
   }
 
   cmCanvas?.addEventListener('pointerdown', (e) => {
-    if (!cmState.roundId || cmState.drawerId !== profile.id || cmState.winner) return;
+    const t = cmTables[cmActiveTable];
+    if (!t?.roundId || t.drawerId !== profile.id || t.winner) return;
     cmDrawing = true;
     [cmLX, cmLY] = getCmCoords(e);
     cmCanvas.setPointerCapture(e.pointerId);
@@ -1422,11 +1567,14 @@ export function createUI({
       col: cmBrushCol,
       sz
     };
-    drawCmOp(op);
-    onCatchmindOp?.({ type: 'cm', action: cmTool, roundId: cmState.roundId, ...op });
+    t.ops.push(op);
+    drawCmOpOnCtx(cmCtx, op);
+    mirrorCmToHallScreen();
+    onCatchmindOp?.({ type: 'cm', action: cmTool, tableId: cmActiveTable, roundId: t.roundId, ...op });
   });
   cmCanvas?.addEventListener('pointermove', (e) => {
-    if (!cmDrawing || cmState.drawerId !== profile.id || cmState.winner) return;
+    const t = cmTables[cmActiveTable];
+    if (!cmDrawing || !t || t.drawerId !== profile.id || t.winner) return;
     const [nx, ny] = getCmCoords(e);
     if (Math.hypot(nx - cmLX, ny - cmLY) < 1.5) return;
     const sz = Number(cmSizeEl?.value) || 7;
@@ -1440,33 +1588,41 @@ export function createUI({
       sz
     };
     cmLX = nx; cmLY = ny;
-    drawCmOp(op);
-    onCatchmindOp?.({ type: 'cm', action: cmTool, roundId: cmState.roundId, ...op });
+    t.ops.push(op);
+    drawCmOpOnCtx(cmCtx, op);
+    mirrorCmToHallScreen();
+    onCatchmindOp?.({ type: 'cm', action: cmTool, tableId: cmActiveTable, roundId: t.roundId, ...op });
   });
   cmCanvas?.addEventListener('pointerup', () => { cmDrawing = false; });
   cmCanvas?.addEventListener('pointercancel', () => { cmDrawing = false; });
   cmClearBtn?.addEventListener('click', () => {
-    if (!cmState.roundId || cmState.drawerId !== profile.id || cmState.winner) return;
+    const t = cmTables[cmActiveTable];
+    if (!t?.roundId || t.drawerId !== profile.id || t.winner) return;
+    t.ops = [{ t: 'clear' }];
     clearCmCanvas();
-    onCatchmindOp?.({ type: 'cm', action: 'clear', roundId: cmState.roundId });
+    mirrorCmToHallScreen();
+    onCatchmindOp?.({ type: 'cm', action: 'clear', tableId: cmActiveTable, roundId: t.roundId });
   });
 
   function submitCmGuess() {
-    if (!cmGuessInput || !cmState.roundId || cmState.winner || cmState.drawerId === profile.id) return;
+    const t = cmTables[cmActiveTable];
+    if (!cmGuessInput || !t?.roundId || t.winner || t.drawerId === profile.id || cmSpectating) return;
     const guess = cmGuessInput.value.trim();
     cmGuessInput.value = '';
     if (!guess) return;
-    if (guess.toLowerCase() === (cmState.word || '').trim().toLowerCase()) {
-      cmState.winner = { nick: profile.nick, word: cmState.word, ts: Date.now() };
-      cmState.scores = { ...(cmState.scores || {}), [profile.nick]: ((cmState.scores || {})[profile.nick] || 0) + 10 };
+    if (guess.toLowerCase() === (t.word || '').trim().toLowerCase()) {
+      t.winner = { nick: profile.nick, word: t.word, ts: Date.now() };
+      cmScores[profile.nick] = (cmScores[profile.nick] || 0) + 10;
       renderCmUI();
       onSound?.(783.99, 0.22);
       setTimeout(() => onSound?.(1046.5, 0.30), 110);
-      showToast(`🎉 폴치마인드 정답! (${cmState.word})`);
-      onCatchmindOp?.({ type: 'cm', action: 'win', roundId: cmState.roundId, winnerNick: profile.nick, word: cmState.word });
+      showToast(`🎉 폴치마인드 정답! (${t.word})`);
+      onCatchmindOp?.({ type: 'cm', action: 'win', tableId: cmActiveTable, roundId: t.roundId, winnerNick: profile.nick, word: t.word });
     } else {
-      showToast(`❌ "${guess}" — 오답!`, 1200);
-      onSound?.(220, 0.14);
+      t.guesses = [...(t.guesses || []), { nick: profile.nick, text: guess }].slice(-18);
+      renderCmUI();
+      onSound?.(220, 0.12);
+      onCatchmindOp?.({ type: 'cm', action: 'guess', tableId: cmActiveTable, roundId: t.roundId, nick: profile.nick, text: guess });
     }
   }
   cmGuessSend?.addEventListener('click', (e) => { e.stopPropagation(); submitCmGuess(); });
@@ -1479,71 +1635,93 @@ export function createUI({
 
   function applyRemoteCatchmindOp(op) {
     if (!op) return;
+    const tid = ['1', '2', '3'].includes(String(op.tableId)) ? String(op.tableId) : '1';
+    if (!cmTables[tid]) cmTables[tid] = makeEmptyTable(tid);
+    const t = cmTables[tid];
     if (op.action === 'start') {
-      cmSeenOps.clear();
-      cmState = {
-        ...cmState,
+      cmTables[tid] = {
+        tableId: tid,
         roundId: op.roundId || '',
         drawerId: op.senderId || '',
         drawerNick: op.drawerNick || '플레이어',
         drawerCountry: op.drawerCountry || 'PL',
+        category: op.category || '전체',
         word: op.word || '',
         startedAt: Date.now(),
         durationMs: 60000,
         ops: [],
+        guesses: [],
         winner: null
       };
-      clearCmCanvas();
+      if (tid === cmActiveTable) redrawActiveTableCanvas();
       renderCmUI();
+      if (op.senderId !== profile.id) {
+        showCmInviteBanner(tid, op.drawerNick || '플레이어', op.drawerCountry || 'PL', op.roundId);
+      }
     } else if (op.action === 'stroke' || op.action === 'erase' || op.action === 'clear') {
-      if (op.roundId && cmState.roundId && op.roundId !== cmState.roundId) return;
-      if (op.opId && cmSeenOps.has(op.opId)) return;
-      if (op.opId) cmSeenOps.add(op.opId);
-      drawCmOp({ t: op.action, x0: op.x0, y0: op.y0, x1: op.x1, y1: op.y1, col: op.col, sz: op.sz });
+      if (op.roundId && t.roundId && op.roundId !== t.roundId) return;
+      const drawOp = op.action === 'clear'
+        ? { t: 'clear', opId: op.opId }
+        : { t: op.action, opId: op.opId, x0: op.x0, y0: op.y0, x1: op.x1, y1: op.y1, col: op.col, sz: op.sz };
+      if (op.action === 'clear') t.ops = [drawOp];
+      else t.ops.push(drawOp);
+      if (tid === cmActiveTable) {
+        drawCmOpOnCtx(cmCtx, drawOp);
+        mirrorCmToHallScreen();
+      }
+    } else if (op.action === 'guess') {
+      if (op.roundId && t.roundId && op.roundId !== t.roundId) return;
+      t.guesses = [...(t.guesses || []), { nick: op.nick || '플레이어', text: op.text || '' }].slice(-18);
+      if (tid === cmActiveTable) renderCmUI();
     } else if (op.action === 'win') {
-      if (op.roundId && cmState.roundId && op.roundId !== cmState.roundId) return;
-      if (!cmState.winner) {
+      if (op.roundId && t.roundId && op.roundId !== t.roundId) return;
+      if (!t.winner) {
         const wNick = op.winnerNick || '플레이어';
-        cmState.winner = { nick: wNick, word: op.word || cmState.word, ts: Date.now() };
-        cmState.scores = { ...(cmState.scores || {}), [wNick]: ((cmState.scores || {})[wNick] || 0) + 10 };
-        renderCmUI();
-        onSound?.(783.99, 0.20);
+        t.winner = { nick: wNick, word: op.word || t.word, ts: Date.now() };
+        cmScores[wNick] = (cmScores[wNick] || 0) + 10;
+        if (tid === cmActiveTable) {
+          renderCmUI();
+          onSound?.(783.99, 0.20);
+        }
       }
     }
   }
 
   function applyRemoteCatchmindSnapshot(snap) {
     if (!snap || typeof snap !== 'object') return;
-    const roundChanged = snap.roundId && snap.roundId !== cmState.roundId;
-    if (roundChanged) {
-      cmSeenOps.clear();
-      clearCmCanvas();
-    }
-    cmState = {
-      ...cmState,
-      ...snap,
-      scores: snap.scores || cmState.scores || {}
-    };
-    if (Array.isArray(snap.ops)) {
-      for (const op of snap.ops) {
-        if (!op) continue;
-        if (op.opId && cmSeenOps.has(op.opId)) continue;
-        if (op.opId) cmSeenOps.add(op.opId);
-        drawCmOp(op);
+    if (snap.scores && typeof snap.scores === 'object') cmScores = { ...snap.scores };
+    const srcTables = snap.tables || (snap.roundId ? { '1': snap } : {});
+    let activeChanged = false;
+    for (const tid of ['1', '2', '3']) {
+      const st = srcTables[tid];
+      if (!st) continue;
+      const prev = cmTables[tid];
+      const isNewRound = Boolean(st.roundId && st.roundId !== prev?.roundId);
+      const opsGrew = Array.isArray(st.ops) && st.ops.length !== (prev?.ops?.length || 0);
+      cmTables[tid] = { ...makeEmptyTable(tid), ...st, tableId: tid };
+      if (tid === cmActiveTable && (isNewRound || opsGrew)) activeChanged = true;
+      if (isNewRound && st.drawerId && st.drawerId !== profile.id && !st.winner && (Date.now() - (st.startedAt || 0) < 55000)) {
+        showCmInviteBanner(tid, st.drawerNick || '플레이어', st.drawerCountry || 'PL', st.roundId);
       }
     }
+    if (activeChanged) redrawActiveTableCanvas();
     renderCmUI();
   }
 
-  function openCatchmindModal() {
+  function openCatchmindModal(tableId = null, spectate = false) {
     closeHub();
     closeNpcDialogue();
+    if (tableId && ['1', '2', '3'].includes(String(tableId))) {
+      cmActiveTable = String(tableId);
+    }
+    cmSpectating = Boolean(spectate);
+    redrawActiveTableCanvas();
     renderCmUI();
     cmModal?.classList.remove('hidden');
   }
   document.getElementById('btn-open-cm')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    openCatchmindModal();
+    openCatchmindModal(cmActiveTable, false);
   });
   document.getElementById('cm-close')?.addEventListener('click', () => cmModal?.classList.add('hidden'));
   cmModal?.addEventListener('click', (e) => { if (e.target === cmModal) cmModal.classList.add('hidden'); });

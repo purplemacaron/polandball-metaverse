@@ -95,7 +95,8 @@ export const CITY_PATHS = [
   { x0: -52.5, z0: 22.8, x1: -43.5, z1: 33.8 },    // Bourg-de-Four Cafe terrace
   { x0: 39.0, z0: 22.8, x1: 56.5, z1: 33.8 },      // Geneva Coach House apron
   { x0: -4.6, z0: 16.8, x1: 4.6, z1: 55.5 },       // Central Pont du Mont-Blanc walk
-  { x0: -11.5, z0: 63.0, x1: 11.5, z1: 78.5 }      // Lake Geneva Overlook Gazebo terrace
+  { x0: -11.5, z0: 63.0, x1: 11.5, z1: 78.5 },     // Lake Geneva Overlook Gazebo terrace
+  { x0: 11.5, z0: 26.0, x1: 20.5, z1: 35.6 }       // PolchMind Hall forecourt
 ];
 
 // 7 Authentic Geneva-Motif 2-Story European Buildings (100% Enterable Ground Floor!)
@@ -169,6 +170,16 @@ export const SHOPS = [
     spawnOut: [48, 30.0],
     roofCol: 0x8e3a3c, roofHex: '#8e3a3c', wallCol: 0xede6da, shutterCol: 0x3b404c,
     style: 'coachhouse'
+  },
+  {
+    id: 'polchmind',
+    name: '폴치마인드 홀',
+    cx: 16.0, cz: 41.0, w: 15, d: 12,
+    x0: 8.5, z0: 35.0, x1: 23.5, z1: 47.0,
+    doorSide: 'north', doorW: 5.0, door: [16.0, 35.0],
+    spawnOut: [16.0, 31.6],
+    roofCol: 0xb8372e, roofHex: '#b8372e', wallCol: 0xf9f1e4, shutterCol: 0x2b4b6f,
+    style: 'mansard'
   }
 ];
 
@@ -182,7 +193,7 @@ export const TREE_COORDS = [
   { x:  65.0, z: -20.0 }, { x:  65.0, z: 16.0 },
   { x: -24.0, z: -12.0 }, { x: -24.0, z: 10.0 },
   { x:  24.0, z: -12.0 }, { x:  24.0, z: 10.0 },
-  { x: -24.0, z:  47.5 }, { x:  18.0, z: 42.0 },
+  { x: -24.0, z:  47.5 }, { x:  25.5, z: 49.0 },
   { x: -22.0, z:  67.5 }, { x:  22.0, z: 67.5 },
   { x: -42.0, z:  72.0 }, { x:  44.0, z: 69.0 },
   { x: -14.0, z:  81.5 }, { x:  14.0, z: 81.5 }
@@ -278,6 +289,12 @@ function buildWaypointGraph() {
   const gDoor = add('garage_door', 48.0, 33.5);
   const gMid  = add('garage_mid',  48.0, 39.0);
   link(rS_E, gDoor); link(gDoor, gMid);
+
+  // 8. PolchMind Hall
+  const pmRoad = add('road_pm',    16.0, 26.0);
+  const pmDoor = add('pm_door',    16.0, 35.0);
+  const pmMid  = add('pm_mid',     16.0, 41.0);
+  link(rS, pmRoad); link(pmRoad, rSE); link(pmRoad, pmDoor); link(pmDoor, pmMid);
 
   // Continuous South Promenade, Triple Arch Bridges & Lake Geneva Overlook
   const sWalk  = add('south_walk',   0.0, 40.0);
@@ -554,7 +571,7 @@ export function buildWorld(scene) {
     }
     // Exclude SW Mini Soccer Pitch, East Trampoline, Flower Clock, Fishing Pier & Hot-Air Balloon
     if (fx > -25.5 && fx < -6.5 && fz > 33.5 && fz < 48.0) return false;
-    if (Math.hypot(fx - 18.0, fz - 41.0) < 6.0) return false;
+    if (Math.hypot(fx - 16.0, fz - 68.5) < 6.0) return false;
     if (Math.hypot(fx - (-16.0), fz - 67.5) < 5.8) return false;
     if (Math.hypot(fx - 18.0, fz - (-34.0)) < 6.0) return false;
     return true;
@@ -1025,7 +1042,7 @@ export function buildWorld(scene) {
   });
 
   // --- NEW CONTENT 2: Alpine Trampoline Pad (알프스 점핑 트램펄린) on East Lawn ---
-  const TRAMPOLINE_POS = { x: 18.0, z: 41.0, r: 3.1 };
+  const TRAMPOLINE_POS = { x: 16.0, z: 68.5, r: 3.1 };
   const trampGrp = new THREE.Group();
   trampGrp.position.set(TRAMPOLINE_POS.x, 0.04, TRAMPOLINE_POS.z);
   const trampRim = new THREE.Mesh(
@@ -2141,6 +2158,92 @@ export function buildWorld(scene) {
     r: 4.6
   });
 
+  // =========================================================================
+  // BUILDING 8: 폴치마인드 홀 (PolchMind Hall — 3 Simultaneous Tables + Live Screen!)
+  // =========================================================================
+  const pmCfg = SHOPS[7];
+  const pmGrp = buildEnterableBuilding(pmCfg, 'marble');
+
+  // Giant live PolchMind projection screen on the South back wall
+  const pmScreenCanvas = document.createElement('canvas');
+  pmScreenCanvas.width = 560;
+  pmScreenCanvas.height = 380;
+  const pmSCtx = pmScreenCanvas.getContext('2d');
+  pmSCtx.fillStyle = '#faf7f0';
+  pmSCtx.fillRect(0, 0, 560, 380);
+  pmSCtx.fillStyle = '#d52b1e';
+  pmSCtx.font = '800 54px "Noto Sans KR", sans-serif';
+  pmSCtx.textAlign = 'center';
+  pmSCtx.textBaseline = 'middle';
+  pmSCtx.fillText('폴치마인드 홀', 280, 155);
+  pmSCtx.fillStyle = '#334155';
+  pmSCtx.font = '700 28px "Noto Sans KR", sans-serif';
+  pmSCtx.fillText('1·2·3번 테이블에서 그리기 · 맞히기 · 관전', 280, 232);
+  const pmScreenTex = new THREE.CanvasTexture(pmScreenCanvas);
+  pmScreenTex.colorSpace = THREE.SRGBColorSpace;
+
+  const pmWallFrame = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.4, 0.20), frameMat);
+  pmWallFrame.position.set(0, 2.75, 5.25);
+  pmWallFrame.castShadow = true;
+  pmGrp.add(pmWallFrame);
+  const pmWallScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.4, 4.1),
+    new THREE.MeshBasicMaterial({ map: pmScreenTex })
+  );
+  pmWallScreen.rotation.y = Math.PI;
+  pmWallScreen.position.set(0, 2.75, 5.13);
+  pmGrp.add(pmWallScreen);
+
+  // 3 Dedicated PolchMind Game Tables (Table 1, 2, 3) inside the Hall!
+  const pmTableSpecs = [
+    { tid: '1', lx: -4.4, lz: -0.6, col: 0xd52b1e },
+    { tid: '2', lx:  0.0, lz:  1.2, col: 0x2563eb },
+    { tid: '3', lx:  4.4, lz: -0.6, col: 0x16a34a }
+  ];
+  for (const ts of pmTableSpecs) {
+    const tbl = buildCafeTable();
+    tbl.position.set(ts.lx, 0.14, ts.lz);
+    tbl.scale.set(1.3, 1.0, 1.3);
+    pmGrp.add(tbl);
+    const pad = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.06, 0.85),
+      new THREE.MeshStandardMaterial({ color: 0xfaf7f0, roughness: 0.4 })
+    );
+    pad.position.set(ts.lx, 0.96, ts.lz);
+    pmGrp.add(pad);
+    const rim = new THREE.Mesh(
+      new THREE.BoxGeometry(1.25, 0.04, 0.95),
+      new THREE.MeshStandardMaterial({ color: ts.col, roughness: 0.4 })
+    );
+    rim.position.set(ts.lx, 0.93, ts.lz);
+    pmGrp.add(rim);
+    addCol(pmCfg.cx + ts.lx, pmCfg.cz + ts.lz, 0.95, 0.95);
+    interactions.push({
+      id: `polchmind_table_${ts.tid}`,
+      kind: 'catchmind',
+      tableId: ts.tid,
+      label: `폴치마인드 ${ts.tid}번 테이블 (E)`,
+      icon: 'catchmind',
+      x: pmCfg.cx + ts.lx,
+      z: pmCfg.cz + ts.lz,
+      r: 2.75
+    });
+  }
+
+  // Spectator sofas along East & West walls
+  for (const [sx, ry] of [[-6.2, Math.PI * 0.5], [6.2, -Math.PI * 0.5]]) {
+    const sofa = buildLoungeSofa(0x3a4a63);
+    sofa.position.set(sx, 0.14, 2.5);
+    sofa.rotation.y = ry;
+    pmGrp.add(sofa);
+    addCol(pmCfg.cx + sx, pmCfg.cz + 2.5, 0.7, 1.4);
+  }
+  for (const px of [-6.0, 6.0]) {
+    const pp = buildPottedPlant();
+    pp.position.set(px, 0.14, -4.4);
+    pmGrp.add(pp);
+  }
+
   // --- Unified Stylized Town Trees ---
   TREE_COORDS.forEach((t, i) => {
     const tree = buildStylizedTree('oak', i * 1.7, true);
@@ -2389,6 +2492,8 @@ export function buildWorld(scene) {
     BALLOON_POS,
     balloonGrp,
     updateSoccerScoreboard,
+    pmScreenCanvas,
+    pmScreenTex,
     isInWater(x, z) {
       if (z <= STREAM_Z0 + 0.35 || z >= STREAM_Z1 - 0.35) return false;
       if (Math.abs(x) < 4.5 || Math.abs(x + 32.0) < 4.5 || Math.abs(x - 32.0) < 4.5) return false;
