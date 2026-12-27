@@ -460,7 +460,7 @@ async function boot() {
     } else if (act.kind === 'capitalQuiz') {
       ui.openCapitalQuizModal();
     } else if (act.kind === 'catchmind') {
-      ui.openCatchmindModal(act.tableId || '1', false);
+      ui.openCatchmindModal(false);
     } else if (act.kind === 'flagQuiz') {
       ui.openQuizModal();
     } else if (act.kind === 'memoryGame') {

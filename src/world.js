@@ -2130,86 +2130,116 @@ export function buildWorld(scene) {
   });
 
   // =========================================================================
-  // BUILDING 8: 폴치마인드 홀 (PolchMind Hall — 3 Simultaneous Tables + Live Screen!)
+  // BUILDING 8: 폴치마인드 홀 (PolchMind Studio Hall — Single Grand Stage + Polandball Mascot!)
   // =========================================================================
   const pmCfg = SHOPS[7];
   const pmGrp = buildEnterableBuilding(pmCfg, 'marble');
+
+  // Cozy crimson-and-ivory studio carpet in the center of PolchMind Hall
+  const pmRug = new THREE.Mesh(
+    new THREE.PlaneGeometry(9.4, 6.2),
+    new THREE.MeshStandardMaterial({ color: 0xb8372e, roughness: 0.92 })
+  );
+  pmRug.rotation.x = -Math.PI * 0.5;
+  pmRug.position.set(0, 0.16, 0.4);
+  pmRug.receiveShadow = true;
+  pmGrp.add(pmRug);
+  const pmRugInner = new THREE.Mesh(
+    new THREE.PlaneGeometry(8.5, 5.3),
+    new THREE.MeshStandardMaterial({ color: 0xf6efe3, roughness: 0.90 })
+  );
+  pmRugInner.rotation.x = -Math.PI * 0.5;
+  pmRugInner.position.set(0, 0.165, 0.4);
+  pmGrp.add(pmRugInner);
 
   // Giant live PolchMind projection screen on the South back wall
   const pmScreenCanvas = document.createElement('canvas');
   pmScreenCanvas.width = 560;
   pmScreenCanvas.height = 380;
   const pmSCtx = pmScreenCanvas.getContext('2d');
-  pmSCtx.fillStyle = '#faf7f0';
-  pmSCtx.fillRect(0, 0, 560, 380);
-  pmSCtx.fillStyle = '#d52b1e';
-  pmSCtx.font = '800 54px "Noto Sans KR", sans-serif';
-  pmSCtx.textAlign = 'center';
-  pmSCtx.textBaseline = 'middle';
-  pmSCtx.fillText('폴치마인드 홀', 280, 155);
-  pmSCtx.fillStyle = '#334155';
-  pmSCtx.font = '700 28px "Noto Sans KR", sans-serif';
-  pmSCtx.fillText('1·2·3번 테이블에서 그리기 · 맞히기 · 관전', 280, 232);
+  const drawPmIdleScreen = () => {
+    pmSCtx.fillStyle = '#faf7f0';
+    pmSCtx.fillRect(0, 0, 560, 380);
+    pmSCtx.fillStyle = '#d52b1e';
+    pmSCtx.fillRect(0, 0, 560, 14);
+    pmSCtx.fillStyle = '#1e2430';
+    pmSCtx.font = '800 46px "Noto Sans KR", sans-serif';
+    pmSCtx.textAlign = 'center';
+    pmSCtx.textBaseline = 'middle';
+    pmSCtx.fillText('폴치마인드', 280, 162);
+    pmSCtx.fillStyle = '#64748b';
+    pmSCtx.font = '700 24px "Noto Sans KR", sans-serif';
+    pmSCtx.fillText('현대 · 역사적 국가 그림 퀴즈 (E)', 280, 224);
+  };
+  drawPmIdleScreen();
   const pmScreenTex = new THREE.CanvasTexture(pmScreenCanvas);
   pmScreenTex.colorSpace = THREE.SRGBColorSpace;
 
-  const pmWallFrame = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.4, 0.20), frameMat);
-  pmWallFrame.position.set(0, 2.75, 5.25);
+  const pmWallFrame = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.6, 0.22), frameMat);
+  pmWallFrame.position.set(0, 2.85, 5.25);
   pmWallFrame.castShadow = true;
   pmGrp.add(pmWallFrame);
   const pmWallScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(6.4, 4.1),
+    new THREE.PlaneGeometry(6.8, 4.3),
     new THREE.MeshBasicMaterial({ map: pmScreenTex })
   );
   pmWallScreen.rotation.y = Math.PI;
-  pmWallScreen.position.set(0, 2.75, 5.13);
+  pmWallScreen.position.set(0, 2.85, 5.12);
   pmGrp.add(pmWallScreen);
 
-  // 3 Dedicated PolchMind Game Tables (Table 1, 2, 3) inside the Hall!
-  const pmTableSpecs = [
-    { tid: '1', lx: -4.4, lz: -0.6, col: 0xd52b1e },
-    { tid: '2', lx:  0.0, lz:  1.2, col: 0x2563eb },
-    { tid: '3', lx:  4.4, lz: -0.6, col: 0x16a34a }
-  ];
-  for (const ts of pmTableSpecs) {
-    const tbl = buildCafeTable();
-    tbl.position.set(ts.lx, 0.14, ts.lz);
-    tbl.scale.set(1.3, 1.0, 1.3);
-    pmGrp.add(tbl);
-    const pad = new THREE.Mesh(
-      new THREE.BoxGeometry(1.15, 0.06, 0.85),
-      new THREE.MeshStandardMaterial({ color: 0xfaf7f0, roughness: 0.4 })
+  // Framed hand-drawn Polandball Mascot Posters on East & West gallery walls!
+  const mascotTex = texLoader.load('/art/polandball_mascot.webp');
+  mascotTex.colorSpace = THREE.SRGBColorSpace;
+  for (const [mx, ry] of [[-7.08, Math.PI * 0.5], [7.08, -Math.PI * 0.5]]) {
+    const mf = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.5, 2.5), frameMat);
+    mf.position.set(mx, 2.8, -1.2);
+    pmGrp.add(mf);
+    const mp = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.2, 2.2),
+      new THREE.MeshBasicMaterial({ map: mascotTex, transparent: true })
     );
-    pad.position.set(ts.lx, 0.96, ts.lz);
-    pmGrp.add(pad);
-    const rim = new THREE.Mesh(
-      new THREE.BoxGeometry(1.25, 0.04, 0.95),
-      new THREE.MeshStandardMaterial({ color: ts.col, roughness: 0.4 })
-    );
-    rim.position.set(ts.lx, 0.93, ts.lz);
-    pmGrp.add(rim);
-    addCol(pmCfg.cx + ts.lx, pmCfg.cz + ts.lz, 0.95, 0.95);
-    interactions.push({
-      id: `polchmind_table_${ts.tid}`,
-      kind: 'catchmind',
-      tableId: ts.tid,
-      label: `폴치마인드 ${ts.tid}번 테이블 (E)`,
-      icon: 'catchmind',
-      x: pmCfg.cx + ts.lx,
-      z: pmCfg.cz + ts.lz,
-      r: 2.75
-    });
+    mp.rotation.y = ry;
+    mp.position.set(mx + (mx < 0 ? 0.09 : -0.09), 2.8, -1.2);
+    pmGrp.add(mp);
   }
 
-  // Spectator sofas along East & West walls
-  for (const [sx, ry] of [[-6.2, Math.PI * 0.5], [6.2, -Math.PI * 0.5]]) {
+  // Single Grand Central PolchMind Studio Table (unified 1-room game!)
+  const pmMainTbl = buildCafeTable();
+  pmMainTbl.position.set(0, 0.14, 0.5);
+  pmMainTbl.scale.set(1.65, 1.0, 1.45);
+  pmGrp.add(pmMainTbl);
+  const pmRim = new THREE.Mesh(
+    new THREE.BoxGeometry(1.75, 0.05, 1.25),
+    new THREE.MeshStandardMaterial({ color: 0xd52b1e, roughness: 0.35 })
+  );
+  pmRim.position.set(0, 0.94, 0.5);
+  pmGrp.add(pmRim);
+  const pmPad = new THREE.Mesh(
+    new THREE.BoxGeometry(1.60, 0.06, 1.12),
+    new THREE.MeshStandardMaterial({ color: 0xfaf7f0, roughness: 0.4 })
+  );
+  pmPad.position.set(0, 0.98, 0.5);
+  pmGrp.add(pmPad);
+  addCol(pmCfg.cx, pmCfg.cz + 0.5, 1.2, 1.0);
+  interactions.push({
+    id: 'polchmind_main',
+    kind: 'catchmind',
+    label: '폴치마인드 참여·관전 (E)',
+    icon: 'catchmind',
+    x: pmCfg.cx,
+    z: pmCfg.cz + 0.5,
+    r: 3.4
+  });
+
+  // Spectator lounge sofas facing the giant live screen
+  for (const [sx, ry] of [[-5.2, Math.PI * 0.32], [5.2, -Math.PI * 0.32]]) {
     const sofa = buildLoungeSofa(0x3a4a63);
-    sofa.position.set(sx, 0.14, 2.5);
+    sofa.position.set(sx, 0.14, 1.4);
     sofa.rotation.y = ry;
     pmGrp.add(sofa);
-    addCol(pmCfg.cx + sx, pmCfg.cz + 2.5, 0.7, 1.4);
+    addCol(pmCfg.cx + sx, pmCfg.cz + 1.4, 0.95, 1.15);
   }
-  for (const px of [-6.0, 6.0]) {
+  for (const px of [-5.8, 5.8]) {
     const pp = buildPottedPlant();
     pp.position.set(px, 0.14, -4.4);
     pmGrp.add(pp);

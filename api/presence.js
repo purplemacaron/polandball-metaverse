@@ -35,12 +35,9 @@ function createEmptyWorld() {
     score: { left: 0, right: 0, ts: 0 },
     jukebox: { playing: false, ts: 0 },
     catchmind: {
-      tables: {
-        '1': { tableId: '1', roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL', category: '전체', word: '', startedAt: 0, durationMs: 60000, ops: [], guesses: [], winner: null },
-        '2': { tableId: '2', roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL', category: '전체', word: '', startedAt: 0, durationMs: 60000, ops: [], guesses: [], winner: null },
-        '3': { tableId: '3', roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL', category: '전체', word: '', startedAt: 0, durationMs: 60000, ops: [], guesses: [], winner: null }
-      },
-      scores: {}
+      roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL',
+      category: '전체', word: '', startedAt: 0, durationMs: 60000,
+      ops: [], guesses: [], scores: {}, winner: null
     },
     events: []
   };
@@ -210,29 +207,22 @@ function applyWorldOps(world, ops, senderId, now) {
       };
       dirty = true;
     } else if (type === 'cm') {
-      if (!world.catchmind || typeof world.catchmind !== 'object' || !world.catchmind.tables) {
+      if (!world.catchmind || typeof world.catchmind !== 'object' || world.catchmind.tables) {
         world.catchmind = {
-          tables: {
-            '1': { tableId: '1', roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL', category: '전체', word: '', startedAt: 0, durationMs: 60000, ops: [], guesses: [], winner: null },
-            '2': { tableId: '2', roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL', category: '전체', word: '', startedAt: 0, durationMs: 60000, ops: [], guesses: [], winner: null },
-            '3': { tableId: '3', roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL', category: '전체', word: '', startedAt: 0, durationMs: 60000, ops: [], guesses: [], winner: null }
-          },
-          scores: {}
+          roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL',
+          category: '전체', word: '', startedAt: 0, durationMs: 60000,
+          ops: [], guesses: [], scores: {}, winner: null
         };
       }
-      const tid = ['1', '2', '3'].includes(String(op.tableId)) ? String(op.tableId) : '1';
-      if (!world.catchmind.tables[tid]) {
-        world.catchmind.tables[tid] = { tableId: tid, roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL', category: '전체', word: '', startedAt: 0, durationMs: 60000, ops: [], guesses: [], winner: null };
-      }
-      const cm = world.catchmind.tables[tid];
+      const cm = world.catchmind;
       const action = cleanText(op.action, 16);
       if (action === 'start') {
-        cm.roundId = cleanText(op.roundId, 40) || `cm_${tid}_${now}`;
+        cm.roundId = cleanText(op.roundId, 40) || `cm_${now}`;
         cm.drawerId = senderId;
         cm.drawerNick = cleanText(op.drawerNick, 18) || '폴란드';
         cm.drawerCountry = VALID_COUNTRIES.has(op.drawerCountry) ? op.drawerCountry : 'PL';
         cm.category = cleanText(op.category, 16) || '전체';
-        cm.word = cleanText(op.word, 24);
+        cm.word = cleanText(op.word, 28);
         cm.startedAt = now;
         cm.durationMs = 60000;
         cm.ops = [];
@@ -268,22 +258,22 @@ function applyWorldOps(world, ops, senderId, now) {
         dirty = true;
       } else if (action === 'guess') {
         if (!cm.roundId || (op.roundId && op.roundId !== cm.roundId)) continue;
-        const gText = cleanText(op.text, 24);
+        const gText = cleanText(op.text, 28);
         const gNick = cleanText(op.nick, 18) || '플레이어';
         if (gText) {
           if (!Array.isArray(cm.guesses)) cm.guesses = [];
           cm.guesses.push({ id: cleanText(op.opId, 40) || `${senderId}_${now}`, nick: gNick, text: gText, ts: now });
-          if (cm.guesses.length > 18) cm.guesses = cm.guesses.slice(-18);
+          if (cm.guesses.length > 24) cm.guesses = cm.guesses.slice(-24);
           dirty = true;
         }
       } else if (action === 'win') {
         if (cm.roundId && (!op.roundId || op.roundId === cm.roundId) && !cm.winner) {
           const wNick = cleanText(op.winnerNick, 18) || '플레이어';
-          cm.winner = { nick: wNick, word: cm.word || cleanText(op.word, 24), ts: now };
-          if (!world.catchmind.scores || typeof world.catchmind.scores !== 'object') world.catchmind.scores = {};
-          world.catchmind.scores[wNick] = (world.catchmind.scores[wNick] || 0) + 10;
+          cm.winner = { nick: wNick, word: cm.word || cleanText(op.word, 28), ts: now };
+          if (!cm.scores || typeof cm.scores !== 'object') cm.scores = {};
+          cm.scores[wNick] = (cm.scores[wNick] || 0) + 10;
           if (cm.drawerNick && cm.drawerNick !== wNick) {
-            world.catchmind.scores[cm.drawerNick] = (world.catchmind.scores[cm.drawerNick] || 0) + 5;
+            cm.scores[cm.drawerNick] = (cm.scores[cm.drawerNick] || 0) + 5;
           }
           dirty = true;
         }
