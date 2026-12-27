@@ -309,7 +309,45 @@ export function createActivities(scene, worldData, { onBallSync, onScoreSync } =
     soccerScore.right = Math.max(0, Math.floor(Number(sc.right) || 0));
     worldData.updateSoccerScoreboard?.(soccerScore.left, soccerScore.right);
   }
+  ballMesh.position.set(soccer.x, soccer.y, soccer.z);
+  scene.add(ballMesh);
 
+  const pitchMinX = pitchX - pitchW * 0.5 + soccer.r;
+  const pitchMaxX = pitchX + pitchW * 0.5 - soccer.r;
+  const pitchMinZ = pitchZ - pitchH * 0.5 + soccer.r;
+  const pitchMaxZ = pitchZ + pitchH * 0.5 - soccer.r;
+
+  function clampBallToPitch() {
+    soccer.x = Math.max(pitchMinX, Math.min(pitchMaxX, soccer.x));
+    soccer.z = Math.max(pitchMinZ, Math.min(pitchMaxZ, soccer.z));
+    soccer.y = Math.max(pitchY + soccer.r, soccer.y);
+  }
+
+  function getBallState() {
+    return {
+      x: Number(soccer.x.toFixed(2)),
+      y: Number(soccer.y.toFixed(2)),
+      z: Number(soccer.z.toFixed(2)),
+      vx: Number(soccer.vx.toFixed(2)),
+      vy: Number(soccer.vy.toFixed(2)),
+      vz: Number(soccer.vz.toFixed(2))
+    };
+  }
+
+  function applyRemoteBall(bState) {
+    if (!bState) return;
+    const ts = Number(bState.ts) || Date.now();
+    if (ts < soccer.lastRemoteTs) return;
+    soccer.lastRemoteTs = ts;
+    soccer.x = Number(bState.x) || soccer.x;
+    soccer.y = Number(bState.y) || soccer.y;
+    soccer.z = Number(bState.z) || soccer.z;
+    soccer.vx = Number(bState.vx) || 0;
+    soccer.vy = Number(bState.vy) || 0;
+    soccer.vz = Number(bState.vz) || 0;
+    clampBallToPitch();
+  }
+  
   // --- Interaction Handlers ---
   function setJukeboxPlaying(nextState, player = null) {
     const target = Boolean(nextState);
