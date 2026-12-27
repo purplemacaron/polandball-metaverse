@@ -78,8 +78,17 @@
         </button>
       </div>
 
-      <!-- Tab 1: Pure Eye-Only Expressions (4x2) -->
-      <div id="pane-emote"></div>
+      <!-- Tab 1: Pure Eye-Only Expressions (4x2) + Compact Sandbox Freedom Actions -->
+      <div id="pane-emote">
+        <div id="emote-grid"></div>
+        <div id="sandbox-strip" class="sandbox-strip">
+          <button type="button" data-sandbox="fireworks" class="sandbox-btn game-btn" title="폭죽 터뜨리기">🎉</button>
+          <button type="button" data-sandbox="ball" class="sandbox-btn game-btn" title="축구공 소환">⚽</button>
+          <button type="button" data-sandbox="dance" class="sandbox-btn game-btn" title="빙글빙글 댄스">💃</button>
+          <button type="button" data-sandbox="sitHere" class="sandbox-btn game-btn" title="아무 데나 앉기">🪑</button>
+          <button type="button" data-sandbox="summonCar" class="sandbox-btn game-btn" title="스포츠카 호출">🚗</button>
+        </div>
+      </div>
 
       <!-- Tab 2: Real-Player-Only Chat -->
       <div id="pane-chat" class="hidden">
@@ -94,7 +103,7 @@
         </div>
       </div>
 
-      <!-- Tab 3: Minimal Settings ONLY (Nickname, View, Map Zoom, Room Share — Costumes/Countries changed ONLY in Saint-Pierre Atelier!) -->
+      <!-- Tab 3: Minimal Settings ONLY (Nickname, Room, View, Map Zoom, Share — Costumes/Countries changed ONLY in Saint-Pierre Atelier!) -->
       <div id="pane-profile" class="hidden">
         <div class="profile-nick-wrap">
           <span id="profile-flag-preview"></span>
@@ -104,6 +113,11 @@
               <polyline points="20 6 9 17 4 12"/>
             </svg>
           </button>
+        </div>
+        <div class="profile-room-wrap">
+          <span class="room-tag">방</span>
+          <input id="room-input" type="text" maxlength="24" autocomplete="off" placeholder="방 이름 (영문/숫자)" />
+          <button id="btn-room-join" type="button" class="room-go-btn">이동</button>
         </div>
         <div class="world-btn-row">
           <button id="btn-cam-view" type="button" aria-label="전체 시점" title="시점 전환 (V)" class="world-icon-btn game-btn">

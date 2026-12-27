@@ -110,6 +110,18 @@ async function writePlayer(roomId, player, chatMsg) {
   pruneMemory(rm, player.ts);
 }
 
+async function removePlayer(roomId, playerId) {
+  const kv = getKvConfig();
+  if (kv) {
+    try {
+      await kvCmd(kv, ['HDEL', `pb:${roomId}:players`, playerId]);
+      return;
+    } catch {}
+  }
+  const rm = getRoom(roomId);
+  rm.players.delete(playerId);
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -136,6 +148,11 @@ export default async function handler(req, res) {
     if (!id) return res.status(400).json({ ok: false });
 
     const roomId = cleanRoom(body.room || req.query?.room);
+    if (body.bye) {
+      await removePlayer(roomId, id);
+      return res.status(200).json({ ok: true, now, room: roomId });
+    }
+
     const country = VALID_COUNTRIES.has(body.country) ? body.country : 'PL';
     const nick = cleanText(body.nick, 18) || '폴란드';
     const expr = VALID_EXPR.has(body.expr) ? body.expr : 'Happy';
@@ -148,7 +165,7 @@ export default async function handler(req, res) {
       nick,
       country,
       x: num(body.x, -120, 120),
-      y: num(body.y, -2, 30),
+      y: num(body.y, -2, 45),
       z: num(body.z, -120, 120),
       yaw: num(body.yaw, -100, 100),
       expr,

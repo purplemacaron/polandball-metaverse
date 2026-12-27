@@ -388,6 +388,27 @@ export function createActivities(scene, worldData) {
     sittingSpot = null;
   }
 
+  function summonSoccerBall(player) {
+    const fx = Math.sin(player.yaw || 0) * 2.2;
+    const fz = Math.cos(player.yaw || 0) * 2.2;
+    const [bx, bz] = worldData.resolveMove(player.x + fx, player.z + fz, 0.55, true);
+    soccer.x = bx;
+    soccer.z = bz;
+    soccer.y = worldData.getGroundY(bx, bz) + 1.6;
+    soccer.vx = fx * 1.4;
+    soccer.vz = fz * 1.4;
+    soccer.vy = 2.8;
+    playTone(392.0, 0.16, 'triangle', 0.10);
+    spawnParticle(bx, soccer.y, bz, 'sparkle', 6, 1.5);
+  }
+
+  function launchFireworks(player) {
+    const chords = [523.25, 659.25, 783.99, 1046.5];
+    chords.forEach((f, idx) => setTimeout(() => playTone(f, 0.28, 'triangle', 0.10), idx * 75));
+    spawnParticle(player.x, player.y + 2.2, player.z, 'confetti', 22, 2.8);
+    spawnParticle(player.x, player.y + 2.6, player.z, 'sparkle', 10, 2.4);
+  }
+
   function update(dt, player) {
     if (bgmDuckTimer > 0) {
       bgmDuckTimer = Math.max(0, bgmDuckTimer - dt);
@@ -431,49 +452,48 @@ export function createActivities(scene, worldData) {
       race.finishFlash = Math.max(0, race.finishFlash - dt);
     }
 
-    // Soccer ball kick & bounce physics
+    // Free-roam Soccer Ball kick & bounce physics (works ANYWHERE in Geneva + scores in goals!)
     const dx = soccer.x - player.x;
     const dz = soccer.z - player.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 1.32 && dist > 0.01 && Math.abs(player.y - (soccer.y - soccer.r)) < 1.6) {
+    if (dist < 1.38 && dist > 0.01 && Math.abs(player.y - (soccer.y - soccer.r)) < 1.8) {
       const nx = dx / dist;
       const nz = dz / dist;
-      soccer.vx = nx * 9.5;
-      soccer.vz = nz * 9.5;
-      soccer.vy = 2.6;
+      soccer.vx = nx * 11.2;
+      soccer.vz = nz * 11.2;
+      soccer.vy = 3.2;
       playTone(150, 0.12, 'triangle', 0.09);
       spawnParticle(soccer.x, soccer.y, soccer.z, 'dust', 2, 0.9);
     }
 
-    soccer.x += soccer.vx * dt;
-    soccer.z += soccer.vz * dt;
+    const nextBX = soccer.x + soccer.vx * dt;
+    const nextBZ = soccer.z + soccer.vz * dt;
+    const [resBX, resBZ] = worldData.resolveMove(nextBX, nextBZ, soccer.r, true);
+    if (Math.abs(resBX - nextBX) > 0.02) soccer.vx *= -0.72;
+    if (Math.abs(resBZ - nextBZ) > 0.02) soccer.vz *= -0.72;
+    soccer.x = resBX;
+    soccer.z = resBZ;
     soccer.vy -= 14 * dt;
     soccer.y += soccer.vy * dt;
     const floor = worldData.getGroundY(soccer.x, soccer.z) + soccer.r;
     if (soccer.y <= floor) {
       soccer.y = floor;
-      if (soccer.vy < -1.2) soccer.vy = -soccer.vy * 0.48;
+      if (soccer.vy < -1.2) soccer.vy = -soccer.vy * 0.52;
       else soccer.vy = 0;
     }
-    const drag = Math.max(0, 1 - dt * 1.45);
+    const drag = Math.max(0, 1 - dt * 1.25);
     soccer.vx *= drag;
     soccer.vz *= drag;
+
+    // Goal celebration when kicked into either mini soccer pitch goal!
     const minX = pitchX - pitchW * 0.46, maxX = pitchX + pitchW * 0.46;
-    const minZ = pitchZ - pitchH * 0.46, maxZ = pitchZ + pitchH * 0.46;
-    if (soccer.x < minX || soccer.x > maxX) {
-      soccer.x = Math.max(minX, Math.min(maxX, soccer.x));
-      if (Math.abs(soccer.z - pitchZ) < 1.75) {
-        spawnParticle(soccer.x, soccer.y + 1.1, soccer.z, 'confetti', 10, 2.2);
-        playTone(659.25, 0.25, 'triangle', 0.09);
-        soccer.x = pitchX; soccer.z = pitchZ; soccer.vx = 0; soccer.vz = 0;
-      } else {
-        soccer.vx *= -0.75;
-      }
+    if (Math.abs(soccer.z - pitchZ) < 1.75 && ((soccer.x > minX - 1.1 && soccer.x < minX + 0.35) || (soccer.x < maxX + 1.1 && soccer.x > maxX - 0.35))) {
+      spawnParticle(soccer.x, soccer.y + 1.1, soccer.z, 'confetti', 16, 2.5);
+      playTone(659.25, 0.25, 'triangle', 0.10);
+      setTimeout(() => playTone(880.0, 0.32, 'triangle', 0.10), 110);
+      soccer.x = pitchX; soccer.z = pitchZ; soccer.vx = 0; soccer.vz = 0;
     }
-    if (soccer.z < minZ || soccer.z > maxZ) {
-      soccer.z = Math.max(minZ, Math.min(maxZ, soccer.z));
-      soccer.vz *= -0.75;
-    }
+
     ballMesh.position.set(soccer.x, soccer.y, soccer.z);
     ballMesh.rotation.z -= soccer.vx * dt * 1.8;
     ballMesh.rotation.x += soccer.vz * dt * 1.8;
@@ -506,6 +526,8 @@ export function createActivities(scene, worldData) {
     tuneGarage,
     tossFountainSparkle,
     chimeFlowerClock,
+    summonSoccerBall,
+    launchFireworks,
     startRace,
     cancelRace,
     playTone,

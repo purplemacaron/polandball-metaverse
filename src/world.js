@@ -586,10 +586,9 @@ export function buildWorld(scene) {
     bank.position.set(0, 0.18, bz);
     bank.receiveShadow = true;
     scene.add(bank);
-    addCol(-68.0, bz, 31.8, 0.55);
-    addCol(-16.2, bz, 11.4, 0.55);
-    addCol( 16.2, bz, 11.4, 0.55);
-    addCol( 68.0, bz, 31.8, 0.55);
+    for (const [bx, hw] of [[-68.0, 31.8], [-16.2, 11.4], [16.2, 11.4], [68.0, 31.8]]) {
+      colliders.push({ minX: bx - hw, maxX: bx + hw, minZ: bz - 0.55, maxZ: bz + 0.55, waterBank: true });
+    }
   }
 
   function buildArchBridge(bx, width) {
@@ -2001,17 +2000,24 @@ export function buildWorld(scene) {
     STREAM_Z0,
     STREAM_Z1,
     WORLD_BOUND_R,
+    JET_EAU_POS: { x: 16.0, z: 59.0 },
+    isInWater(x, z) {
+      if (z <= STREAM_Z0 + 0.35 || z >= STREAM_Z1 - 0.35) return false;
+      if (Math.abs(x) < 4.5 || Math.abs(x + 32.0) < 4.5 || Math.abs(x - 32.0) < 4.5) return false;
+      return true;
+    },
     doodleCanvas,
     doodleTex,
     drawDefaultDoodle,
     getGroundY,
     bridgeHeight,
     clampCameraPos,
-    resolveMove(x, z, r = 0.85) {
+    resolveMove(x, z, r = 0.85, allowWater = false) {
       let rx = x;
       let rz = z;
       for (let pass = 0; pass < 2; pass++) {
         for (const c of colliders) {
+          if (allowWater && c.waterBank) continue;
           const cx = Math.max(c.minX, Math.min(c.maxX, rx));
           const cz = Math.max(c.minZ, Math.min(c.maxZ, rz));
           const dx = rx - cx;

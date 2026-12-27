@@ -100,5 +100,24 @@ export function createVehicles(scene) {
     }
   }
 
-  return { list, update, syncRidingMesh, resetParkedVehicles };
+  function summonVehicle(player, worldData) {
+    const candidates = list.filter((v) => v.type !== 'bus' && v !== player.riding);
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z));
+    const v = candidates[0];
+    const sideX = Math.cos(player.yaw || 0) * 3.4;
+    const sideZ = -Math.sin(player.yaw || 0) * 3.4;
+    const [rx, rz] = worldData.resolveMove(player.x + sideX, player.z + sideZ, v.colR, false);
+    v.x = rx;
+    v.z = rz;
+    v.y = worldData.getGroundY(rx, rz);
+    v.yaw = player.yaw || 0;
+    v.speed = 0;
+    v.pitch = 0;
+    v.mesh.position.set(v.x, v.y, v.z);
+    v.mesh.rotation.set(0, v.yaw, 0, 'YXZ');
+    return v;
+  }
+
+  return { list, update, syncRidingMesh, resetParkedVehicles, summonVehicle };
 }

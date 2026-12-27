@@ -1,7 +1,7 @@
 // Real-player-only cross-device metaverse sync:
-// 1) Trystero WebRTC P2P using curated defaultRelayUrls + userState.getAll() hydration
+// 1) Trystero WebRTC P2P (Nostr relays + STUN NAT traversal + onPeerJoin/Leave + pos heartbeat + userState)
 // 2) BroadcastChannel (instant same-browser multi-tab sync)
-// 3) Vercel /api/presence (serverless fallback with optional Upstash/KV + chat relay)
+// 3) Vercel /api/presence (resilient serverless relay with backoff recovery + instant sendBeacon bye)
 
 import { joinRoom } from 'trystero';
 import { COUNTRY_LIST } from './polandball.js';
@@ -10,14 +10,17 @@ const STORAGE_ID = 'pb_mv_id_v2';
 const STORAGE_NICK = 'pb_mv_nick_v2';
 const STORAGE_COUNTRY = 'pb_mv_country_v2';
 const STORAGE_PROP = 'pb_mv_prop_v3';
-export const EU_COUNTRIES = COUNTRY_LIST; // Re-exported under existing symbol for compatibility
+export const EU_COUNTRIES = COUNTRY_LIST;
 const VALID_PROPS = new Set(['', 'tophat_monocle', 'tophat', 'monocle', 'sunglasses', 'baguette', 'plunger', 'beret', 'santa']);
+
+export function normalizeRoomId(raw) {
+  return String(raw ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'geneva-plaza-v5';
+}
 
 function getRoomId() {
   try {
     const sp = new URLSearchParams(window.location.search);
-    const raw = (sp.get('room') || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
-    return raw || 'geneva-plaza-v5';
+    return normalizeRoomId(sp.get('room'));
   } catch {
     return 'geneva-plaza-v5';
   }
@@ -60,16 +63,46 @@ export function saveLocalProfile(nick, country, prop = '') {
   } catch {}
 }
 
-export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
+export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatusChange }) {
   const roomId = getRoomId();
   const remotePlayers = new Map();
+  const peerIdToPlayerId = new Map();
   const seenChatIds = new Set();
   const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+
   let apiEnabled = !isLocalHost;
-  let apiFailures = 0;
-  let lastApiMs = 0;
+  let apiBackoffMs = 650;
+  let apiHealthy = false;
+  let p2pReady = false;
+  let lastApiMs = -9999;
   let lastP2PMs = 0;
+  let lastPosBeatMs = 0;
   let pendingChat = null;
+  let lastLocalPayload = {
+    id: profile.id,
+    nick: profile.nick,
+    country: profile.country,
+    prop: profile.prop || '',
+    x: 0,
+    y: 0.12,
+    z: 11.5,
+    yaw: 0,
+    expr: 'Happy',
+    activity: '',
+    ridingId: ''
+  };
+
+  function getStatusMode() {
+    if (p2pReady && remotePlayers.size > 0) return 'p2p';
+    if (apiHealthy || p2pReady) return 'online';
+    if (isLocalHost) return 'local';
+    return 'connecting';
+  }
+
+  function emitUpdate() {
+    onRemoteUpdate?.(remotePlayers);
+    onStatusChange?.({ peerCount: remotePlayers.size + 1, mode: getStatusMode(), roomId });
+  }
 
   function deliverChat(c) {
     if (!c || !c.msgId || seenChatIds.has(c.msgId)) return;
@@ -81,9 +114,19 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
     onChatMessage?.(c);
   }
 
-  function upsertRemote(p) {
+  function removeRemoteById(playerId) {
+    if (!playerId || !remotePlayers.has(playerId)) return;
+    remotePlayers.delete(playerId);
+    for (const [pid, uid] of peerIdToPlayerId.entries()) {
+      if (uid === playerId) peerIdToPlayerId.delete(pid);
+    }
+    emitUpdate();
+  }
+
+  function upsertRemote(p, sourcePeerId = null) {
     if (!p || !p.id || p.id === profile.id) return;
     const now = performance.now();
+    if (sourcePeerId) peerIdToPlayerId.set(sourcePeerId, p.id);
     const existing = remotePlayers.get(p.id);
     if (existing) {
       existing.tx = Number(p.x) || 0;
@@ -96,10 +139,12 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
       existing.prop = VALID_PROPS.has(p.prop) ? p.prop : (existing.prop || '');
       existing.activity = p.activity || '';
       existing.ridingId = p.ridingId || '';
+      if (sourcePeerId) existing.peerId = sourcePeerId;
       existing.lastSeen = now;
     } else {
       remotePlayers.set(p.id, {
         id: p.id,
+        peerId: sourcePeerId || null,
         nick: String(p.nick || '폴란드').slice(0, 18),
         country: COUNTRY_LIST.includes(p.country) ? p.country : 'PL',
         x: Number(p.x) || 0,
@@ -120,41 +165,73 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
         hopPhase: 0
       });
     }
-    onRemoteUpdate?.(remotePlayers);
+    emitUpdate();
   }
 
-  // 1) Trystero Serverless WebRTC P2P Room (uses all 30 healthy built-in defaultRelayUrls!)
+  // 1) Trystero Serverless WebRTC P2P Room (Nostr default relays + public STUN for mobile NAT traversal)
   let room = null;
   let userState = null;
+  let posAction = null;
   let chatAction = null;
   if (!isLocalHost) {
     try {
       room = joinRoom({
         appId: 'purplemacaron/polandball-metaverse',
-        identity: 'none'
+        identity: 'none',
+        relayConfig: { redundancy: 5 },
+        rtcConfig: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' }
+          ]
+        }
       }, roomId);
-      userState = room.makeUserState('player', {
-        id: profile.id,
-        nick: profile.nick,
-        country: profile.country,
-        prop: profile.prop || '',
-        x: 0,
-        y: 0.12,
-        z: 11.5,
-        yaw: 0,
-        expr: 'Happy',
-        activity: '',
-        ridingId: ''
+
+      room.ready?.then?.(() => {
+        p2pReady = true;
+        emitUpdate();
+      })?.catch?.(() => {});
+
+      room.onError?.(() => {
+        // Keep API fallback running smoothly even if a single relay drops
       });
+
+      userState = room.makeUserState('player', lastLocalPayload);
       userState.onChange((val, ctx) => {
         if (ctx?.self) return;
-        if (ctx?.removed || !val) {
-          if (val?.id) remotePlayers.delete(val.id);
-          onRemoteUpdate?.(remotePlayers);
+        if (ctx?.removed || ctx?.online === false || !val) {
+          const dropId = val?.id || ctx?.prev?.id || peerIdToPlayerId.get(ctx?.peerId);
+          removeRemoteById(dropId);
           return;
         }
-        upsertRemote(val);
+        upsertRemote(val, ctx?.peerId || null);
+      }, { replay: true });
+
+      // Direct fast position & heartbeat action (prevents idle connected peers from ever timing out!)
+      posAction = room.makeAction('pos');
+      posAction.onMessage((data, ctx) => {
+        if (data && data.id !== profile.id) upsertRemote(data, ctx?.peerId || null);
       });
+
+      chatAction = room.makeAction('chat');
+      chatAction.onMessage((data) => {
+        if (data && data.id !== profile.id) deliverChat(data);
+      });
+
+      room.onPeerJoin?.(({ peerId }) => {
+        p2pReady = true;
+        try { posAction?.send(lastLocalPayload, { target: peerId })?.catch?.(() => {}); } catch {}
+        emitUpdate();
+      }, { replay: true });
+
+      room.onPeerLeave?.(({ peerId }) => {
+        const uid = peerIdToPlayerId.get(peerId);
+        peerIdToPlayerId.delete(peerId);
+        if (uid) removeRemoteById(uid);
+        else emitUpdate();
+      });
+
       // Immediately hydrate any already-present peers in the room
       try {
         const all = userState.getAll?.();
@@ -164,11 +241,6 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
           }
         }
       } catch {}
-
-      chatAction = room.makeAction('chat');
-      chatAction.onMessage((data) => {
-        if (data && data.id !== profile.id) deliverChat(data);
-      });
     } catch {
       room = null;
     }
@@ -184,10 +256,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
         if (!msg || msg.id === profile.id) return;
         if (msg.type === 'state') upsertRemote(msg.payload);
         else if (msg.type === 'chat' && msg.payload) deliverChat(msg.payload);
-        else if (msg.type === 'bye') {
-          remotePlayers.delete(msg.id);
-          onRemoteUpdate?.(remotePlayers);
-        }
+        else if (msg.type === 'bye') removeRemoteById(msg.id);
       };
     }
   } catch {}
@@ -211,6 +280,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
     return payload;
   }
 
+  let apiInFlight = false;
   async function sync(localState, nowMs) {
     const payload = {
       id: profile.id,
@@ -225,26 +295,41 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
       activity: localState.activity || '',
       ridingId: localState.ridingId || ''
     };
+    lastLocalPayload = payload;
 
     try { bc?.postMessage({ type: 'state', id: profile.id, payload }); } catch {}
 
-    if (userState && nowMs - lastP2PMs >= 140) {
-      lastP2PMs = nowMs;
-      try { userState.set(payload)?.catch?.(() => {}); } catch {}
+    if (room) {
+      if (userState && nowMs - lastP2PMs >= 150) {
+        lastP2PMs = nowMs;
+        try { userState.set(payload)?.catch?.(() => {}); } catch {}
+      }
+      if (posAction && nowMs - lastPosBeatMs >= 2500) {
+        lastPosBeatMs = nowMs;
+        try { posAction.send(payload)?.catch?.(() => {}); } catch {}
+      }
+      // Keep live connected WebRTC peers fresh even while standing still!
+      try {
+        const livePeers = room.getPeers?.() || {};
+        for (const r of remotePlayers.values()) {
+          if (r.peerId && livePeers[r.peerId]) r.lastSeen = nowMs;
+        }
+      } catch {}
     }
 
     let pruned = false;
     for (const [id, r] of remotePlayers.entries()) {
-      if (nowMs - r.lastSeen > 15000) {
+      if (nowMs - r.lastSeen > 18000) {
         remotePlayers.delete(id);
         pruned = true;
       }
     }
-    if (pruned) onRemoteUpdate?.(remotePlayers);
+    if (pruned) emitUpdate();
 
-    if (!apiEnabled) return;
-    if (!pendingChat && nowMs - lastApiMs < 650) return;
+    if (!apiEnabled || apiInFlight) return;
+    if (!pendingChat && nowMs - lastApiMs < apiBackoffMs) return;
     lastApiMs = nowMs;
+    apiInFlight = true;
 
     const chatToSend = pendingChat;
     pendingChat = null;
@@ -256,34 +341,75 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate }) {
           chatToSend ? { ...payload, room: roomId, chat: chatToSend.text, chatId: chatToSend.chatId } : { ...payload, room: roomId }
         )
       });
-      if (!res.ok) {
-        apiFailures++;
-        if (res.status === 404 || apiFailures >= 3) apiEnabled = false;
+      if (res.status === 404) {
+        apiEnabled = false;
+        apiHealthy = false;
         return;
       }
-      apiFailures = 0;
-      const data = await res.json();
-      if (Array.isArray(data.players)) {
-        for (const p of data.players) upsertRemote(p);
+      if (!res.ok) {
+        apiHealthy = false;
+        apiBackoffMs = Math.min(8000, apiBackoffMs * 2);
+        emitUpdate();
+        return;
       }
+      apiHealthy = true;
+      apiBackoffMs = 650;
+      const data = await res.json();
+      const serverIds = new Set();
+      if (Array.isArray(data.players)) {
+        for (const p of data.players) {
+          if (p && p.id && p.id !== profile.id) {
+            serverIds.add(p.id);
+            upsertRemote(p);
+          }
+        }
+      }
+      // Remove stale API-only peers that disappeared from server room (keep active P2P peers!)
+      const liveP2P = room?.getPeers?.() || {};
+      let dropped = false;
+      for (const [id, r] of remotePlayers.entries()) {
+        const isLiveP2P = r.peerId && liveP2P[r.peerId];
+        if (!isLiveP2P && !serverIds.has(id) && nowMs - r.lastSeen > 5000) {
+          remotePlayers.delete(id);
+          dropped = true;
+        }
+      }
+      if (dropped) emitUpdate();
+      else onStatusChange?.({ peerCount: remotePlayers.size + 1, mode: getStatusMode(), roomId });
+
       if (Array.isArray(data.chat)) {
         for (const c of data.chat) deliverChat(c);
       }
     } catch {
-      apiFailures++;
-      if (apiFailures >= 3) apiEnabled = false;
+      apiHealthy = false;
+      apiBackoffMs = Math.min(8000, apiBackoffMs * 2);
+      emitUpdate();
+    } finally {
+      apiInFlight = false;
     }
   }
 
-  window.addEventListener('beforeunload', () => {
+  let byeSent = false;
+  function sendBye() {
+    if (byeSent) return;
+    byeSent = true;
     try { bc?.postMessage({ type: 'bye', id: profile.id }); } catch {}
     try { room?.leave?.(); } catch {}
-  });
+    if (apiEnabled && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+      try {
+        const blob = new Blob([JSON.stringify({ id: profile.id, room: roomId, bye: true })], { type: 'application/json' });
+        navigator.sendBeacon('/api/presence', blob);
+      } catch {}
+    }
+  }
+  window.addEventListener('pagehide', sendBye);
+  window.addEventListener('beforeunload', sendBye);
 
   return {
     roomId,
     remotePlayers,
     getPeerCount: () => remotePlayers.size + 1,
+    getStatusMode,
     sync,
     sendChat
   };

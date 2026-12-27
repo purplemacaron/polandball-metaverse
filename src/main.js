@@ -159,6 +159,11 @@ async function boot() {
     activity: '',
     riding: null,
     grounded: true,
+    jumpsLeft: 2,
+    inWater: false,
+    danceTimer: 0,
+    geyserCd: 0,
+    splashCd: 0,
     hopPhase: 0,
     squash: 0,
     lean: 0,
@@ -244,7 +249,10 @@ async function boot() {
           remoteBalls.delete(id);
         }
       }
-      ui?.setPeerCount(1 + remoteMap.size);
+      ui?.setPeerCount(1 + remoteMap.size, network?.getStatusMode?.());
+    },
+    onStatusChange: ({ peerCount, mode }) => {
+      ui?.setPeerCount(peerCount, mode);
     }
   });
 
@@ -398,19 +406,99 @@ async function boot() {
   }
 
   function warpTo(wx, wz) {
-    const [rx, rz] = worldData.resolveMove(wx, wz, 0.9);
+    const [rx, rz] = worldData.resolveMove(wx, wz, 0.9, true);
     activities.standUp();
     activities.setPianoOpen(false);
     ui.closeNpcDialogue();
     ui.closeModals();
     player.riding = null;
     player.x = rx; player.z = rz;
-    player.y = worldData.getGroundY(rx, rz);
+    player.inWater = worldData.isInWater(rx, rz);
+    player.y = player.inWater ? 0.06 : worldData.getGroundY(rx, rz);
     player.vx = 0; player.vy = 0; player.vz = 0;
-    player.activity = '';
+    player.grounded = !player.inWater;
+    player.jumpsLeft = 2;
+    player.danceTimer = 0;
+    player.activity = player.inWater ? 'swim' : '';
     worldData.snapRoofs(player);
     activities.spawnParticle(rx, player.y + 1.0, rz, 'sparkle', 5, 1.3);
     return [rx, rz];
+  }
+
+  function doJump() {
+    if (player.riding) {
+      activities.triggerHorn(player);
+      const v = player.riding;
+      if ((v.hopY || 0) <= 0.05) {
+        v.hopVy = 5.4;
+        activities.spawnParticle(v.x, v.y + 0.3, v.z, 'dust', 4, 1.1);
+      }
+      return;
+    }
+    if (activities.getState().sittingSpot) {
+      activities.standUp();
+      activities.setPianoOpen(false);
+      player.y = worldData.getGroundY(player.x, player.z);
+      player.activity = '';
+      player.jumpsLeft = 2;
+      return;
+    }
+    if (player.inWater && player.y <= 0.45) {
+      player.vy = 9.8;
+      player.grounded = false;
+      player.jumpsLeft = 1;
+      player.squash = -0.20;
+      activities.spawnParticle(player.x, 0.35, player.z, 'sparkle', 6, 1.3);
+      activities.playTone(440, 0.14, 'sine', 0.08);
+    } else if (player.grounded) {
+      player.vy = 8.6;
+      player.grounded = false;
+      player.jumpsLeft = 1;
+      player.squash = -0.18;
+    } else if (player.jumpsLeft > 0) {
+      player.vy = 8.8;
+      player.jumpsLeft = 0;
+      player.squash = -0.22;
+      activities.spawnParticle(player.x, player.y + 0.15, player.z, 'sparkle', 5, 1.1);
+      activities.spawnParticle(player.x, player.y + 0.10, player.z, 'dust', 3, 0.8);
+      activities.playTone(620, 0.12, 'triangle', 0.07);
+    }
+  }
+
+  function handleSandbox(kind) {
+    if (kind === 'fireworks') {
+      activities.launchFireworks(player);
+      player.activity = 'party';
+    } else if (kind === 'ball') {
+      activities.summonSoccerBall(player);
+    } else if (kind === 'dance') {
+      activities.standUp();
+      activities.setPianoOpen(false);
+      player.danceTimer = 4.2;
+      player.activity = 'dance';
+      player.expr = 'Joy';
+      playerBall.setExpr('Joy');
+      ui?.setExprUI('Joy');
+      activities.spawnParticle(player.x, player.y + 1.4, player.z, 'sparkle', 7, 1.4);
+      activities.playTone(587.33, 0.15, 'triangle', 0.09);
+    } else if (kind === 'sitHere') {
+      if (player.riding) return;
+      if (activities.getState().sittingSpot) {
+        activities.standUp();
+        player.y = worldData.getGroundY(player.x, player.z);
+        player.activity = '';
+      } else {
+        const gy = player.inWater ? 0.06 : worldData.getGroundY(player.x, player.z);
+        activities.sitAt({ x: player.x, z: player.z, seatY: gy, yaw: player.yaw }, player);
+        player.activity = 'sit';
+      }
+    } else if (kind === 'summonCar') {
+      const v = vehicles.summonVehicle(player, worldData);
+      if (v) {
+        activities.spawnParticle(v.x, v.y + 1.2, v.z, 'sparkle', 8, 1.5);
+        activities.playTone(440, 0.16, 'triangle', 0.09);
+      }
+    }
   }
 
   const minimap = createMinimap({
@@ -453,11 +541,12 @@ async function boot() {
     onToggleBgm: () => activities.toggleBgm(),
     onPianoNote: (idx) => activities.playPianoNote(idx, player),
     onCancelRace: () => activities.cancelRace(),
+    onSandboxAction: (kind) => handleSandbox(kind),
     onSound: (freq, dur) => activities.playTone(freq, dur, 'triangle', 0.09)
   });
 
   ui.setBgmMutedUI(activities.isBgmMuted());
-  ui.setPeerCount(network.getPeerCount());
+  ui.setPeerCount(network.getPeerCount(), network.getStatusMode());
   ui.initPianoBar(activities.PIANO_NOTES);
   ui.btnAction.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -526,14 +615,7 @@ async function boot() {
       overviewMode = false;
       camYaw = 0.08; camPitch = 0.22; targetCamDist = 12.2;
     } else if (e.code === 'Space') {
-      if (player.riding) {
-        activities.triggerHorn(player);
-      } else if (activities.getState().sittingSpot) {
-        activities.standUp();
-        player.y = worldData.getGroundY(player.x, player.z);
-      } else if (player.grounded) {
-        player.vy = 8.4; player.grounded = false; player.squash = -0.18;
-      }
+      if (!e.repeat) doJump();
     } else if (e.code.startsWith('Digit')) {
       const idx = Number(e.code.slice(5)) - 1;
       if (idx >= 0 && idx < 8) {
@@ -625,10 +707,7 @@ async function boot() {
 
   document.getElementById('btn-touch-jump').addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    if (!player.riding && player.grounded) {
-      activities.standUp();
-      player.vy = 8.4; player.grounded = false; player.squash = -0.18;
-    }
+    doJump();
   });
 
   window.addEventListener('resize', () => {
@@ -660,7 +739,14 @@ async function boot() {
     getCamYaw: () => camYaw,
     getCamPitch: () => camPitch,
     triggerAction,
-    getPlayer: () => ({ x: player.x, y: player.y, z: player.z, country: profile.country, prop: player.prop, riding: player.riding?.id || null }),
+    doJump,
+    triggerSandbox: (kind) => handleSandbox(kind),
+    getPlayer: () => ({
+      x: player.x, y: player.y, z: player.z, vy: player.vy,
+      country: profile.country, prop: player.prop, riding: player.riding?.id || null,
+      inWater: player.inWater, jumpsLeft: player.jumpsLeft, danceTimer: player.danceTimer,
+      activity: player.activity
+    }),
     getState: () => ({
       bgmMuted: activities.isBgmMuted(),
       bgmPlaying: activities.isBgmPlaying(),
@@ -669,6 +755,8 @@ async function boot() {
       inside: worldData.isInsideShop(player.x, player.z)?.id || null,
       remoteCount: network.remotePlayers.size,
       peerCount: network.getPeerCount(),
+      netMode: network.getStatusMode(),
+      roomId: network.roomId,
       race: activities.getRaceState()
     }),
     setCountry: (code) => {
@@ -873,10 +961,17 @@ async function boot() {
     if (inLen > 1) { inX /= inLen; inZ /= inLen; }
     const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight');
 
+    if (player.geyserCd > 0) player.geyserCd = Math.max(0, player.geyserCd - dt);
+    if (player.splashCd > 0) player.splashCd = Math.max(0, player.splashCd - dt);
+    if (player.danceTimer > 0) {
+      player.danceTimer = Math.max(0, player.danceTimer - dt);
+      if (player.danceTimer === 0 && player.activity === 'dance') player.activity = '';
+    }
+
     if (player.riding) {
       const v = player.riding;
-      const throttle = -inZ, steer = -inX, boost = sprinting ? 1.25 : 1.0;
-      if (Math.abs(throttle) > 0.08) v.speed += throttle * 20 * boost * dt;
+      const throttle = -inZ, steer = -inX, boost = sprinting ? 1.45 : 1.0;
+      if (Math.abs(throttle) > 0.08) v.speed += throttle * 22 * boost * dt;
       else v.speed *= Math.max(0, 1 - dt * 3.0);
       v.speed = Math.max(-8, Math.min(v.maxSpeed * boost, v.speed));
       if (Math.abs(v.speed) > 0.35) v.yaw += steer * 2.4 * dt * (v.speed >= 0 ? 1 : -1);
@@ -888,11 +983,21 @@ async function boot() {
       const bf = worldData.getGroundY(rx + Math.sin(v.yaw) * 1.1, rz + Math.cos(v.yaw) * 1.1);
       const bb = worldData.getGroundY(rx - Math.sin(v.yaw) * 1.1, rz - Math.cos(v.yaw) * 1.1);
       v.pitch = -Math.atan2(bf - bb, 2.2);
+      if ((v.hopY || 0) > 0 || (v.hopVy || 0) > 0) {
+        v.hopVy = (v.hopVy || 0) - 20 * dt;
+        v.hopY = (v.hopY || 0) + v.hopVy * dt;
+        if (v.hopY <= 0) { v.hopY = 0; v.hopVy = 0; }
+      }
       vehicles.syncRidingMesh(v);
+      if (v.hopY) v.mesh.position.y += v.hopY;
+      if (sprinting && Math.abs(v.speed) > 9.5 && Math.random() < 0.35) {
+        activities.spawnParticle(v.x - Math.sin(v.yaw) * 1.6, v.y + 0.35, v.z - Math.cos(v.yaw) * 1.6, 'dust', 1, 0.85);
+      }
       player.x = v.x + Math.sin(v.yaw) * v.seatZ;
       player.z = v.z + Math.cos(v.yaw) * v.seatZ;
-      player.y = v.y + v.seatY;
+      player.y = v.y + v.seatY + (v.hopY || 0);
       player.yaw = v.yaw;
+      player.inWater = false;
       player.hopPhase = 0; player.lean = 0;
     } else if (activities.getState().sittingSpot) {
       if (inLen > 0.25) {
@@ -908,7 +1013,8 @@ async function boot() {
       const rX = Math.cos(camYaw), rZ = -Math.sin(camYaw);
       const moveX = fX * (-inZ) + rX * inX;
       const moveZ = fZ * (-inZ) + rZ * inX;
-      const speed = sprinting ? 12.2 : 8.2;
+      const swimSurface = player.inWater && player.y <= 0.45;
+      const speed = swimSurface ? (sprinting ? 8.8 : 6.2) : (sprinting ? 12.2 : 8.2);
       if (Math.hypot(moveX, moveZ) > 0.08) {
         const len = Math.hypot(moveX, moveZ);
         const dx = moveX / len, dz = moveZ / len;
@@ -922,19 +1028,50 @@ async function boot() {
         player.hopPhase = 0;
         player.lean *= Math.max(0, 1 - dt * 10);
       }
-      const [rx, rz] = worldData.resolveMove(player.x + player.vx * dt, player.z + player.vz * dt, 0.85);
+      const [rx, rz] = worldData.resolveMove(player.x + player.vx * dt, player.z + player.vz * dt, 0.85, true);
       player.x = rx; player.z = rz;
+      player.inWater = worldData.isInWater(player.x, player.z);
       const groundY = worldData.getGroundY(player.x, player.z);
+
+      // Jet d'Eau Water Geyser Sky Launch!
+      const geyserDist = Math.hypot(player.x - worldData.JET_EAU_POS.x, player.z - worldData.JET_EAU_POS.z);
+      if (geyserDist < 3.4 && player.y < 3.5 && player.geyserCd <= 0) {
+        player.vy = 19.5;
+        player.grounded = false;
+        player.jumpsLeft = 1;
+        player.geyserCd = 1.6;
+        player.squash = -0.28;
+        activities.spawnParticle(worldData.JET_EAU_POS.x, 1.2, worldData.JET_EAU_POS.z, 'sparkle', 14, 2.2);
+        activities.playTone(523.25, 0.16, 'sine', 0.09);
+        setTimeout(() => activities.playTone(659.25, 0.16, 'sine', 0.09), 70);
+        setTimeout(() => activities.playTone(783.99, 0.22, 'sine', 0.09), 140);
+      }
+
       player.vy -= 22 * dt;
       player.y += player.vy * dt;
-      if (player.y <= groundY) {
-        if (!player.grounded && player.vy < -3.5) {
-          player.squash = 0.22;
-          activities.spawnParticle(player.x, groundY + 0.15, player.z, 'dust', 2, 0.7);
-        }
-        player.y = groundY; player.vy = 0; player.grounded = true;
-      } else {
+
+      const waterSurface = 0.06 + Math.sin(time * 3.8) * 0.06;
+      if (player.inWater && player.y <= 0.28 && player.vy <= 0.8) {
+        player.y = waterSurface;
+        player.vy = 0;
         player.grounded = false;
+        player.jumpsLeft = 2;
+        if (player.activity !== 'dance') player.activity = 'swim';
+        if (Math.hypot(player.vx, player.vz) > 1.2 && player.splashCd <= 0) {
+          player.splashCd = 0.22;
+          activities.spawnParticle(player.x, 0.22, player.z, 'sparkle', 2, 0.8);
+        }
+      } else {
+        if (player.activity === 'swim' && !player.inWater) player.activity = '';
+        if (player.y <= groundY) {
+          if (!player.grounded && player.vy < -3.5) {
+            player.squash = 0.22;
+            activities.spawnParticle(player.x, groundY + 0.15, player.z, 'dust', 2, 0.7);
+          }
+          player.y = groundY; player.vy = 0; player.grounded = true; player.jumpsLeft = 2;
+        } else {
+          player.grounded = false;
+        }
       }
     }
 
@@ -944,15 +1081,18 @@ async function boot() {
     if (player.blinkT > 0) { player.blinkT -= dt; playerBall.setExpr('Blink'); }
     else playerBall.setExpr(player.expr);
 
-    const hopOffset = player.grounded && !player.riding && player.hopPhase > 0 ? Math.abs(Math.sin(player.hopPhase)) * 0.24 : 0;
+    const dancing = player.danceTimer > 0 && !player.riding;
+    const hopOffset = dancing
+      ? Math.abs(Math.sin(time * 9.5)) * 0.42
+      : (player.grounded && !player.riding && player.hopPhase > 0 ? Math.abs(Math.sin(player.hopPhase)) * 0.24 : 0);
     const sqY = 1 - player.squash + (hopOffset > 0.12 ? 0.07 : 0);
     const sqXZ = 1 / Math.sqrt(Math.max(0.65, sqY));
     playerBall.root.position.set(player.x, player.y, player.z);
-    playerBall.root.rotation.y = player.yaw;
+    playerBall.root.rotation.y = dancing ? player.yaw + time * 7.5 : player.yaw;
     playerBall.pivot.position.y = hopOffset;
     playerBall.pivot.rotation.x = player.lean;
     playerBall.pivot.scale.set(sqXZ, sqY, sqXZ);
-    playerBall.shadowDisc.visible = !player.riding;
+    playerBall.shadowDisc.visible = !player.riding && !player.inWater;
 
     if (player.bubbleTimer > 0) player.bubbleTimer = Math.max(0, player.bubbleTimer - dt);
 
@@ -973,9 +1113,12 @@ async function boot() {
       b.setExpr(r.expr);
       b.setProp(r.prop || '');
       b.root.position.set(r.x, r.y, r.z);
-      b.root.rotation.y = r.yaw;
+      const rDancing = r.activity === 'dance';
+      b.root.rotation.y = rDancing ? r.yaw + time * 7.5 : r.yaw;
       r.hopPhase = moving ? r.hopPhase + dt * 10 : 0;
-      b.pivot.position.y = moving ? Math.abs(Math.sin(r.hopPhase)) * 0.2 : 0;
+      b.pivot.position.y = rDancing
+        ? Math.abs(Math.sin(time * 9.5)) * 0.42
+        : (moving ? Math.abs(Math.sin(r.hopPhase)) * 0.2 : 0);
       if (r.bubbleTimer > 0) r.bubbleTimer = Math.max(0, r.bubbleTimer - dt);
     }
 

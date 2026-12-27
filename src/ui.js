@@ -9,6 +9,7 @@ import {
 } from './polandball.js';
 import { COLLAB_ARTWORKS } from './world.js';
 import { getNationalFlagTex } from './textures.js';
+import { normalizeRoomId } from './network.js';
 
 let faceSvgSeq = 0;
 let flagSvgSeq = 0;
@@ -200,6 +201,7 @@ export function createUI({
   onToggleBgm,
   onPianoNote,
   onCancelRace,
+  onSandboxAction,
   onSound
 }) {
   const hubDrawer = document.getElementById('hub-drawer');
@@ -207,6 +209,8 @@ export function createUI({
   const btnBgm = document.getElementById('btn-bgm');
   const iconBgm = document.getElementById('icon-bgm');
   const paneEmote = document.getElementById('pane-emote');
+  const emoteGrid = document.getElementById('emote-grid');
+  const sandboxStrip = document.getElementById('sandbox-strip');
   const paneChat = document.getElementById('pane-chat');
   const paneProfile = document.getElementById('pane-profile');
   const curFaceEl = document.getElementById('current-face-icon');
@@ -214,6 +218,8 @@ export function createUI({
   const chatInput = document.getElementById('chat-input');
   const nickInput = document.getElementById('nick-input');
   const btnNickSave = document.getElementById('btn-nick-save');
+  const roomInput = document.getElementById('room-input');
+  const btnRoomJoin = document.getElementById('btn-room-join');
   const btnShareRoom = document.getElementById('btn-share-room');
   const flagPreview = document.getElementById('profile-flag-preview');
   const peerCountLabel = document.getElementById('peer-count-label');
@@ -311,17 +317,26 @@ export function createUI({
       onExprChange(expr);
       closeHub();
     });
-    paneEmote.appendChild(btn);
+    emoteGrid.appendChild(btn);
+  });
+
+  sandboxStrip?.querySelectorAll('[data-sandbox]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onSandboxAction?.(btn.dataset.sandbox);
+      closeHub();
+    });
   });
 
   function setExprUI(expr) {
     curFaceEl.innerHTML = makeFaceSVG(expr);
-    paneEmote.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.expr === expr));
+    emoteGrid.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.expr === expr));
   }
 
-  // --- Simplified Settings Tab ONLY (Nickname, View, Map Zoom, Share, Peer Count) ---
+  // --- Simplified Settings Tab ONLY (Nickname, Room, View, Map Zoom, Share, Peer Count) ---
   // Country & Costume switching is strictly inside Saint-Pierre Atelier (#atelier-modal)!
   nickInput.value = profile.nick;
+  if (roomInput) roomInput.value = roomId || 'geneva-plaza-v5';
   flagPreview.innerHTML = makeMiniFlagSVG(profile.country);
 
   function setCountryUI(code) {
@@ -337,8 +352,16 @@ export function createUI({
     });
   }
 
-  function setPeerCount(n) {
-    if (peerCountLabel) peerCountLabel.textContent = `접속 중 ${Math.max(1, n)}명`;
+  let lastPeerMode = '';
+  function setPeerCount(n, mode) {
+    if (mode !== undefined) lastPeerMode = mode;
+    if (!peerCountLabel) return;
+    const count = Math.max(1, Number(n) || 1);
+    const suffix =
+      lastPeerMode === 'p2p' ? ' · P2P' :
+      lastPeerMode === 'online' ? ' · 온라인' :
+      lastPeerMode === 'connecting' ? ' · 연결 중' : '';
+    peerCountLabel.textContent = `접속 중 ${count}명${suffix}`;
   }
 
   function commitNick(applyFallback = false) {
@@ -364,6 +387,31 @@ export function createUI({
     e.stopPropagation();
     commitNick(true);
     nickInput.blur();
+  });
+
+  function switchRoom() {
+    if (!roomInput) return;
+    const nextRoom = normalizeRoomId(roomInput.value.trim());
+    roomInput.value = nextRoom;
+    if (nextRoom === (roomId || 'geneva-plaza-v5')) {
+      roomInput.blur();
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('room', nextRoom);
+    window.location.href = url.toString();
+  }
+  btnRoomJoin?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    switchRoom();
+  });
+  roomInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      switchRoom();
+    } else if (e.key === 'Escape') {
+      roomInput.blur();
+    }
   });
 
   btnShareRoom.addEventListener('click', (e) => {
@@ -402,6 +450,7 @@ export function createUI({
     hubDrawer.classList.add('closed');
     if (document.activeElement === chatInput) chatInput.blur();
     if (document.activeElement === nickInput) { commitNick(true); nickInput.blur(); }
+    if (document.activeElement === roomInput) roomInput.blur();
   }
 
   btnHub.addEventListener('click', (e) => {
@@ -1125,7 +1174,7 @@ export function createUI({
     closeModals,
     isModalOpen,
     isHubOpen: () => hubOpen,
-    isTyping: () => document.activeElement === chatInput || document.activeElement === nickInput,
+    isTyping: () => document.activeElement === chatInput || document.activeElement === nickInput || document.activeElement === roomInput,
     setExprUI,
     setCountryUI,
     setPropUI,
