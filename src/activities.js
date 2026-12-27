@@ -310,76 +310,6 @@ export function createActivities(scene, worldData, { onBallSync, onScoreSync } =
     worldData.updateSoccerScoreboard?.(soccerScore.left, soccerScore.right);
   }
 
-  // Lake Geneva Fishing Mini-Game (10 collectibles!)
-  const FISH_POOL = [
-    { name: '레만 호수 송어', rarity: '일반' },
-    { name: '알프스 은어', rarity: '일반' },
-    { name: '스위스 치즈 캔', rarity: '일반' },
-    { name: '제네바 회중시계', rarity: '희귀' },
-    { name: '프랑스 바게트', rarity: '일반' },
-    { name: '폴란드 황금 뚫어뻥', rarity: '희귀' },
-    { name: '유엔 평화 메달', rarity: '희귀' },
-    { name: '알프스 수정 결정', rarity: '영웅' },
-    { name: '전설의 우주선 설계도', rarity: '전설' },
-    { name: '황금 레만 잉어', rarity: '영웅' }
-  ];
-  let fishingBusy = false;
-  function castFishing(player, onCatch) {
-    if (fishingBusy) return false;
-    fishingBusy = true;
-    playTone(392.0, 0.14, 'sine', 0.08);
-    spawnParticle(-16.0, 0.4, 57.2, 'water', 6, 1.5);
-    const delay = 1300 + Math.random() * 1100;
-    setTimeout(() => {
-      fishingBusy = false;
-      const item = FISH_POOL[Math.floor(Math.random() * FISH_POOL.length)];
-      spawnParticle(-16.0, 0.8, 56.8, 'water', 8, 2.0);
-      spawnParticle(player.x, player.y + 1.9, player.z, 'sparkle', 8, 1.8);
-      playTone(587.33, 0.14, 'triangle', 0.10);
-      setTimeout(() => playTone(880.0, 0.24, 'triangle', 0.11), 90);
-      onCatch?.(item);
-    }, delay);
-    return true;
-  }
-  ballMesh.position.set(soccer.x, soccer.y, soccer.z);
-  scene.add(ballMesh);
-
-  function getBallState() {
-    return {
-      x: Number(soccer.x.toFixed(2)),
-      y: Number(soccer.y.toFixed(2)),
-      z: Number(soccer.z.toFixed(2)),
-      vx: Number(soccer.vx.toFixed(2)),
-      vy: Number(soccer.vy.toFixed(2)),
-      vz: Number(soccer.vz.toFixed(2))
-    };
-  }
-
-  const pitchMinX = pitchX - pitchW * 0.5 + soccer.r;
-  const pitchMaxX = pitchX + pitchW * 0.5 - soccer.r;
-  const pitchMinZ = pitchZ - pitchH * 0.5 + soccer.r;
-  const pitchMaxZ = pitchZ + pitchH * 0.5 - soccer.r;
-
-  function clampBallToPitch() {
-    soccer.x = Math.max(pitchMinX, Math.min(pitchMaxX, soccer.x));
-    soccer.z = Math.max(pitchMinZ, Math.min(pitchMaxZ, soccer.z));
-    soccer.y = Math.max(pitchY + soccer.r, soccer.y);
-  }
-
-  function applyRemoteBall(bState) {
-    if (!bState) return;
-    const ts = Number(bState.ts) || Date.now();
-    if (ts < soccer.lastRemoteTs) return;
-    soccer.lastRemoteTs = ts;
-    soccer.x = Number(bState.x) || soccer.x;
-    soccer.y = Number(bState.y) || soccer.y;
-    soccer.z = Number(bState.z) || soccer.z;
-    soccer.vx = Number(bState.vx) || 0;
-    soccer.vy = Number(bState.vy) || 0;
-    soccer.vz = Number(bState.vz) || 0;
-    clampBallToPitch();
-  }
-
   // --- Interaction Handlers ---
   function setJukeboxPlaying(nextState, player = null) {
     const target = Boolean(nextState);
@@ -797,7 +727,6 @@ export function createActivities(scene, worldData, { onBallSync, onScoreSync } =
     getBallState,
     applyRemoteBall,
     applyRemoteScore,
-    castFishing,
     startRace,
     cancelRace,
     playTone,

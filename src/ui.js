@@ -171,7 +171,6 @@ export const ACTION_SVGS = {
   garage:   `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94Z"/></svg>`,
   seat:     `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5"/><path d="M4 13h16v4H4z"/><path d="M6 17v4M18 17v4"/></svg>`,
   fountain: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/></svg>`,
-  fish:     `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C5.4 9.5 3.6 8.5 2 8.5c1.1 2.2 1.1 4.8 0 7 1.6 0 3.4-1 5-2.17"/></svg>`,
   balloon:  `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 0-7 7c0 3.6 3.1 6.6 5 8h4c1.9-1.4 5-4.4 5-8a7 7 0 0 0-7-7Z"/><path d="M10 17v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3"/><path d="M12 2c-2 2.5-2 11.5 0 15"/><path d="M12 2c2 2.5 2 11.5 0 15"/></svg>`,
   capital:  `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/></svg>`,
   catchmind:`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"/><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"/><circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"/><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.68 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/></svg>`
@@ -187,7 +186,7 @@ const LORE_RULES = [
   {
     badge: '작화',
     title: '2–3. 모양 툴 금지 & 국기 직접 그리기',
-    text: '사각형·원형·곡선·직선 등 모든 모양 툴 사용이 금지됩니다. 인터넷 국기 사진 복사·붙여넣기, 국기 형태 변형, 미국 별을 "★50"으로 생략하는 행위도 금지되며 최대한 원형에 가깝게 직접 그립니다.'
+    text: '사각형·원형·곡선·직선 등 모든 모양 툴 사용이 금지됩니다. 인터넷 국기 사진 복사·붙여넣기, 국기 형태 변형, 미국 별을 "50"으로 생략하는 행위도 금지되며 최대한 원형에 가깝게 직접 그립니다.'
   },
   {
     badge: '작화',
@@ -305,7 +304,6 @@ export function createUI({
   const btnShareRoom = document.getElementById('btn-share-room');
   const flagPreview = document.getElementById('profile-flag-preview');
   const peerCountNum = document.getElementById('peer-count-num');
-  const lobbyDot = document.getElementById('lobby-dot');
   const iconMapZoom = document.getElementById('icon-map-zoom');
   const btnAction = document.getElementById('btn-action');
   const nameLayer = document.getElementById('name-layer');
@@ -508,10 +506,6 @@ export function createUI({
   function setPeerCount(n, mode) {
     const count = Math.max(1, Number(n) || 1);
     if (peerCountNum) peerCountNum.textContent = String(count);
-    if (lobbyDot && mode !== undefined) {
-      lobbyDot.classList.toggle('p2p', mode === 'p2p');
-      lobbyDot.classList.toggle('connecting', mode === 'connecting');
-    }
   }
 
   function commitNick(applyFallback = false) {
@@ -651,7 +645,7 @@ export function createUI({
       btnRaceCancel.style.display = 'inline-flex';
     } else if (rs.finishFlash > 0) {
       raceHud.classList.remove('hidden');
-      const bestStr = rs.best ? ` ★${rs.best.toFixed(1)}s` : '';
+      const bestStr = rs.best ? ` · ${rs.best.toFixed(1)}s` : '';
       raceStatus.textContent = `${rs.total}/${rs.total}${bestStr}`;
       raceTimer.textContent = `${rs.lastFinish.toFixed(1)}s`;
       btnRaceCancel.style.display = 'none';
@@ -1046,7 +1040,7 @@ export function createUI({
   function renderQuizRound() {
     if (quizRound >= quizOrder.length) {
       quizProgress.textContent = `${quizOrder.length} / ${quizOrder.length}`;
-      quizScoreEl.textContent = `★ ${quizScore}`;
+      quizScoreEl.textContent = `${quizScore}`;
       renderQuizFlag('UN');
       quizFeedback.textContent = `${quizScore} / ${quizOrder.length}`;
       quizOptions.innerHTML = '';
@@ -1062,7 +1056,7 @@ export function createUI({
     quizLocked = false;
     const answer = quizOrder[quizRound];
     quizProgress.textContent = `${quizRound + 1} / ${quizOrder.length}`;
-    quizScoreEl.textContent = `★ ${quizScore}`;
+    quizScoreEl.textContent = `${quizScore}`;
     renderQuizFlag(answer);
     quizFeedback.textContent = '';
 
@@ -1093,7 +1087,7 @@ export function createUI({
           quizFeedback.textContent = labelOf(answer);
           onSound?.(220, 0.22);
         }
-        quizScoreEl.textContent = `★ ${quizScore}`;
+        quizScoreEl.textContent = `${quizScore}`;
         setTimeout(() => {
           quizRound++;
           renderQuizRound();
@@ -1130,7 +1124,7 @@ export function createUI({
 
   function updateMemStats() {
     memMovesEl.textContent = String(memMoves);
-    memBestEl.textContent = memBest ? `★${memBest}` : '';
+    memBestEl.textContent = memBest ? `${memBest}` : '';
   }
 
   function startMemoryGame() {
@@ -1508,8 +1502,6 @@ export function createUI({
       btn.classList.toggle('active', tid === cmActiveTable);
       const tb = cmTables[tid];
       const activeNow = Boolean(tb?.roundId && !tb.winner && (Date.now() - (tb.startedAt || 0) < (tb.durationMs || 60000)));
-      const dot = btn.querySelector(`[data-dot="${tid}"]`);
-      dot?.classList.toggle('hidden', !activeNow);
     });
 
     if (cmModeBtn) {
@@ -1534,7 +1526,7 @@ export function createUI({
       cmDrawTools?.classList.add('hidden');
       cmGuessWrap?.classList.add('hidden');
       if (cmBanner) {
-        cmBanner.textContent = `🎉 ${t.winner.nick} 정답! (${t.winner.word || t.word})`;
+        cmBanner.textContent = `${t.winner.nick} 정답! (${t.winner.word || t.word})`;
         cmBanner.classList.remove('hidden');
       }
     } else if (timeUp) {
@@ -1542,7 +1534,7 @@ export function createUI({
       cmDrawTools?.classList.add('hidden');
       cmGuessWrap?.classList.add('hidden');
       if (cmBanner) {
-        cmBanner.textContent = `⏰ 시간 종료! 정답은 "${t.word}"`;
+        cmBanner.textContent = `시간 종료! 정답은 "${t.word}"`;
         cmBanner.classList.remove('hidden');
       }
     } else {
@@ -1567,7 +1559,7 @@ export function createUI({
     if (cmScoresEl) {
       const entries = Object.entries(cmScores || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
       cmScoresEl.innerHTML = entries
-        .map(([nick, sc], idx) => `<span class="cm-score-chip">${idx === 0 ? '👑 ' : ''}${nick} ${sc}</span>`)
+        .map(([nick, sc], idx) => `<span class="cm-score-chip">${idx === 0 ? '' : ''}${nick} ${sc}</span>`)
         .join('');
     }
   }
@@ -1725,7 +1717,7 @@ export function createUI({
       renderCmUI();
       onSound?.(783.99, 0.22);
       setTimeout(() => onSound?.(1046.5, 0.30), 110);
-      showToast(`🎉 폴치마인드 정답! (${t.word})`);
+      showToast(`폴치마인드 정답! (${t.word})`);
       onCatchmindOp?.({ type: 'cm', action: 'win', tableId: cmActiveTable, roundId: t.roundId, winnerNick: profile.nick, word: t.word });
     } else {
       t.guesses = [...(t.guesses || []), { nick: profile.nick, text: guess }].slice(-18);

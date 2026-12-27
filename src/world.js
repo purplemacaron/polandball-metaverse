@@ -1012,35 +1012,6 @@ export function buildWorld(scene) {
     x: 0, z: 74.0, r: 3.6
   });
 
-  // --- NEW CONTENT 1: Lake Geneva Wooden Fishing Pier (레만 호수 낚시터) ---
-  const pierWoodMat = new THREE.MeshStandardMaterial({ map: getWoodTex('plank', 2, 2), roughness: 0.78 });
-  const pierGrp = new THREE.Group();
-  pierGrp.position.set(-16.0, 0.0, 53.8);
-  const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.24, 3.8), pierWoodMat);
-  pierDeck.position.set(0, 0.36, 0.6);
-  pierDeck.castShadow = true;
-  pierDeck.receiveShadow = true;
-  pierGrp.add(pierDeck);
-  for (const [px, pz] of [[-2.3, 2.2], [2.3, 2.2], [-2.3, -0.9], [2.3, -0.9]]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.1, 10), pierWoodMat);
-    post.position.set(px, 0.55, pz);
-    pierGrp.add(post);
-  }
-  // Fishing rod prop leaning at pier edge
-  const rodMat = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 0.5 });
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 2.6, 8), rodMat);
-  rod.position.set(1.6, 1.35, 2.0);
-  rod.rotation.x = 0.58;
-  pierGrp.add(rod);
-  scene.add(pierGrp);
-  interactions.push({
-    id: 'lake_fishing',
-    kind: 'fishing',
-    label: '레만 호수 낚시하기 (E)',
-    icon: 'fish',
-    x: -16.0, z: 53.6, r: 3.6
-  });
-
   // --- NEW CONTENT 2: Alpine Trampoline Pad (알프스 점핑 트램펄린) on East Lawn ---
   const TRAMPOLINE_POS = { x: 16.0, z: 68.5, r: 3.1 };
   const trampGrp = new THREE.Group();

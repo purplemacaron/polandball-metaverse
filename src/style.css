@@ -93,16 +93,6 @@ canvas#world.paint-cursor { cursor: crosshair; }
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #4ade80;
-  flex-shrink: 0;
-}
-.status-dot.connecting { background: #facc15; }
-.status-dot.p2p { background: #38bdf8; }
-
 #race-hud {
   pointer-events: auto;
   display: inline-flex;
@@ -1042,13 +1032,6 @@ body.touch-mode #btn-touch-jump { display: flex !important; }
   font-size: 12px !important;
   font-weight: 700;
   font-family: inherit;
-}
-.cm-live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: #4ade80;
-  display: inline-block;
 }
 .cm-cat-row {
   display: flex;

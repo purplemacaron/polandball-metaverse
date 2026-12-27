@@ -457,11 +457,6 @@ async function boot() {
       player.activity = 'balloon';
       activities.playTone(523.25, 0.16, 'sine', 0.09);
       activities.spawnParticle(worldData.BALLOON_POS.x, worldData.balloonGrp.position.y + 1.5, worldData.BALLOON_POS.z, 'sparkle', 8, 1.6);
-    } else if (act.kind === 'fishing') {
-      const started = activities.castFishing(player, (item) => {
-        ui.showToast(`🎣 [${item.rarity}] ${item.name} 낚시 성공!`);
-      });
-      if (started) ui.showToast('🎣 레만 호수에 낚싯대를 던졌습니다...', 1600);
     } else if (act.kind === 'capitalQuiz') {
       ui.openCapitalQuizModal();
     } else if (act.kind === 'catchmind') {
