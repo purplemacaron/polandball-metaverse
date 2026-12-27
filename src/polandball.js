@@ -306,12 +306,12 @@ export function getFlagTexture(code) {
       // Official tilted Taegeuk + exact 건·곤·감·리 trigrams cleanly framed on front face
       drawTaegeukgi(ctx, cx, cy + 4, 62);
     } else if (code === 'UN') {
-      ctx.fillStyle = '#5b92e5';
+      ctx.fillStyle = '#4b92db';
       ctx.fillRect(0, 0, W, H);
       // Official North-Pole World Map + Twin Symmetrical 13-pair Olive Leaf Wreath!
       drawUNEmblem(ctx, cx, cy + 8, 128);
     } else if (code === 'CH') {
-      ctx.fillStyle = '#d52b1e';
+      ctx.fillStyle = '#da291c';
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#ffffff';
       const arm = 178, thick = 56;

@@ -95,6 +95,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
   let localPlazaOps = cached.plazaOps.slice();
   let lastVehiclesState = {};
   let lastBallState = null;
+  let lastScoreState = null;
   let lastJukeboxState = { playing: false, ts: 0 };
 
   let serverDoodleSeq = 0;
@@ -163,6 +164,8 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
       lastVehiclesState[op.vid] = op;
     } else if (op.type === 'ball') {
       lastBallState = op;
+    } else if (op.type === 'score') {
+      lastScoreState = op;
     } else if (op.type === 'jukebox') {
       lastJukeboxState = { playing: Boolean(op.playing), ts: Date.now() };
     }
@@ -334,7 +337,9 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
           plazaOps: freshPlaza,
           vehicles: snap.vehicles || {},
           ball: snap.ball || null,
-          jukebox: snap.jukebox || null
+          score: snap.score || null,
+          jukebox: snap.jukebox || null,
+          catchmind: snap.catchmind || null
         });
       });
 
@@ -349,6 +354,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
               plazaOps: localPlazaOps.slice(-600),
               vehicles: lastVehiclesState,
               ball: lastBallState,
+              score: lastScoreState,
               jukebox: lastJukeboxState
             }, { target: peerId })?.catch?.(() => {});
           } catch {}
@@ -585,7 +591,9 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
             plazaOps: freshPlaza,
             vehicles: w.vehicles || {},
             ball: w.ball || null,
-            jukebox: w.jukebox || null
+            score: w.score || null,
+            jukebox: w.jukebox || null,
+            catchmind: w.catchmind || null
           });
         }
         if (Array.isArray(w.events)) {

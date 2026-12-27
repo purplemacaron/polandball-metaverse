@@ -763,17 +763,17 @@ export function drawTaegeukgi(ctx, cx, cy, R) {
   drawTrigram(-1,  1,  barPerp, [0, 1, 0]);
 }
 
-// Official United Nations Emblem: North-Pole Azimuthal Equidistant World Map + Twin Symmetrical Olive Branches
+// Official United Nations Emblem: 5-Ring North-Pole Azimuthal Equidistant World Map (Prime Meridian Down) + Twin Olive Branches
 export function drawUNEmblem(ctx, cx, cy, R) {
   ctx.save();
   ctx.translate(cx, cy);
-  const globeR = R * 0.66;
+  const globeR = R * 0.64;
   const gY = -R * 0.08;
 
-  // 1) Grid: 4 concentric latitude circles + 8 radial meridians
+  // 1) Official Grid: 5 concentric latitude circles (60N, 30N, 0, 30S, 60S) + 8 radial meridians (every 45 deg, 0 deg pointing DOWN)
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1.4, R * 0.022);
-  for (const frac of [0.24, 0.49, 0.74, 1.0]) {
+  ctx.lineWidth = Math.max(1.3, R * 0.020);
+  for (const frac of [0.20, 0.40, 0.60, 0.80, 1.0]) {
     ctx.beginPath();
     ctx.arc(0, gY, globeR * frac, 0, Math.PI * 2);
     ctx.stroke();
@@ -786,18 +786,21 @@ export function drawUNEmblem(ctx, cx, cy, R) {
     ctx.stroke();
   }
 
-  // 2) Crisp North-Pole Azimuthal World Map Continents (clipped cleanly to globeR)
+  // 2) Accurate North-Pole Azimuthal Equidistant Continents (lat in deg, lon in deg; 0E = down (+Y), 90E = right (+X), 180 = up (-Y), 90W = left (-X))
   ctx.save();
   ctx.beginPath();
   ctx.arc(0, gY, globeR * 0.99, 0, Math.PI * 2);
   ctx.clip();
   ctx.fillStyle = '#ffffff';
 
-  const drawPoly = (pts) => {
+  const drawGeoPoly = (latLonPts) => {
     ctx.beginPath();
-    pts.forEach(([x, y], idx) => {
-      const px = x * globeR;
-      const py = gY + y * globeR;
+    latLonPts.forEach(([lat, lon], idx) => {
+      // Azimuthal equidistant from North Pole (90N) out to 60S (150 deg span)
+      const r = ((90 - lat) / 150) * globeR;
+      const rad = (lon * Math.PI) / 180;
+      const px = Math.sin(rad) * r;
+      const py = gY + Math.cos(rad) * r;
       if (idx === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     });
@@ -805,42 +808,61 @@ export function drawUNEmblem(ctx, cx, cy, R) {
     ctx.fill();
   };
 
-  // North America (upper-left quadrant)
-  drawPoly([
-    [-0.14, -0.28], [-0.30, -0.18], [-0.46, -0.16], [-0.62, -0.26],
-    [-0.66, -0.38], [-0.52, -0.52], [-0.38, -0.58], [-0.26, -0.46], [-0.18, -0.36]
+  // North America (Alaska, Canada, USA, Mexico, Central America)
+  drawGeoPoly([
+    [70, -162], [71, -135], [68, -110], [63, -92], [58, -78], [52, -56],
+    [45, -64], [40, -74], [30, -81], [25, -80], [29, -89], [26, -97],
+    [19, -96], [21, -87], [14, -84], [8, -78], [9, -84], [16, -95],
+    [22, -106], [32, -117], [48, -124], [58, -137], [60, -150], [62, -165]
   ]);
   // Greenland
-  drawPoly([[-0.12, -0.26], [-0.04, -0.18], [-0.10, -0.08], [-0.20, -0.14]]);
-  // Central & South America (far left-lower curve)
-  drawPoly([
-    [-0.62, -0.24], [-0.74, -0.16], [-0.82, -0.02], [-0.86, 0.18],
-    [-0.76, 0.34], [-0.64, 0.24], [-0.60, 0.04], [-0.54, -0.14]
+  drawGeoPoly([[82, -35], [76, -18], [68, -26], [60, -44], [68, -54], [78, -68]]);
+  // Baffin / Arctic Canadian islands
+  drawGeoPoly([[73, -84], [69, -68], [63, -66], [66, -78]]);
+  // South America
+  drawGeoPoly([
+    [10, -75], [11, -62], [4, -51], [-5, -35], [-15, -39], [-24, -46],
+    [-35, -54], [-46, -66], [-54, -69], [-50, -75], [-36, -73], [-18, -71],
+    [-5, -81], [4, -77]
   ]);
-  // Europe (lower-center / slight right)
-  drawPoly([
-    [0.02, -0.14], [0.16, -0.10], [0.28, 0.02], [0.22, 0.18],
-    [0.06, 0.24], [-0.04, 0.16], [-0.02, 0.02]
+  // Europe (Iberia, France, Italy, Balkans, Scandinavia, Russia) + Eurasia
+  drawGeoPoly([
+    [36, -9], [43, -9], [48, -4], [51, 2], [54, 9], [58, 6], [64, 10],
+    [70, 20], [70, 32], [68, 42], [72, 68], [75, 104], [71, 140], [66, 172],
+    [60, 164], [53, 141], [43, 132], [38, 127], [34, 126], [40, 121],
+    [31, 122], [22, 114], [20, 106], [11, 109], [8, 100], [16, 97],
+    [22, 90], [16, 81], [8, 77], [22, 69], [25, 62], [26, 56], [22, 59],
+    [13, 44], [20, 40], [29, 34], [32, 35], [37, 35], [40, 26], [37, 23],
+    [42, 18], [45, 13], [40, 18], [38, 15], [44, 8], [40, 0], [36, -5]
   ]);
-  // Africa (bottom-center extending downward)
-  drawPoly([
-    [-0.08, 0.26], [0.16, 0.24], [0.34, 0.34], [0.38, 0.52],
-    [0.24, 0.72], [0.06, 0.80], [-0.04, 0.64], [-0.10, 0.42]
+  // British Isles
+  drawGeoPoly([[58, -5], [57, -2], [51, 1], [50, -5], [55, -6]]);
+  // Africa
+  drawGeoPoly([
+    [36, -6], [37, 10], [32, 15], [31, 32], [22, 37], [12, 44], [11, 51],
+    [2, 45], [-10, 40], [-25, 33], [-34, 24], [-34, 18], [-18, 12],
+    [-6, 12], [4, 9], [5, -4], [11, -16], [21, -17], [30, -10]
   ]);
-  // Eurasia / Asia (right hemisphere sweeping up & right)
-  drawPoly([
-    [0.14, -0.22], [0.32, -0.36], [0.54, -0.32], [0.68, -0.16],
-    [0.72, 0.06], [0.62, 0.26], [0.46, 0.32], [0.32, 0.22], [0.24, 0.04], [0.16, -0.10]
+  // Madagascar
+  drawGeoPoly([[-13, 49], [-25, 47], [-25, 44], [-15, 46]]);
+  // Japan
+  drawGeoPoly([[44, 144], [38, 141], [32, 131], [35, 135], [41, 140]]);
+  // Indonesia / Sumatra / Java / Borneo / Philippines
+  drawGeoPoly([[5, 96], [-6, 106], [-8, 115], [-6, 110], [2, 100]]);
+  drawGeoPoly([[6, 117], [-3, 116], [-3, 110], [2, 110]]);
+  drawGeoPoly([[18, 121], [10, 125], [8, 122], [15, 120]]);
+  // New Guinea
+  drawGeoPoly([[-1, 132], [-9, 148], [-10, 144], [-4, 134]]);
+  // Australia
+  drawGeoPoly([
+    [-12, 131], [-12, 136], [-11, 142], [-20, 149], [-28, 153], [-37, 150],
+    [-38, 141], [-32, 132], [-34, 115], [-22, 114], [-15, 124]
   ]);
-  // India & Southeast Asia
-  drawPoly([[0.46, 0.26], [0.58, 0.32], [0.54, 0.48], [0.42, 0.40]]);
-  // Australia (bottom-right)
-  drawPoly([
-    [0.64, 0.46], [0.82, 0.40], [0.90, 0.54], [0.80, 0.68], [0.64, 0.64], [0.58, 0.54]
-  ]);
+  // New Zealand
+  drawGeoPoly([[-36, 174], [-41, 176], [-46, 168], [-42, 171]]);
   ctx.restore();
 
-  // 3) Twin Symmetrical Olive Branches (curved stems crossing at bottom + paired pointed olive leaves!)
+  // 3) Twin Symmetrical Olive Branches (curved stems crossing at bottom + 13 paired pointed leaves)
   const wreathR = R * 0.88;
   ctx.strokeStyle = '#ffffff';
   ctx.fillStyle = '#ffffff';
@@ -848,13 +870,11 @@ export function drawUNEmblem(ctx, cx, cy, R) {
   ctx.lineWidth = Math.max(2.0, R * 0.042);
 
   for (const side of [-1, 1]) {
-    // Graceful outer curved stem from bottom crossing up to upper crown
     ctx.beginPath();
-    const steps = 24;
+    const steps = 28;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
-      // Angle runs from bottom-cross (PI/2 - 0.14*side) up around side to top-opening (PI/2 + 2.48*side)
-      const ang = Math.PI * 0.5 + side * (-0.16 + t * 2.52);
+      const ang = Math.PI * 0.5 + side * (-0.18 + t * 2.50);
       const rad = wreathR * (0.94 + Math.sin(t * Math.PI) * 0.08);
       const sx = Math.cos(ang) * rad;
       const sy = gY * 0.35 + Math.sin(ang) * rad;
@@ -863,18 +883,17 @@ export function drawUNEmblem(ctx, cx, cy, R) {
     }
     ctx.stroke();
 
-    // 13 paired pointed olive leaves hugging both sides of the curved stem
     const leafPairs = 13;
     for (let k = 1; k <= leafPairs; k++) {
-      const t = k / (leafPairs + 0.6);
-      const ang = Math.PI * 0.5 + side * (-0.06 + t * 2.42);
+      const t = k / (leafPairs + 0.5);
+      const ang = Math.PI * 0.5 + side * (-0.04 + t * 2.38);
       const rad = wreathR * (0.94 + Math.sin(t * Math.PI) * 0.08);
       const bx = Math.cos(ang) * rad;
       const by = gY * 0.35 + Math.sin(ang) * rad;
       const tangent = ang + side * Math.PI * 0.5;
       const lScale = (0.72 + Math.sin(t * Math.PI) * 0.42) * R;
       const lLen = lScale * 0.145;
-      const lWid = lScale * 0.052;
+      const lWid = lScale * 0.050;
 
       for (const dir of [-1, 1]) {
         const leafAng = tangent + dir * 0.52;
@@ -1023,22 +1042,23 @@ export function drawSpainCrest(ctx, cx, cy, s) {
 
 // Crisp authentic 3:2 Ceremonial Flags for ALL 16 Geneva Nations (Switzerland & UN Hero Flags + World Avenue!)
 export function getNationalFlagTex(code = 'CH') {
-  return makeTex(`nat_flag_v6_${code}`, 512, (ctx, W, H) => {
+  return makeTex(`nat_flag_v7_${code}`, 512, (ctx, W, H) => {
     if (code === 'CH') {
-      ctx.fillStyle = '#d52b1e';
+      ctx.fillStyle = '#da291c';
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#ffffff';
-      const arm = H * 0.62;
-      const thick = H * 0.20;
+      const arm = H * (20 / 32);
+      const thick = H * (6 / 32);
       ctx.fillRect((W - thick) * 0.5, (H - arm) * 0.5, thick, arm);
       ctx.fillRect((W - arm) * 0.5, (H - thick) * 0.5, arm, thick);
     } else if (code === 'UN') {
-      ctx.fillStyle = '#5b92e5';
+      ctx.fillStyle = '#4b92db';
       ctx.fillRect(0, 0, W, H);
-      drawUNEmblem(ctx, W * 0.5, H * 0.5, H * 0.39);
+      drawUNEmblem(ctx, W * 0.5, H * 0.5, H * 0.40);
     } else if (code === 'PL') {
-      ctx.fillStyle = '#d92038'; ctx.fillRect(0, 0, W, H * 0.5);
-      ctx.fillStyle = '#f8f9fb'; ctx.fillRect(0, H * 0.5, W, H * 0.5);
+      // Official Republic of Poland flag (white top, crimson bottom)
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H * 0.5);
+      ctx.fillStyle = '#dc143c'; ctx.fillRect(0, H * 0.5, W, H * 0.5);
     } else if (code === 'KR') {
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
       drawTaegeukgi(ctx, W * 0.5, H * 0.5, H * 0.25);
@@ -1048,37 +1068,36 @@ export function getNationalFlagTex(code = 'CH') {
         ctx.fillStyle = i % 2 === 0 ? '#b22234' : '#ffffff';
         ctx.fillRect(0, i * sh, W, sh + 1);
       }
-      const cw = W * 0.42, ch = sh * 7;
+      const cw = W * 0.40, ch = sh * 7;
       ctx.fillStyle = '#3c3b6e';
       ctx.fillRect(0, 0, cw, ch);
       ctx.fillStyle = '#ffffff';
-      // Official 50-star staggered 9-row grid (6-5-6-5-6-5-6-5-6)
       for (let row = 0; row < 9; row++) {
         const cols = row % 2 === 0 ? 6 : 5;
         const y = ((row + 1) / 10) * ch;
         for (let col = 0; col < cols; col++) {
           const x = ((col * 2 + (row % 2 === 0 ? 1 : 2)) / 12) * cw;
-          drawFiveStar(ctx, x, y, 6.2);
+          drawFiveStar(ctx, x, y, 6.0);
         }
       }
     } else if (code === 'DE') {
-      ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, W, H / 3);
-      ctx.fillStyle = '#d61e2a'; ctx.fillRect(0, H / 3, W, H / 3);
-      ctx.fillStyle = '#f8c81c'; ctx.fillRect(0, (2 * H) / 3, W, H / 3);
+      ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, W, H / 3);
+      ctx.fillStyle = '#dd0000'; ctx.fillRect(0, H / 3, W, H / 3);
+      ctx.fillStyle = '#ffce00'; ctx.fillRect(0, (2 * H) / 3, W, H / 3);
     } else if (code === 'FR') {
-      ctx.fillStyle = '#0055a4'; ctx.fillRect(0, 0, W / 3, H);
-      ctx.fillStyle = '#f8f9fb'; ctx.fillRect(W / 3, 0, W / 3, H);
-      ctx.fillStyle = '#ef4135'; ctx.fillRect((2 * W) / 3, 0, W / 3, H);
+      ctx.fillStyle = '#002395'; ctx.fillRect(0, 0, W / 3, H);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(W / 3, 0, W / 3, H);
+      ctx.fillStyle = '#ed2939'; ctx.fillRect((2 * W) / 3, 0, W / 3, H);
     } else if (code === 'IT') {
       ctx.fillStyle = '#009246'; ctx.fillRect(0, 0, W / 3, H);
-      ctx.fillStyle = '#f8f9fb'; ctx.fillRect(W / 3, 0, W / 3, H);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(W / 3, 0, W / 3, H);
       ctx.fillStyle = '#ce2b37'; ctx.fillRect((2 * W) / 3, 0, W / 3, H);
     } else if (code === 'JP') {
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#bc002d';
       ctx.beginPath(); ctx.arc(W * 0.5, H * 0.5, H * 0.30, 0, Math.PI * 2); ctx.fill();
     } else if (code === 'CZ') {
-      ctx.fillStyle = '#f8f9fb'; ctx.fillRect(0, 0, W, H * 0.5);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H * 0.5);
       ctx.fillStyle = '#d7141a'; ctx.fillRect(0, H * 0.5, W, H * 0.5);
       ctx.fillStyle = '#11457e';
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * 0.5, H * 0.5); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
@@ -1086,10 +1105,11 @@ export function getNationalFlagTex(code = 'CH') {
       ctx.fillStyle = '#005bbb'; ctx.fillRect(0, 0, W, H * 0.5);
       ctx.fillStyle = '#ffd500'; ctx.fillRect(0, H * 0.5, W, H * 0.5);
     } else if (code === 'SE') {
+      // Official 5:2:9 horizontal & 4:2:4 vertical Nordic cross
       ctx.fillStyle = '#006aa7'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#fecc02';
-      ctx.fillRect(W * 0.30, 0, H * 0.18, H);
-      ctx.fillRect(0, H * 0.41, W, H * 0.18);
+      ctx.fillRect(W * (5 / 16), 0, W * (2 / 16), H);
+      ctx.fillRect(0, H * (4 / 10), W, H * (2 / 10));
     } else if (code === 'CA') {
       ctx.fillStyle = '#d80621';
       ctx.fillRect(0, 0, W * 0.25, H);
@@ -1105,17 +1125,30 @@ export function getNationalFlagTex(code = 'CH') {
       ctx.fillStyle = '#f1bf00'; ctx.fillRect(0, H * 0.25, W, H * 0.50);
       drawSpainCrest(ctx, W * 0.33, H * 0.5, H * 0.24);
     } else if (code === 'GB') {
+      // Official Union Jack with exact clockwise counterchanged St. Patrick's saltire
       ctx.fillStyle = '#012169'; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = H * 0.20;
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, H); ctx.moveTo(W, 0); ctx.lineTo(0, H); ctx.stroke();
-      ctx.strokeStyle = '#c8102e'; ctx.lineWidth = H * 0.068;
+
+      const drawSaltireQuad = (clipX, clipY, x0, y0, x1, y1, dy) => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(clipX, clipY, W * 0.5, H * 0.5);
+        ctx.clip();
+        ctx.strokeStyle = '#c8102e';
+        ctx.lineWidth = H * 0.068;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0 + dy);
+        ctx.lineTo(x1, y1 + dy);
+        ctx.stroke();
+        ctx.restore();
+      };
       const off = H * 0.036;
-      ctx.beginPath();
-      ctx.moveTo(0, off); ctx.lineTo(W * 0.5, H * 0.5 + off);
-      ctx.moveTo(W, -off); ctx.lineTo(W * 0.5, H * 0.5 - off);
-      ctx.moveTo(W, H - off); ctx.lineTo(W * 0.5, H * 0.5 - off);
-      ctx.moveTo(0, H + off); ctx.lineTo(W * 0.5, H * 0.5 + off);
-      ctx.stroke();
+      drawSaltireQuad(0,       0,       0, 0, W * 0.5, H * 0.5,  off); // Top-Left: below diagonal
+      drawSaltireQuad(W * 0.5, 0,       W, 0, W * 0.5, H * 0.5, -off); // Top-Right: above diagonal
+      drawSaltireQuad(W * 0.5, H * 0.5, W, H, W * 0.5, H * 0.5, -off); // Bottom-Right: above diagonal
+      drawSaltireQuad(0,       H * 0.5, 0, H, W * 0.5, H * 0.5,  off); // Bottom-Left: below diagonal
+
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(W * 0.5 - H * 0.165, 0, H * 0.33, H);
       ctx.fillRect(0, H * 0.5 - H * 0.165, W, H * 0.33);

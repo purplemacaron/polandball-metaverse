@@ -70,7 +70,7 @@ function makeParticleTex(kind) {
   return tex;
 }
 
-export function createActivities(scene, worldData, { onBallSync } = {}) {
+export function createActivities(scene, worldData, { onBallSync, onScoreSync } = {}) {
   const texDust = makeParticleTex('dust');
   const texNote = makeParticleTex('note');
   const texSparkle = makeParticleTex('sparkle');
@@ -223,52 +223,124 @@ export function createActivities(scene, worldData, { onBallSync } = {}) {
     }
   }
 
-  // --- South-West Mini Soccer Pitch ---
+  // --- South-West Mini Soccer Pitch (crisp markings, penalty boxes, clean goals) ---
   const pitchX = -16.0;
   const pitchZ = 41.0;
   const pitchW = 14.0;
   const pitchH = 9.0;
   const pitchY = 0.04;
   const turf = new THREE.Mesh(
-    new THREE.PlaneGeometry(pitchW, pitchH),
-    new THREE.MeshStandardMaterial({ color: 0x4f9442, roughness: 0.90 })
+    new THREE.PlaneGeometry(pitchW + 0.8, pitchH + 0.8),
+    new THREE.MeshStandardMaterial({ color: 0x4b9140, roughness: 0.88 })
   );
   turf.rotation.x = -Math.PI * 0.5;
   turf.position.set(pitchX, pitchY, pitchZ);
   turf.receiveShadow = true;
   scene.add(turf);
 
-  const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.85 });
-  const midLine = new THREE.Mesh(new THREE.PlaneGeometry(0.16, pitchH - 0.5), lineMat);
-  midLine.rotation.x = -Math.PI * 0.5;
-  midLine.position.set(pitchX, pitchY + 0.01, pitchZ);
-  scene.add(midLine);
-  const centerRing = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.50, 28), lineMat);
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.92 });
+  const addLine = (w, h, lx, lz) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lineMat);
+    m.rotation.x = -Math.PI * 0.5;
+    m.position.set(pitchX + lx, pitchY + 0.012, pitchZ + lz);
+    scene.add(m);
+  };
+  // Outer touchlines & goal lines
+  addLine(pitchW, 0.14, 0, -pitchH * 0.5);
+  addLine(pitchW, 0.14, 0,  pitchH * 0.5);
+  addLine(0.14, pitchH, -pitchW * 0.5, 0);
+  addLine(0.14, pitchH,  pitchW * 0.5, 0);
+  // Halfway line & penalty boxes
+  addLine(0.14, pitchH, 0, 0);
+  for (const s of [-1, 1]) {
+    addLine(2.2, 0.12, s * (pitchW * 0.5 - 1.1), -2.4);
+    addLine(2.2, 0.12, s * (pitchW * 0.5 - 1.1),  2.4);
+    addLine(0.12, 4.92, s * (pitchW * 0.5 - 2.2), 0);
+  }
+  const centerRing = new THREE.Mesh(new THREE.RingGeometry(1.38, 1.52, 32), lineMat);
   centerRing.rotation.x = -Math.PI * 0.5;
-  centerRing.position.set(pitchX, pitchY + 0.012, pitchZ);
+  centerRing.position.set(pitchX, pitchY + 0.014, pitchZ);
   scene.add(centerRing);
+  const centerDot = new THREE.Mesh(new THREE.CircleGeometry(0.18, 16), lineMat);
+  centerDot.rotation.x = -Math.PI * 0.5;
+  centerDot.position.set(pitchX, pitchY + 0.015, pitchZ);
+  scene.add(centerDot);
 
-  const goalMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.35 });
-  const netMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.5, wireframe: true });
-  for (const gx of [pitchX - pitchW * 0.46, pitchX + pitchW * 0.46]) {
+  const goalMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.30, metalness: 0.35 });
+  const netMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.28, side: THREE.DoubleSide, roughness: 0.8 });
+  const goalHalfW = 1.85;
+  const goalH = 2.05;
+  const goalDepth = 1.15;
+  for (const gx of [pitchX - pitchW * 0.5, pitchX + pitchW * 0.5]) {
     const gGrp = new THREE.Group();
     const s = gx < pitchX ? -1 : 1;
-    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.0, 8), goalMat);
-    p1.position.set(0, 1.0, -1.8);
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, goalH, 10), goalMat);
+    p1.position.set(0, goalH * 0.5, -goalHalfW);
     const p2 = p1.clone();
-    p2.position.set(0, 1.0, 1.8);
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.68, 8), goalMat);
+    p2.position.set(0, goalH * 0.5, goalHalfW);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, goalHalfW * 2 + 0.14, 10), goalMat);
     bar.rotation.x = Math.PI * 0.5;
-    bar.position.set(0, 2.0, 0);
-    const net = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.0, 3.6), netMat);
-    net.position.set(s * 0.50, 1.0, 0);
-    gGrp.add(p1, p2, bar, net);
+    bar.position.set(0, goalH, 0);
+    // Clean back, top, and side net panels (open front!)
+    const backNet = new THREE.Mesh(new THREE.PlaneGeometry(goalHalfW * 2, goalH), netMat);
+    backNet.rotation.y = Math.PI * 0.5;
+    backNet.position.set(s * goalDepth, goalH * 0.5, 0);
+    const topNet = new THREE.Mesh(new THREE.PlaneGeometry(goalDepth, goalHalfW * 2), netMat);
+    topNet.rotation.x = -Math.PI * 0.5;
+    topNet.position.set(s * goalDepth * 0.5, goalH, 0);
+    const sideNet1 = new THREE.Mesh(new THREE.PlaneGeometry(goalDepth, goalH), netMat);
+    sideNet1.position.set(s * goalDepth * 0.5, goalH * 0.5, -goalHalfW);
+    const sideNet2 = sideNet1.clone();
+    sideNet2.position.set(s * goalDepth * 0.5, goalH * 0.5, goalHalfW);
+    gGrp.add(p1, p2, bar, backNet, topNet, sideNet1, sideNet2);
     gGrp.position.set(gx, pitchY, pitchZ);
     scene.add(gGrp);
   }
 
   const ballMesh = buildSoccerBall(0.46);
   const soccer = { x: pitchX, y: pitchY + 0.46, z: pitchZ, vx: 0, vy: 0, vz: 0, r: 0.46, mesh: ballMesh, lastRemoteTs: 0 };
+  const soccerScore = { left: 0, right: 0, lastRemoteTs: 0 };
+  function applyRemoteScore(sc) {
+    if (!sc) return;
+    const ts = Number(sc.ts) || Date.now();
+    if (ts < soccerScore.lastRemoteTs) return;
+    soccerScore.lastRemoteTs = ts;
+    soccerScore.left = Math.max(0, Math.floor(Number(sc.left) || 0));
+    soccerScore.right = Math.max(0, Math.floor(Number(sc.right) || 0));
+    worldData.updateSoccerScoreboard?.(soccerScore.left, soccerScore.right);
+  }
+
+  // Lake Geneva Fishing Mini-Game (10 collectibles!)
+  const FISH_POOL = [
+    { name: '레만 호수 송어', rarity: '일반' },
+    { name: '알프스 은어', rarity: '일반' },
+    { name: '스위스 치즈 캔', rarity: '일반' },
+    { name: '제네바 회중시계', rarity: '희귀' },
+    { name: '프랑스 바게트', rarity: '일반' },
+    { name: '폴란드 황금 뚫어뻥', rarity: '희귀' },
+    { name: '유엔 평화 메달', rarity: '희귀' },
+    { name: '알프스 수정 결정', rarity: '영웅' },
+    { name: '전설의 우주선 설계도', rarity: '전설' },
+    { name: '황금 레만 잉어', rarity: '영웅' }
+  ];
+  let fishingBusy = false;
+  function castFishing(player, onCatch) {
+    if (fishingBusy) return false;
+    fishingBusy = true;
+    playTone(392.0, 0.14, 'sine', 0.08);
+    spawnParticle(-16.0, 0.4, 57.2, 'water', 6, 1.5);
+    const delay = 1300 + Math.random() * 1100;
+    setTimeout(() => {
+      fishingBusy = false;
+      const item = FISH_POOL[Math.floor(Math.random() * FISH_POOL.length)];
+      spawnParticle(-16.0, 0.8, 56.8, 'water', 8, 2.0);
+      spawnParticle(player.x, player.y + 1.9, player.z, 'sparkle', 8, 1.8);
+      playTone(587.33, 0.14, 'triangle', 0.10);
+      setTimeout(() => playTone(880.0, 0.24, 'triangle', 0.11), 90);
+      onCatch?.(item);
+    }, delay);
+    return true;
+  }
   ballMesh.position.set(soccer.x, soccer.y, soccer.z);
   scene.add(ballMesh);
 
@@ -505,7 +577,9 @@ export function createActivities(scene, worldData, { onBallSync } = {}) {
   }
 
   let lastBallKickSyncMs = 0;
+  let lastKickSfxMs = 0;
   let ballOwnedLocally = false;
+  let goalResetTimer = 0;
 
   function update(dt, player) {
     if (bgmDuckTimer > 0) {
@@ -549,74 +623,138 @@ export function createActivities(scene, worldData, { onBallSync } = {}) {
       race.finishFlash = Math.max(0, race.finishFlash - dt);
     }
 
-    // Pitch-contained Soccer Ball kick, bounce & goal physics (ball stays inside the pitch!)
-    const dx = soccer.x - player.x;
-    const dz = soccer.z - player.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 1.38 && dist > 0.01 && Math.abs(player.y - (soccer.y - soccer.r)) < 1.8) {
-      const nx = dx / dist;
-      const nz = dz / dist;
-      soccer.vx = nx * 11.2;
-      soccer.vz = nz * 11.2;
-      soccer.vy = 3.2;
-      ballOwnedLocally = true;
-      playTone(150, 0.12, 'triangle', 0.09);
-      spawnParticle(soccer.x, soccer.y, soccer.z, 'dust', 2, 0.9);
-      const now = performance.now();
-      if (now - lastBallKickSyncMs > 120) {
-        lastBallKickSyncMs = now;
+    // Realistic Pitch-Contained Soccer Physics: smooth dribble, sprint/jump shot, goal-post bounce & net goal detection
+    const floor = pitchY + soccer.r;
+    if (goalResetTimer > 0) {
+      goalResetTimer = Math.max(0, goalResetTimer - dt);
+      soccer.vx *= Math.max(0, 1 - dt * 6);
+      soccer.vz *= Math.max(0, 1 - dt * 6);
+      soccer.vy -= 18 * dt;
+      soccer.x += soccer.vx * dt;
+      soccer.z += soccer.vz * dt;
+      soccer.y = Math.max(floor, soccer.y + soccer.vy * dt);
+      if (goalResetTimer === 0) {
+        soccer.x = pitchX; soccer.y = floor; soccer.z = pitchZ;
+        soccer.vx = 0; soccer.vy = 0; soccer.vz = 0;
+        ballOwnedLocally = false;
         onBallSync?.(getBallState());
       }
-    }
-
-    let nextBX = soccer.x + soccer.vx * dt;
-    let nextBZ = soccer.z + soccer.vz * dt;
-    const inGoalMouthZ = Math.abs(nextBZ - pitchZ) < 1.75;
-    const goalMinX = pitchX - pitchW * 0.46;
-    const goalMaxX = pitchX + pitchW * 0.46;
-
-    // Bounce off top & bottom pitch sidelines
-    if (nextBZ < pitchMinZ) { nextBZ = pitchMinZ; soccer.vz = Math.abs(soccer.vz) * 0.78; }
-    else if (nextBZ > pitchMaxZ) { nextBZ = pitchMaxZ; soccer.vz = -Math.abs(soccer.vz) * 0.78; }
-
-    // Bounce off left & right endlines unless entering goal mouth
-    if (!inGoalMouthZ) {
-      if (nextBX < pitchMinX) { nextBX = pitchMinX; soccer.vx = Math.abs(soccer.vx) * 0.78; }
-      else if (nextBX > pitchMaxX) { nextBX = pitchMaxX; soccer.vx = -Math.abs(soccer.vx) * 0.78; }
     } else {
-      if (nextBX < pitchMinX) nextBX = pitchMinX;
-      if (nextBX > pitchMaxX) nextBX = pitchMaxX;
-    }
+      const dx = soccer.x - player.x;
+      const dz = soccer.z - player.z;
+      const dist = Math.hypot(dx, dz);
+      const minSep = 1.24;
+      if (!player.riding && !player.balloonRide && dist < minSep && dist > 0.001 && Math.abs(player.y - (soccer.y - soccer.r)) < 1.5) {
+        const nx = dx / dist;
+        const nz = dz / dist;
+        // Separate ball cleanly out of player so it never clips or vibrates
+        soccer.x = player.x + nx * (minSep + 0.03);
+        soccer.z = player.z + nz * (minSep + 0.03);
 
-    soccer.x = nextBX;
-    soccer.z = nextBZ;
-    soccer.vy -= 14 * dt;
-    soccer.y += soccer.vy * dt;
-    const floor = pitchY + soccer.r;
-    if (soccer.y <= floor) {
-      soccer.y = floor;
-      if (soccer.vy < -1.2) soccer.vy = -soccer.vy * 0.52;
-      else soccer.vy = 0;
-    }
-    const drag = Math.max(0, 1 - dt * 1.35);
-    soccer.vx *= drag;
-    soccer.vz *= drag;
+        const pSpeed = Math.hypot(player.vx || 0, player.vz || 0);
+        const isPowerShot = pSpeed > 9.6 || !player.grounded;
+        const targetSpeed = isPowerShot ? Math.min(14.5, pSpeed * 1.25 + 2.5) : Math.max(3.8, pSpeed * 1.18 + 0.8);
 
-    if (ballOwnedLocally && Math.hypot(soccer.vx, soccer.vz) < 0.14 && soccer.y <= floor + 0.02) {
-      soccer.vx = 0;
-      soccer.vz = 0;
-      ballOwnedLocally = false;
-      onBallSync?.(getBallState());
-    }
+        // Blend contact normal with player movement direction for accurate aiming!
+        let aimX = nx;
+        let aimZ = nz;
+        if (pSpeed > 0.6) {
+          aimX = nx * 0.55 + (player.vx / pSpeed) * 0.45;
+          aimZ = nz * 0.55 + (player.vz / pSpeed) * 0.45;
+          const al = Math.hypot(aimX, aimZ) || 1;
+          aimX /= al; aimZ /= al;
+        }
+        soccer.vx = aimX * targetSpeed;
+        soccer.vz = aimZ * targetSpeed;
+        if (isPowerShot && soccer.y <= floor + 0.15) soccer.vy = 3.4;
 
-    if (inGoalMouthZ && (soccer.x <= goalMinX + 0.25 || soccer.x >= goalMaxX - 0.25)) {
-      spawnParticle(soccer.x, soccer.y + 1.1, soccer.z, 'confetti', 16, 2.5);
-      playTone(659.25, 0.25, 'triangle', 0.10);
-      setTimeout(() => playTone(880.0, 0.32, 'triangle', 0.10), 110);
-      soccer.x = pitchX; soccer.y = pitchY + soccer.r; soccer.z = pitchZ;
-      soccer.vx = 0; soccer.vy = 0; soccer.vz = 0;
-      ballOwnedLocally = false;
-      onBallSync?.(getBallState());
+        ballOwnedLocally = true;
+        const now = performance.now();
+        if (now - lastKickSfxMs > 180) {
+          lastKickSfxMs = now;
+          playTone(isPowerShot ? 145 : 190, 0.09, 'triangle', isPowerShot ? 0.09 : 0.05);
+          spawnParticle(soccer.x, floor, soccer.z, 'dust', isPowerShot ? 3 : 1, 0.75);
+        }
+        if (now - lastBallKickSyncMs > 130) {
+          lastBallKickSyncMs = now;
+          onBallSync?.(getBallState());
+        }
+      }
+
+      let nextBX = soccer.x + soccer.vx * dt;
+      let nextBZ = soccer.z + soccer.vz * dt;
+      const goalLineLeft = pitchX - pitchW * 0.5;
+      const goalLineRight = pitchX + pitchW * 0.5;
+      const inGoalMouthZ = Math.abs(nextBZ - pitchZ) < goalHalfW - soccer.r * 0.5;
+      const underCrossbar = soccer.y < goalH - soccer.r * 0.3;
+
+      // Collide cleanly with all 4 vertical goal posts
+      for (const [px, pz] of [
+        [goalLineLeft, pitchZ - goalHalfW], [goalLineLeft, pitchZ + goalHalfW],
+        [goalLineRight, pitchZ - goalHalfW], [goalLineRight, pitchZ + goalHalfW]
+      ]) {
+        const pdx = nextBX - px;
+        const pdz = nextBZ - pz;
+        const pd = Math.hypot(pdx, pdz);
+        const pMin = soccer.r + 0.12;
+        if (pd < pMin && pd > 0.001 && soccer.y < goalH + 0.2) {
+          const pnx = pdx / pd, pnz = pdz / pd;
+          nextBX = px + pnx * pMin;
+          nextBZ = pz + pnz * pMin;
+          const dot = soccer.vx * pnx + soccer.vz * pnz;
+          if (dot < 0) {
+            soccer.vx -= 1.82 * dot * pnx;
+            soccer.vz -= 1.82 * dot * pnz;
+            playTone(520, 0.08, 'sine', 0.06);
+          }
+        }
+      }
+
+      // Bounce off top & bottom pitch sidelines
+      if (nextBZ < pitchMinZ) { nextBZ = pitchMinZ; soccer.vz = Math.abs(soccer.vz) * 0.76; }
+      else if (nextBZ > pitchMaxZ) { nextBZ = pitchMaxZ; soccer.vz = -Math.abs(soccer.vz) * 0.76; }
+
+      // Check goal scoring when ball crosses goal line inside mouth & under crossbar
+      if (inGoalMouthZ && underCrossbar && (nextBX <= goalLineLeft - 0.12 || nextBX >= goalLineRight + 0.12)) {
+        const scoredLeftGoal = nextBX <= goalLineLeft - 0.12;
+        if (scoredLeftGoal) soccerScore.right++;
+        else soccerScore.left++;
+        worldData.updateSoccerScoreboard?.(soccerScore.left, soccerScore.right);
+        onScoreSync?.({ left: soccerScore.left, right: soccerScore.right });
+        spawnParticle(nextBX, soccer.y + 1.0, nextBZ, 'confetti', 18, 2.4);
+        playTone(659.25, 0.22, 'triangle', 0.10);
+        setTimeout(() => playTone(880.0, 0.30, 'triangle', 0.10), 110);
+        soccer.x = Math.max(goalLineLeft - goalDepth + soccer.r, Math.min(goalLineRight + goalDepth - soccer.r, nextBX));
+        soccer.z = nextBZ;
+        soccer.vx *= 0.25;
+        soccer.vz *= 0.25;
+        goalResetTimer = 0.85;
+      } else {
+        // Bounce off left & right endlines (or crossbar/above-goal wall) so ball stays in pitch
+        if (nextBX < pitchMinX) { nextBX = pitchMinX; soccer.vx = Math.abs(soccer.vx) * 0.76; }
+        else if (nextBX > pitchMaxX) { nextBX = pitchMaxX; soccer.vx = -Math.abs(soccer.vx) * 0.76; }
+        soccer.x = nextBX;
+        soccer.z = nextBZ;
+      }
+
+      soccer.vy -= 18 * dt;
+      soccer.y += soccer.vy * dt;
+      if (soccer.y <= floor) {
+        soccer.y = floor;
+        if (soccer.vy < -1.4) soccer.vy = -soccer.vy * 0.48;
+        else soccer.vy = 0;
+      }
+      // Smooth grass friction (slower drag on ground, very low air drag)
+      const drag = soccer.y <= floor + 0.04 ? Math.max(0, 1 - dt * 1.95) : Math.max(0, 1 - dt * 0.35);
+      soccer.vx *= drag;
+      soccer.vz *= drag;
+
+      if (ballOwnedLocally && Math.hypot(soccer.vx, soccer.vz) < 0.12 && soccer.y <= floor + 0.02) {
+        soccer.vx = 0;
+        soccer.vz = 0;
+        ballOwnedLocally = false;
+        onBallSync?.(getBallState());
+      }
     }
 
     ballMesh.position.set(soccer.x, soccer.y, soccer.z);
@@ -658,6 +796,8 @@ export function createActivities(scene, worldData, { onBallSync } = {}) {
     emitWaterFx,
     getBallState,
     applyRemoteBall,
+    applyRemoteScore,
+    castFishing,
     startRace,
     cancelRace,
     playTone,

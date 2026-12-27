@@ -17,6 +17,7 @@
   <!-- Real-Player-Only Borderless Overhead Nicknames & Speech Bubbles -->
   <div id="name-layer"></div>
   <div id="bubble-layer"></div>
+  <div id="toast-pill" class="hidden game-glass"></div>
 
   <!-- Top-Left: Minimal Lobby Presence Pill + Active Race HUD -->
   <div class="tl-stack safe-tl">
@@ -72,6 +73,13 @@
     <button id="btn-tool-water" type="button" class="dock-btn game-btn" title="물로 페인트 지우기 (O)" aria-label="물 지우개">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+      </svg>
+    </button>
+    <button id="btn-open-cm" type="button" class="dock-btn game-btn" title="폴치마인드 게임" aria-label="폴치마인드">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"/><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"/>
+        <circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"/><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"/>
+        <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.68 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/>
       </svg>
     </button>
     <div id="paint-extras" class="paint-extras hidden">
@@ -371,6 +379,61 @@
         </div>
       </div>
       <div id="memory-grid" class="memory-grid"></div>
+    </div>
+  </div>
+
+
+  <!-- Modal 7: Real-Time Multiplayer CatchMind (폴치마인드) -->
+  <div id="cm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="폴치마인드">
+    <div class="modal-card cm-card game-glass">
+      <div class="modal-head">
+        <div class="cm-head-left">
+          <span class="modal-title-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span id="cm-word-display">폴치마인드</span>
+          </span>
+          <span id="cm-timer-badge" class="lore-badge">60s</span>
+          <span id="cm-drawer-badge" class="muted-stat"></span>
+        </div>
+        <div class="mini-stats">
+          <button type="button" id="cm-start-btn" class="icon-pill-btn accent-btn" title="새 라운드 출제">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span>출제</span>
+          </button>
+          <button type="button" id="cm-close" class="icon-btn" aria-label="닫기">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="cm-draw-tools" class="doodle-toolbar hidden">
+        <button type="button" id="cm-brush-btn" class="icon-btn active" title="브러시" aria-label="브러시">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
+        <button type="button" id="cm-eraser-btn" class="icon-btn" title="지우개" aria-label="지우개">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/></svg>
+        </button>
+        <div id="cm-colors" class="doodle-colors"></div>
+        <input id="cm-size" type="range" min="3" max="24" value="7" aria-label="브러시 크기" />
+        <button type="button" id="cm-clear-btn" class="icon-btn" title="지우기" aria-label="전체 지우기">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+        </button>
+      </div>
+
+      <div class="doodle-canvas-wrap cm-canvas-wrap">
+        <canvas id="cm-canvas" width="560" height="380"></canvas>
+        <div id="cm-banner" class="cm-banner hidden"></div>
+      </div>
+
+      <div class="cm-foot">
+        <div id="cm-guess-wrap" class="chat-input-wrap cm-guess-wrap">
+          <input id="cm-guess-input" type="text" maxlength="24" autocomplete="off" placeholder="정답을 입력하세요..." />
+          <button id="cm-guess-send" type="button" aria-label="정답 제출">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </button>
+        </div>
+        <div id="cm-scores" class="cm-scores"></div>
+      </div>
     </div>
   </div>
 

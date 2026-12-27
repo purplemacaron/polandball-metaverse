@@ -526,19 +526,46 @@ export function buildWorld(scene) {
     new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.65 }),
     new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.65 })
   ];
-  for (let i = 0; i < 48; i++) {
+  function isClearLawnForBush(fx, fz) {
+    const pad = 2.1;
+    // Exclude lake & embankments
+    if (fz > STREAM_Z0 - 3.8 && fz < STREAM_Z1 + 3.8) return false;
+    // Exclude central plaza
+    for (const pl of CITY_PLAZAS) {
+      if (fx > pl.x0 - pad && fx < pl.x1 + pad && fz > pl.z0 - pad && fz < pl.z1 + pad) return false;
+    }
+    // Exclude ALL stone roads & spur walkways
+    for (const rd of CITY_ROADS) {
+      const hw = (rd.dir === 'EW' ? rd.len : rd.wid) * 0.5 + pad;
+      const hh = (rd.dir === 'EW' ? rd.wid : rd.len) * 0.5 + pad;
+      if (fx > rd.cx - hw && fx < rd.cx + hw && fz > rd.cz - hh && fz < rd.cz + hh) return false;
+    }
+    // Exclude ALL intersections
+    for (const [ix, iz, sx, sz] of INTERSECTIONS) {
+      if (fx > ix - sx * 0.5 - pad && fx < ix + sx * 0.5 + pad && fz > iz - sz * 0.5 - pad && fz < iz + sz * 0.5 + pad) return false;
+    }
+    // Exclude ALL building paths, forecourts & central bridge walk
+    for (const p of CITY_PATHS) {
+      if (fx > p.x0 - pad && fx < p.x1 + pad && fz > p.z0 - pad && fz < p.z1 + pad) return false;
+    }
+    // Exclude ALL buildings
+    for (const sh of SHOPS) {
+      if (fx > sh.x0 - 2.8 && fx < sh.x1 + 2.8 && fz > sh.z0 - 2.8 && fz < sh.z1 + 2.8) return false;
+    }
+    // Exclude SW Mini Soccer Pitch, East Trampoline, Flower Clock, Fishing Pier & Hot-Air Balloon
+    if (fx > -25.5 && fx < -6.5 && fz > 33.5 && fz < 48.0) return false;
+    if (Math.hypot(fx - 18.0, fz - 41.0) < 6.0) return false;
+    if (Math.hypot(fx - (-16.0), fz - 67.5) < 5.8) return false;
+    if (Math.hypot(fx - 18.0, fz - (-34.0)) < 6.0) return false;
+    return true;
+  }
+
+  for (let i = 0; i < 64; i++) {
     const a = i * 2.39996;
-    const r = 36 + ((i * 19) % 46);
+    const r = 34 + ((i * 19) % 48);
     const fx = Math.cos(a) * r;
     const fz = Math.sin(a) * r;
-    if (Math.abs(fx) < 24 && fz > -22 && fz < 20) continue;
-    if (fz > STREAM_Z0 - 4 && fz < STREAM_Z1 + 4) continue;
-    if (Math.abs(fx - 32) < 5.5 || Math.abs(fx + 32) < 5.5 || Math.abs(fz - 26) < 5.5 || Math.abs(fz + 28) < 5.5 || Math.abs(fz - 73) < 5.5) continue;
-    let inShop = false;
-    for (const sh of SHOPS) {
-      if (fx > sh.x0 - 2.5 && fx < sh.x1 + 2.5 && fz > sh.z0 - 2.5 && fz < sh.z1 + 2.5) inShop = true;
-    }
-    if (inShop) continue;
+    if (!isClearLawnForBush(fx, fz)) continue;
     const patch = new THREE.Group();
     const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), tuftMat);
     bush.scale.set(1.25, 0.50, 1.25);
@@ -820,6 +847,48 @@ export function buildWorld(scene) {
     x: 0, z: -1.0, r: 5.2
   });
 
+  // --- CatchMind Live Draw & Guess Easel Stand on NE Plaza ---
+  const cmGrp = new THREE.Group();
+  cmGrp.position.set(12.2, PLAZA_Y, -12.2);
+  cmGrp.rotation.y = -Math.PI * 0.25;
+  const cmWood = new THREE.MeshStandardMaterial({ map: getWoodTex('oak', 1, 2), roughness: 0.7 });
+  for (const sx of [-0.95, 0.95]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.8, 0.12), cmWood);
+    leg.position.set(sx, 1.4, 0);
+    leg.castShadow = true;
+    cmGrp.add(leg);
+  }
+  const cmBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(2.5, 1.85, 0.12),
+    new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.45 })
+  );
+  cmBoard.position.set(0, 2.25, 0.04);
+  cmBoard.castShadow = true;
+  cmGrp.add(cmBoard);
+  const cmFaceCv = document.createElement('canvas');
+  cmFaceCv.width = 512; cmFaceCv.height = 384;
+  const cf = cmFaceCv.getContext('2d');
+  cf.fillStyle = '#faf7f0'; cf.fillRect(0, 0, 512, 384);
+  cf.fillStyle = '#d52b1e'; cf.font = '800 58px "Noto Sans KR", sans-serif';
+  cf.textAlign = 'center'; cf.textBaseline = 'middle';
+  cf.fillText('폴치마인드', 256, 150);
+  cf.fillStyle = '#334155'; cf.font = '700 32px "Noto Sans KR", sans-serif';
+  cf.fillText('그리기 · 맞히기 (E)', 256, 232);
+  const cmFaceTex = new THREE.CanvasTexture(cmFaceCv);
+  cmFaceTex.colorSpace = THREE.SRGBColorSpace;
+  const cmScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.28, 1.66), new THREE.MeshBasicMaterial({ map: cmFaceTex }));
+  cmScreen.position.set(0, 2.25, 0.11);
+  cmGrp.add(cmScreen);
+  scene.add(cmGrp);
+  addCol(12.2, -12.2, 1.25, 0.9);
+  interactions.push({
+    id: 'plaza_catchmind',
+    kind: 'catchmind',
+    label: '폴치마인드 게임 (E)',
+    icon: 'catchmind',
+    x: 11.2, z: -11.2, r: 3.4
+  });
+
   // --- Geneva Hero Switzerland (CH) & UN Flagpoles + World Avenue of Flags (Allée des Drapeaux) ---
   const poleMat = new THREE.MeshStandardMaterial({ color: 0xe6eaf0, metalness: 0.55, roughness: 0.32 });
   const finialMat = new THREE.MeshStandardMaterial({ color: 0xe8b948, metalness: 0.72, roughness: 0.28 });
@@ -898,7 +967,7 @@ export function buildWorld(scene) {
     scene.add(pl);
   }
 
-  // Southern Lake Geneva Overlook Octagonal Gazebo
+  // Southern Lake Geneva Overlook Octagonal Gazebo + World Capital Quiz Kiosk
   const gazebo = buildGazebo();
   gazebo.position.set(0, PATH_Y, 74.0);
   scene.add(gazebo);
@@ -906,6 +975,168 @@ export function buildWorld(scene) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
     addCol(Math.cos(a) * 3.25, 74.0 + Math.sin(a) * 3.25, 0.25, 0.25);
   }
+  const capPed = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.56, 1.15, 16),
+    new THREE.MeshStandardMaterial({ color: 0xe8e2d5, roughness: 0.55 })
+  );
+  capPed.position.set(0, PATH_Y + 0.58, 74.0);
+  scene.add(capPed);
+  const capOrb = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.44, 0),
+    new THREE.MeshStandardMaterial({ color: 0xd52b1e, metalness: 0.35, roughness: 0.28 })
+  );
+  capOrb.position.set(0, PATH_Y + 1.65, 74.0);
+  scene.add(capOrb);
+  interactions.push({
+    id: 'minigame_capital',
+    kind: 'capitalQuiz',
+    label: '세계 수도 퀴즈 (E)',
+    icon: 'capital',
+    x: 0, z: 74.0, r: 3.6
+  });
+
+  // --- NEW CONTENT 1: Lake Geneva Wooden Fishing Pier (레만 호수 낚시터) ---
+  const pierWoodMat = new THREE.MeshStandardMaterial({ map: getWoodTex('plank', 2, 2), roughness: 0.78 });
+  const pierGrp = new THREE.Group();
+  pierGrp.position.set(-16.0, 0.0, 53.8);
+  const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.24, 3.8), pierWoodMat);
+  pierDeck.position.set(0, 0.36, 0.6);
+  pierDeck.castShadow = true;
+  pierDeck.receiveShadow = true;
+  pierGrp.add(pierDeck);
+  for (const [px, pz] of [[-2.3, 2.2], [2.3, 2.2], [-2.3, -0.9], [2.3, -0.9]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.1, 10), pierWoodMat);
+    post.position.set(px, 0.55, pz);
+    pierGrp.add(post);
+  }
+  // Fishing rod prop leaning at pier edge
+  const rodMat = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 0.5 });
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 2.6, 8), rodMat);
+  rod.position.set(1.6, 1.35, 2.0);
+  rod.rotation.x = 0.58;
+  pierGrp.add(rod);
+  scene.add(pierGrp);
+  interactions.push({
+    id: 'lake_fishing',
+    kind: 'fishing',
+    label: '레만 호수 낚시하기 (E)',
+    icon: 'fish',
+    x: -16.0, z: 53.6, r: 3.6
+  });
+
+  // --- NEW CONTENT 2: Alpine Trampoline Pad (알프스 점핑 트램펄린) on East Lawn ---
+  const TRAMPOLINE_POS = { x: 18.0, z: 41.0, r: 3.1 };
+  const trampGrp = new THREE.Group();
+  trampGrp.position.set(TRAMPOLINE_POS.x, 0.04, TRAMPOLINE_POS.z);
+  const trampRim = new THREE.Mesh(
+    new THREE.TorusGeometry(2.85, 0.32, 12, 32),
+    new THREE.MeshStandardMaterial({ color: 0xd52b1e, roughness: 0.42 })
+  );
+  trampRim.rotation.x = Math.PI * 0.5;
+  trampRim.position.y = 0.58;
+  trampRim.castShadow = true;
+  trampGrp.add(trampRim);
+  const trampMat = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.72, 2.72, 0.14, 28),
+    new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.65 })
+  );
+  trampMat.position.y = 0.56;
+  trampGrp.add(trampMat);
+  // Crisp white Swiss cross painted on trampoline center
+  const crossMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const cH = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.03, 0.52), crossMat);
+  cH.position.y = 0.64;
+  const cV = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.03, 1.7), crossMat);
+  cV.position.y = 0.64;
+  trampGrp.add(cH, cV);
+  for (let i = 0; i < 6; i++) {
+    const la = (i / 6) * Math.PI * 2;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.56, 8), poleMat);
+    leg.position.set(Math.cos(la) * 2.65, 0.28, Math.sin(la) * 2.65);
+    trampGrp.add(leg);
+  }
+  scene.add(trampGrp);
+
+  // --- NEW CONTENT 3: Geneva Hot-Air Balloon Ride (제네바 열기구 전망대) ---
+  const BALLOON_POS = { x: 18.0, z: -34.0, baseY: 0.06, topY: 26.0 };
+  const balloonGrp = new THREE.Group();
+  balloonGrp.position.set(BALLOON_POS.x, BALLOON_POS.baseY, BALLOON_POS.z);
+  const basketMat = new THREE.MeshStandardMaterial({ map: getWoodTex('oak', 2, 2), roughness: 0.8 });
+  const basket = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.25, 2.4), basketMat);
+  basket.position.y = 0.68;
+  basket.castShadow = true;
+  balloonGrp.add(basket);
+  for (const [rx, rz] of [[-1.05, -1.05], [1.05, -1.05], [-1.05, 1.05], [1.05, 1.05]]) {
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.6, 6), poleMat);
+    rope.position.set(rx, 3.0, rz);
+    balloonGrp.add(rope);
+  }
+  const envGeo = new THREE.SphereGeometry(3.8, 24, 18);
+  const envMat = new THREE.MeshStandardMaterial({ color: 0xd52b1e, roughness: 0.52 });
+  const envelope = new THREE.Mesh(envGeo, envMat);
+  envelope.scale.set(1.0, 1.22, 1.0);
+  envelope.position.y = 8.4;
+  envelope.castShadow = true;
+  balloonGrp.add(envelope);
+  const bandRing = new THREE.Mesh(
+    new THREE.TorusGeometry(3.78, 0.36, 10, 28),
+    new THREE.MeshStandardMaterial({ color: 0xfaf7f0, roughness: 0.5 })
+  );
+  bandRing.rotation.x = Math.PI * 0.5;
+  bandRing.position.y = 8.4;
+  balloonGrp.add(bandRing);
+  scene.add(balloonGrp);
+  interactions.push({
+    id: 'geneva_balloon',
+    kind: 'balloon',
+    label: '제네바 열기구 탑승 (E)',
+    icon: 'balloon',
+    x: BALLOON_POS.x, z: BALLOON_POS.z, r: 4.2
+  });
+
+  // --- NEW CONTENT 4: Live 3D Soccer Scoreboard beside SW Mini Soccer Pitch ---
+  const sbCanvas = document.createElement('canvas');
+  sbCanvas.width = 512;
+  sbCanvas.height = 192;
+  const sbCtx = sbCanvas.getContext('2d');
+  const sbTex = new THREE.CanvasTexture(sbCanvas);
+  sbTex.colorSpace = THREE.SRGBColorSpace;
+  function updateSoccerScoreboard(leftScore = 0, rightScore = 0) {
+    sbCtx.fillStyle = '#141822';
+    sbCtx.fillRect(0, 0, 512, 192);
+    sbCtx.fillStyle = '#d52b1e';
+    sbCtx.fillRect(20, 24, 190, 144);
+    sbCtx.fillStyle = '#2563eb';
+    sbCtx.fillRect(302, 24, 190, 144);
+    sbCtx.fillStyle = '#ffffff';
+    sbCtx.font = '800 96px "Noto Sans KR", sans-serif';
+    sbCtx.textAlign = 'center';
+    sbCtx.textBaseline = 'middle';
+    sbCtx.fillText(String(leftScore), 115, 100);
+    sbCtx.fillText(':', 256, 94);
+    sbCtx.fillText(String(rightScore), 397, 100);
+    sbTex.needsUpdate = true;
+  }
+  updateSoccerScoreboard(0, 0);
+  const sbGrp = new THREE.Group();
+  sbGrp.position.set(-16.0, 0.04, 35.3);
+  for (const sx of [-1.45, 1.45]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 8), poleMat);
+    leg.position.set(sx, 1.1, 0);
+    sbGrp.add(leg);
+  }
+  const sbBox = new THREE.Mesh(
+    new THREE.BoxGeometry(3.6, 1.4, 0.24),
+    new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.4 })
+  );
+  sbBox.position.set(0, 2.45, 0);
+  sbBox.castShadow = true;
+  sbGrp.add(sbBox);
+  const sbFace = new THREE.Mesh(new THREE.PlaneGeometry(3.38, 1.24), new THREE.MeshBasicMaterial({ map: sbTex }));
+  sbFace.position.set(0, 2.45, 0.13);
+  sbGrp.add(sbFace);
+  scene.add(sbGrp);
+  addCol(-16.0, 35.3, 1.85, 0.35);
 
   for (const [bx, bz, byaw] of [
     [-7.8, -1.0, Math.PI * 0.5], [7.8, -1.0, -Math.PI * 0.5],
@@ -2091,6 +2322,11 @@ export function buildWorld(scene) {
       if (c.mesh.position.x > 150) c.mesh.position.x = -150;
     }
 
+    // 7b) Spin Gazebo Capital Quiz crystal & gently sway Hot-Air Balloon
+    capOrb.rotation.y = elapsed * 1.4;
+    capOrb.position.y = PATH_Y + 1.65 + Math.sin(elapsed * 2.4) * 0.12;
+    balloonGrp.rotation.y = Math.sin(elapsed * 0.35) * 0.18;
+
     // 8) Stage disco spotlights
     for (let i = 0; i < discoLights.length; i++) {
       const target = jukeboxPlaying ? (2.2 + Math.sin(elapsed * 6.5 + i * 2.1) * 1.2) : 0.0;
@@ -2149,6 +2385,10 @@ export function buildWorld(scene) {
     STREAM_Z1,
     WORLD_BOUND_R,
     JET_EAU_POS: { x: 16.0, z: 59.0 },
+    TRAMPOLINE_POS,
+    BALLOON_POS,
+    balloonGrp,
+    updateSoccerScoreboard,
     isInWater(x, z) {
       if (z <= STREAM_Z0 + 0.35 || z >= STREAM_Z1 - 0.35) return false;
       if (Math.abs(x) < 4.5 || Math.abs(x + 32.0) < 4.5 || Math.abs(x - 32.0) < 4.5) return false;

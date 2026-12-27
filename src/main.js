@@ -139,6 +139,9 @@ async function boot() {
   const activities = createActivities(scene, worldData, {
     onBallSync: (ballState) => {
       network?.emitWorldOp({ type: 'ball', ...ballState });
+    },
+    onScoreSync: (scoreState) => {
+      network?.emitWorldOp({ type: 'score', ...scoreState });
     }
   });
 
@@ -168,6 +171,8 @@ async function boot() {
     inWater: false,
     danceTimer: 0,
     geyserCd: 0,
+    trampCd: 0,
+    balloonRide: false,
     splashCd: 0,
     hopPhase: 0,
     squash: 0,
@@ -188,10 +193,21 @@ async function boot() {
   };
   const npcExprs = ['Happy', 'Joy', 'Neutral', 'Wink'];
   const wps = worldData.CITY_WAYPOINTS;
-  const wpIndices = shuffleArray(wps.map((_, idx) => idx));
+  const allWpIds = shuffleArray(wps.map((_, idx) => idx));
+  const chosenSpawnWps = [];
+  for (const idx of allWpIds) {
+    if (chosenSpawnWps.length >= COUNTRY_LIST.length) break;
+    const cand = wps[idx];
+    const tooClose = chosenSpawnWps.some((prevIdx) => Math.hypot(wps[prevIdx].x - cand.x, wps[prevIdx].z - cand.z) < 9.5);
+    if (!tooClose) chosenSpawnWps.push(idx);
+  }
+  for (const idx of allWpIds) {
+    if (chosenSpawnWps.length >= COUNTRY_LIST.length) break;
+    if (!chosenSpawnWps.includes(idx)) chosenSpawnWps.push(idx);
+  }
 
   const npcs = COUNTRY_LIST.map((country, i) => {
-    const startIdx = wpIndices[i % wpIndices.length];
+    const startIdx = chosenSpawnWps[i % chosenSpawnWps.length];
     const startNode = wps[startIdx];
     const sx = startNode.x;
     const sz = startNode.z;
@@ -282,6 +298,10 @@ async function boot() {
         vehicles.applyRemoteVehicle(op, player.riding);
       } else if (op.type === 'ball') {
         activities.applyRemoteBall(op);
+      } else if (op.type === 'score') {
+        activities.applyRemoteScore(op);
+      } else if (op.type === 'cm') {
+        ui?.applyRemoteCatchmindOp?.(op);
       } else if (op.type === 'jukebox') {
         activities.setJukeboxPlaying(Boolean(op.playing));
       } else if (op.type === 'event') {
@@ -303,6 +323,8 @@ async function boot() {
         }
       }
       if (snap.ball) activities.applyRemoteBall(snap.ball);
+      if (snap.score) activities.applyRemoteScore(snap.score);
+      if (snap.catchmind) ui?.applyRemoteCatchmindSnapshot?.(snap.catchmind);
       if (snap.jukebox && typeof snap.jukebox.playing === 'boolean') {
         activities.setJukeboxPlaying(snap.jukebox.playing);
       }
@@ -324,6 +346,7 @@ async function boot() {
   const camPos = new THREE.Vector3(1.2, 5.2, 20.2);
 
   function findNearbyAction() {
+    if (player.balloonRide) return { kind: 'exitBalloon', icon: 'exit', label: '열기구 내리기 (E)' };
     if (player.riding) return { kind: 'exitVehicle', icon: 'exit', label: '내리기 (E)' };
     if (activities.getState().sittingSpot) return { kind: 'standUp', icon: 'exit', label: '일어나기 (E)' };
     if (activities.getState().pianoOpen) return { kind: 'closePiano', icon: 'exit', label: '피아노 닫기 (E)' };
@@ -391,6 +414,7 @@ async function boot() {
     if (act.kind === 'exitVehicle') {
       const v = player.riding;
       player.riding = null;
+    player.balloonRide = false;
       const sideX = Math.cos(v.yaw) * (v.colR + 1.45);
       const sideZ = -Math.sin(v.yaw) * (v.colR + 1.45);
       const [rx, rz] = worldData.resolveMove(v.x + sideX, v.z + sideZ, 0.88);
@@ -417,6 +441,31 @@ async function boot() {
       activities.spawnParticle(act.npc.x, act.npc.y + 1.7, act.npc.z, 'sparkle', 4, 1.3);
     } else if (act.kind === 'atelierFitting') {
       ui.openAtelierModal();
+    } else if (act.kind === 'exitBalloon') {
+      player.balloonRide = false;
+      player.activity = '';
+      player.x = worldData.BALLOON_POS.x - 3.0;
+      player.z = worldData.BALLOON_POS.z;
+      player.y = worldData.getGroundY(player.x, player.z);
+      player.vy = 0;
+    } else if (act.kind === 'balloon') {
+      activities.standUp();
+      activities.setPianoOpen(false);
+      player.riding = null;
+    player.balloonRide = false;
+      player.balloonRide = true;
+      player.activity = 'balloon';
+      activities.playTone(523.25, 0.16, 'sine', 0.09);
+      activities.spawnParticle(worldData.BALLOON_POS.x, worldData.balloonGrp.position.y + 1.5, worldData.BALLOON_POS.z, 'sparkle', 8, 1.6);
+    } else if (act.kind === 'fishing') {
+      const started = activities.castFishing(player, (item) => {
+        ui.showToast(`🎣 [${item.rarity}] ${item.name} 낚시 성공!`);
+      });
+      if (started) ui.showToast('🎣 레만 호수에 낚싯대를 던졌습니다...', 1600);
+    } else if (act.kind === 'capitalQuiz') {
+      ui.openCapitalQuizModal();
+    } else if (act.kind === 'catchmind') {
+      ui.openCatchmindModal();
     } else if (act.kind === 'flagQuiz') {
       ui.openQuizModal();
     } else if (act.kind === 'memoryGame') {
@@ -489,6 +538,7 @@ async function boot() {
     ui.closeNpcDialogue();
     ui.closeModals();
     player.riding = null;
+    player.balloonRide = false;
     player.x = rx; player.z = rz;
     player.inWater = worldData.isInWater(rx, rz);
     player.y = player.inWater ? 0.06 : worldData.getGroundY(rx, rz);
@@ -503,7 +553,21 @@ async function boot() {
   }
 
   function doJump() {
-    if (player.riding) {
+    // Smooth Hot-Air Balloon elevation
+    const targetBalloonY = player.balloonRide
+      ? worldData.BALLOON_POS.topY + Math.sin(time * 0.9) * 0.65
+      : worldData.BALLOON_POS.baseY + Math.sin(time * 1.4) * 0.14;
+    worldData.balloonGrp.position.y += (targetBalloonY - worldData.balloonGrp.position.y) * Math.min(1, dt * 1.6);
+
+    if (player.balloonRide) {
+      player.x = worldData.BALLOON_POS.x;
+      player.z = worldData.BALLOON_POS.z;
+      player.y = worldData.balloonGrp.position.y + 0.55;
+      player.yaw += (-inX) * 2.2 * dt;
+      player.inWater = false;
+      player.hopPhase = 0;
+      player.lean = 0;
+    } else if (player.riding) {
       activities.triggerHorn(player);
       const v = player.riding;
       if ((v.hopY || 0) <= 0.05) {
@@ -650,6 +714,7 @@ async function boot() {
       lastTrailX = null;
       lastTrailZ = null;
     },
+    onCatchmindOp: (op) => network.emitWorldOp(op),
     onPlazaClear: () => {
       const op = { type: 'plaza', t: 'clear' };
       worldData.applyPlazaOp(op);
@@ -998,6 +1063,31 @@ async function boot() {
     }
   };
 
+  function pickBestNeighbor(npcIdx, curIdx, prevIdx) {
+    const node = wps[curIdx];
+    const candidates = node.neighbors.length ? node.neighbors : [curIdx];
+    let bestIdx = candidates[0];
+    let bestScore = Infinity;
+    for (const cIdx of candidates) {
+      const c = wps[cIdx];
+      let score = Math.random() * 1.4;
+      if (cIdx === prevIdx && candidates.length > 1) score += 4.5;
+      // Strongly penalize waypoints already targeted or occupied by other NPCs so they never clump!
+      for (let j = 0; j < npcs.length; j++) {
+        if (j === npcIdx) continue;
+        const o = npcs[j];
+        if (o.curWp === cIdx) score += 8.5;
+        const d = Math.hypot(o.x - c.x, o.z - c.z);
+        if (d < 6.0) score += (6.0 - d) * 1.8;
+      }
+      if (score < bestScore) {
+        bestScore = score;
+        bestIdx = cIdx;
+      }
+    }
+    return bestIdx;
+  }
+
   function updateNPCs(dt) {
     for (let i = 0; i < npcs.length; i++) {
       const n = npcs[i];
@@ -1018,48 +1108,58 @@ async function boot() {
       const tx = tgtNode.x;
       const tz = tgtNode.z;
       const distT = Math.hypot(tx - n.x, tz - n.z);
-      if (distT < 0.85) {
+      if (distT < 1.15) {
         n.stuckTime = 0;
-        n.wait -= dt;
+        // If another NPC gets too close while waiting, move on immediately!
+        let crowded = false;
+        for (let j = 0; j < npcs.length; j++) {
+          if (i !== j && Math.hypot(n.x - npcs[j].x, n.z - npcs[j].z) < 3.4) {
+            crowded = true;
+            break;
+          }
+        }
+        n.wait -= crowded ? dt * 6.0 : dt;
         if (n.wait <= 0) {
-          const choices = tgtNode.neighbors.filter((idx) => idx !== n.prevWp);
-          const pool = choices.length ? choices : tgtNode.neighbors;
+          const nextIdx = pickBestNeighbor(i, n.curWp, n.prevWp);
           n.prevWp = n.curWp;
-          n.curWp = pool[Math.floor(Math.random() * pool.length)];
-          n.wait = 0.9 + Math.random() * 2.2;
+          n.curWp = nextIdx;
+          n.wait = 0.8 + Math.random() * 2.0;
         }
       } else {
         moving = true;
         const oldX = n.x;
         const oldZ = n.z;
-        const dx = (tx - n.x) / distT;
-        const dz = (tz - n.z) / distT;
-        let nx = n.x + dx * n.speed * dt;
-        let nz = n.z + dz * n.speed * dt;
+        let dirX = (tx - n.x) / distT;
+        let dirZ = (tz - n.z) / distT;
+        // Smooth personal-space avoidance & lateral sidestepping so NPCs pass cleanly without clumping
+        let steerX = 0, steerZ = 0;
         for (let j = 0; j < npcs.length; j++) {
           if (i === j) continue;
-          const sx = nx - npcs[j].x, sz = nz - npcs[j].z, sd = Math.hypot(sx, sz);
-          if (sd > 0.01 && sd < 1.9) {
-            const push = (1.9 - sd) * 0.25;
-            nx += (sx / sd) * push;
-            nz += (sz / sd) * push;
+          const sx = n.x - npcs[j].x;
+          const sz = n.z - npcs[j].z;
+          const sd = Math.hypot(sx, sz);
+          if (sd > 0.01 && sd < 3.6) {
+            const w = (3.6 - sd) / 3.6;
+            const nxS = sx / sd;
+            const nzS = sz / sd;
+            // Repel away + gentle right-hand passing sidestep
+            steerX += nxS * w * 1.45 - nzS * w * 0.45;
+            steerZ += nzS * w * 1.45 + nxS * w * 0.45;
           }
         }
+        const combX = dirX + steerX;
+        const combZ = dirZ + steerZ;
+        const combL = Math.hypot(combX, combZ) || 1;
+        const nx = n.x + (combX / combL) * n.speed * dt;
+        const nz = n.z + (combZ / combL) * n.speed * dt;
         const [rx, rz] = worldData.resolveMove(nx, nz, 0.88);
         const moved = Math.hypot(rx - oldX, rz - oldZ);
-        if (moved < n.speed * dt * 0.25) {
+        if (moved < n.speed * dt * 0.28) {
           n.stuckTime += dt;
-          if (n.stuckTime > 0.65) {
-            let bestIdx = n.curWp;
-            let bestD = Infinity;
-            const candidates = tgtNode.neighbors.length ? tgtNode.neighbors : wps.map((_, idx) => idx);
-            for (const cIdx of candidates) {
-              if (cIdx === n.curWp) continue;
-              const cd = Math.hypot(wps[cIdx].x - rx, wps[cIdx].z - rz);
-              if (cd < bestD) { bestD = cd; bestIdx = cIdx; }
-            }
+          if (n.stuckTime > 0.48) {
+            const nextIdx = pickBestNeighbor(i, n.curWp, n.prevWp);
             n.prevWp = n.curWp;
-            n.curWp = bestIdx;
+            n.curWp = nextIdx;
             n.stuckTime = 0;
           }
         } else {
@@ -1067,7 +1167,7 @@ async function boot() {
         }
         n.x = rx; n.z = rz;
         n.y = worldData.getGroundY(rx, rz);
-        n.yaw += shortestAngleDiff(n.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6);
+        n.yaw += shortestAngleDiff(n.yaw, Math.atan2(combX, combZ)) * Math.min(1, dt * 6.5);
         n.hopPhase += dt * 7.5;
       }
       n.nextBlink -= dt;
@@ -1079,16 +1179,16 @@ async function boot() {
       n.ball.pivot.position.y = moving ? Math.abs(Math.sin(n.hopPhase)) * 0.16 : 0;
     }
 
-    // Gentle ball-to-ball separation so avatars never clip into each other
+    // Strong personal-space separation so NPCs NEVER stick together or clip
     for (let i = 0; i < npcs.length; i++) {
       const a = npcs[i];
-      if (!player.riding) {
+      if (!player.riding && !player.balloonRide) {
         const dx = a.x - player.x, dz = a.z - player.z;
         const d = Math.hypot(dx, dz);
-        const minD = 1.95;
+        const minD = 2.15;
         if (d < minD && d > 1e-3) {
-          const push = (minD - d) * 0.45;
-          const [rx, rz] = worldData.resolveMove(a.x + (dx / d) * push, a.z + (dz / d) * push, 0.78);
+          const push = (minD - d) * 0.50;
+          const [rx, rz] = worldData.resolveMove(a.x + (dx / d) * push, a.z + (dz / d) * push, 0.82);
           a.x = rx; a.z = rz;
           a.y = worldData.getGroundY(rx, rz);
           a.ball.root.position.set(a.x, a.y, a.z);
@@ -1098,12 +1198,12 @@ async function boot() {
         const b = npcs[j];
         const dx = a.x - b.x, dz = a.z - b.z;
         const d = Math.hypot(dx, dz);
-        const minD = 1.80;
+        const minD = 2.55;
         if (d < minD && d > 1e-3) {
-          const push = (minD - d) * 0.35;
+          const push = (minD - d) * 0.52;
           const nx = dx / d, nz = dz / d;
-          const [ax, az] = worldData.resolveMove(a.x + nx * push, a.z + nz * push, 0.78);
-          const [bx, bz] = worldData.resolveMove(b.x - nx * push, b.z - nz * push, 0.78);
+          const [ax, az] = worldData.resolveMove(a.x + nx * push, a.z + nz * push, 0.82);
+          const [bx, bz] = worldData.resolveMove(b.x - nx * push, b.z - nz * push, 0.82);
           a.x = ax; a.z = az; a.y = worldData.getGroundY(ax, az); a.ball.root.position.set(a.x, a.y, a.z);
           b.x = bx; b.z = bz; b.y = worldData.getGroundY(bx, bz); b.ball.root.position.set(b.x, b.y, b.z);
         }
@@ -1129,6 +1229,7 @@ async function boot() {
     const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight');
 
     if (player.geyserCd > 0) player.geyserCd = Math.max(0, player.geyserCd - dt);
+    if (player.trampCd > 0) player.trampCd = Math.max(0, player.trampCd - dt);
     if (player.splashCd > 0) player.splashCd = Math.max(0, player.splashCd - dt);
     if (player.danceTimer > 0) {
       player.danceTimer = Math.max(0, player.danceTimer - dt);
@@ -1199,6 +1300,19 @@ async function boot() {
       player.x = rx; player.z = rz;
       player.inWater = worldData.isInWater(player.x, player.z);
       const groundY = worldData.getGroundY(player.x, player.z);
+
+      // Alpine Trampoline Park Sky Bounce!
+      const trampDist = Math.hypot(player.x - worldData.TRAMPOLINE_POS.x, player.z - worldData.TRAMPOLINE_POS.z);
+      if (trampDist < worldData.TRAMPOLINE_POS.r && player.y < 2.2 && player.trampCd <= 0) {
+        player.vy = 21.5;
+        player.grounded = false;
+        player.jumpsLeft = 1;
+        player.trampCd = 0.75;
+        player.squash = -0.32;
+        activities.spawnParticle(worldData.TRAMPOLINE_POS.x, 1.0, worldData.TRAMPOLINE_POS.z, 'sparkle', 10, 2.0);
+        activities.playTone(330, 0.14, 'triangle', 0.10);
+        setTimeout(() => activities.playTone(660, 0.20, 'triangle', 0.10), 60);
+      }
 
       // Jet d'Eau Water Geyser Sky Launch!
       const geyserDist = Math.hypot(player.x - worldData.JET_EAU_POS.x, player.z - worldData.JET_EAU_POS.z);

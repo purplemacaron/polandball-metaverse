@@ -32,7 +32,9 @@ function createEmptyWorld() {
     plazaOps: [],
     vehicles: {},
     ball: null,
+    score: { left: 0, right: 0, ts: 0 },
     jukebox: { playing: false, ts: 0 },
+    catchmind: { roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL', word: '', startedAt: 0, durationMs: 60000, ops: [], scores: {}, winner: null },
     events: []
   };
 }
@@ -193,6 +195,60 @@ function applyWorldOps(world, ops, senderId, now) {
         ts: now
       };
       dirty = true;
+    } else if (type === 'score') {
+      world.score = {
+        left: Math.max(0, Math.min(999, Math.floor(Number(op.left) || 0))),
+        right: Math.max(0, Math.min(999, Math.floor(Number(op.right) || 0))),
+        ts: now
+      };
+      dirty = true;
+    } else if (type === 'cm') {
+      if (!world.catchmind || typeof world.catchmind !== 'object') {
+        world.catchmind = { roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL', word: '', startedAt: 0, durationMs: 60000, ops: [], scores: {}, winner: null };
+      }
+      const cm = world.catchmind;
+      const action = cleanText(op.action, 16);
+      if (action === 'start') {
+        cm.roundId = cleanText(op.roundId, 40) || `cm_${now}`;
+        cm.drawerId = senderId;
+        cm.drawerNick = cleanText(op.drawerNick, 18) || '폴란드';
+        cm.drawerCountry = VALID_COUNTRIES.has(op.drawerCountry) ? op.drawerCountry : 'PL';
+        cm.word = cleanText(op.word, 24);
+        cm.startedAt = now;
+        cm.durationMs = 60000;
+        cm.ops = [];
+        cm.winner = null;
+        dirty = true;
+      } else if (action === 'stroke' || action === 'erase' || action === 'clear') {
+        if (!cm.roundId || (op.roundId && op.roundId !== cm.roundId)) continue;
+        if (action === 'clear') {
+          cm.ops = [{ t: 'clear', opId: cleanText(op.opId, 40) }];
+        } else {
+          cm.ops.push({
+            t: action,
+            opId: cleanText(op.opId, 40),
+            x0: num(op.x0, 0, 560),
+            y0: num(op.y0, 0, 380),
+            x1: num(op.x1, 0, 560),
+            y1: num(op.y1, 0, 380),
+            col: cleanColor(op.col),
+            sz: num(op.sz, 2, 36)
+          });
+          if (cm.ops.length > 700) cm.ops = cm.ops.slice(-700);
+        }
+        dirty = true;
+      } else if (action === 'win') {
+        if (cm.roundId && (!op.roundId || op.roundId === cm.roundId) && !cm.winner) {
+          const wNick = cleanText(op.winnerNick, 18) || '플레이어';
+          cm.winner = { nick: wNick, word: cm.word || cleanText(op.word, 24), ts: now };
+          if (!cm.scores || typeof cm.scores !== 'object') cm.scores = {};
+          cm.scores[wNick] = (cm.scores[wNick] || 0) + 10;
+          if (cm.drawerNick && cm.drawerNick !== wNick) {
+            cm.scores[cm.drawerNick] = (cm.scores[cm.drawerNick] || 0) + 5;
+          }
+          dirty = true;
+        }
+      }
     } else if (type === 'jukebox') {
       world.jukebox = { playing: Boolean(op.playing), ts: now };
       dirty = true;
@@ -229,7 +285,9 @@ function buildWorldResponse(world, sinceDoodleSeq = 0, sincePlazaSeq = 0) {
     plazaOps: (world.plazaOps || []).filter((o) => (o.seq || 0) > pSince),
     vehicles: world.vehicles || {},
     ball: world.ball || null,
+    score: world.score || { left: 0, right: 0, ts: 0 },
     jukebox: world.jukebox || { playing: false, ts: 0 },
+    catchmind: world.catchmind || null,
     events: world.events || []
   };
 }
