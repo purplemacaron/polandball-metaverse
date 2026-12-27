@@ -45,6 +45,20 @@ function makeParticleTex(kind) {
   } else if (kind === 'confetti') {
     ctx.fillStyle = '#f43f5e';
     ctx.fillRect(18, 12, 28, 40);
+  } else if (kind === 'water') {
+    ctx.fillStyle = '#60c5f1';
+    ctx.beginPath();
+    ctx.arc(32, 34, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.beginPath();
+    ctx.arc(25, 26, 6, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'paint') {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(32, 32, 22, 0, Math.PI * 2);
+    ctx.fill();
   } else {
     ctx.fillStyle = 'rgba(255, 250, 240, 0.58)';
     ctx.beginPath();
@@ -56,11 +70,13 @@ function makeParticleTex(kind) {
   return tex;
 }
 
-export function createActivities(scene, worldData) {
+export function createActivities(scene, worldData, { onBallSync } = {}) {
   const texDust = makeParticleTex('dust');
   const texNote = makeParticleTex('note');
   const texSparkle = makeParticleTex('sparkle');
   const texConfetti = makeParticleTex('confetti');
+  const texWater = makeParticleTex('water');
+  const texPaint = makeParticleTex('paint');
   const particles = [];
 
   let audioCtx = null;
@@ -71,7 +87,6 @@ export function createActivities(scene, worldData) {
   let sittingSpot = null;
   let hornIdx = 0;
 
-  // --- Background Music Controller (/audio/bgm.mp3 from user's Vocaroo!) ---
   let bgmMuted = false;
   try {
     bgmMuted = localStorage.getItem(BGM_STORAGE_KEY) === '1';
@@ -146,11 +161,13 @@ export function createActivities(scene, worldData) {
     osc.stop(ctx.currentTime + dur);
   }
 
-  function spawnParticle(x, y, z, kind = 'dust', count = 1, vyBase = 1.1) {
+  function spawnParticle(x, y, z, kind = 'dust', count = 1, vyBase = 1.1, tintHex = null) {
     const map =
       kind === 'note' ? texNote :
       kind === 'sparkle' ? texSparkle :
-      kind === 'confetti' ? texConfetti : texDust;
+      kind === 'confetti' ? texConfetti :
+      kind === 'water' ? texWater :
+      kind === 'paint' ? texPaint : texDust;
     for (let i = 0; i < count; i++) {
       const mat = new THREE.SpriteMaterial({
         map,
@@ -161,26 +178,52 @@ export function createActivities(scene, worldData) {
       if (kind === 'confetti') {
         const colors = [0xf43f5e, 0xfacc15, 0x38bdf8, 0x4ade80, 0xc084fc];
         mat.color = new THREE.Color(colors[i % colors.length]);
+      } else if (kind === 'paint' && tintHex) {
+        mat.color = new THREE.Color(tintHex);
       }
       const sp = new THREE.Sprite(mat);
       const a = Math.random() * Math.PI * 2;
       sp.position.set(x + Math.cos(a) * 0.25, y, z + Math.sin(a) * 0.25);
-      const s = kind === 'note' ? 0.65 : (kind === 'confetti' ? 0.34 : (kind === 'sparkle' ? 0.48 : 0.40));
+      const s =
+        kind === 'note' ? 0.65 :
+        kind === 'confetti' ? 0.34 :
+        kind === 'sparkle' ? 0.48 :
+        kind === 'water' ? 0.30 :
+        kind === 'paint' ? 0.28 : 0.40;
       sp.scale.set(s, s, 1);
       scene.add(sp);
       particles.push({
         sp,
-        vx: Math.cos(a) * (kind === 'note' ? 0.42 : (kind === 'confetti' ? 1.85 : 0.92)),
+        vx: Math.cos(a) * (kind === 'note' ? 0.42 : (kind === 'confetti' ? 1.85 : (kind === 'water' || kind === 'paint' ? 1.45 : 0.92))),
         vy: vyBase + Math.random() * (kind === 'confetti' ? 2.4 : 0.7),
-        vz: Math.sin(a) * (kind === 'note' ? 0.42 : (kind === 'confetti' ? 1.85 : 0.92)),
-        life: kind === 'note' ? 1.25 : (kind === 'confetti' ? 1.45 : 0.75),
-        maxLife: kind === 'note' ? 1.25 : (kind === 'confetti' ? 1.45 : 0.75),
-        grav: kind === 'dust' ? 1.1 : (kind === 'confetti' ? 3.8 : 0.12)
+        vz: Math.sin(a) * (kind === 'note' ? 0.42 : (kind === 'confetti' ? 1.85 : (kind === 'water' || kind === 'paint' ? 1.45 : 0.92))),
+        life: kind === 'note' ? 1.25 : (kind === 'confetti' ? 1.45 : (kind === 'water' || kind === 'paint' ? 0.48 : 0.75)),
+        maxLife: kind === 'note' ? 1.25 : (kind === 'confetti' ? 1.45 : (kind === 'water' || kind === 'paint' ? 0.48 : 0.75)),
+        grav: kind === 'dust' ? 1.1 : (kind === 'confetti' || kind === 'water' || kind === 'paint' ? 4.2 : 0.12)
       });
     }
   }
 
-  // --- South-West Mini Soccer Pitch (Spacious Open Lawn, clear of roads & buildings) ---
+  let lastPaintSfx = 0;
+  function emitPaintFx(x, z, color) {
+    spawnParticle(x, PLAZA_Y + 0.22, z, 'paint', 3, 1.35, color);
+    const now = performance.now();
+    if (now - lastPaintSfx > 140) {
+      lastPaintSfx = now;
+      playTone(460 + Math.random() * 120, 0.06, 'sine', 0.04);
+    }
+  }
+
+  function emitWaterFx(x, z) {
+    spawnParticle(x, PLAZA_Y + 0.25, z, 'water', 4, 1.55);
+    const now = performance.now();
+    if (now - lastPaintSfx > 130) {
+      lastPaintSfx = now;
+      playTone(620 + Math.random() * 220, 0.09, 'sine', 0.045);
+    }
+  }
+
+  // --- South-West Mini Soccer Pitch ---
   const pitchX = -16.0;
   const pitchZ = 41.0;
   const pitchW = 14.0;
@@ -225,13 +268,51 @@ export function createActivities(scene, worldData) {
   }
 
   const ballMesh = buildSoccerBall(0.46);
-  const soccer = { x: pitchX, y: pitchY + 0.46, z: pitchZ, vx: 0, vy: 0, vz: 0, r: 0.46, mesh: ballMesh };
+  const soccer = { x: pitchX, y: pitchY + 0.46, z: pitchZ, vx: 0, vy: 0, vz: 0, r: 0.46, mesh: ballMesh, lastRemoteTs: 0 };
   ballMesh.position.set(soccer.x, soccer.y, soccer.z);
   scene.add(ballMesh);
 
+  function getBallState() {
+    return {
+      x: Number(soccer.x.toFixed(2)),
+      y: Number(soccer.y.toFixed(2)),
+      z: Number(soccer.z.toFixed(2)),
+      vx: Number(soccer.vx.toFixed(2)),
+      vy: Number(soccer.vy.toFixed(2)),
+      vz: Number(soccer.vz.toFixed(2))
+    };
+  }
+
+  const pitchMinX = pitchX - pitchW * 0.5 + soccer.r;
+  const pitchMaxX = pitchX + pitchW * 0.5 - soccer.r;
+  const pitchMinZ = pitchZ - pitchH * 0.5 + soccer.r;
+  const pitchMaxZ = pitchZ + pitchH * 0.5 - soccer.r;
+
+  function clampBallToPitch() {
+    soccer.x = Math.max(pitchMinX, Math.min(pitchMaxX, soccer.x));
+    soccer.z = Math.max(pitchMinZ, Math.min(pitchMaxZ, soccer.z));
+    soccer.y = Math.max(pitchY + soccer.r, soccer.y);
+  }
+
+  function applyRemoteBall(bState) {
+    if (!bState) return;
+    const ts = Number(bState.ts) || Date.now();
+    if (ts < soccer.lastRemoteTs) return;
+    soccer.lastRemoteTs = ts;
+    soccer.x = Number(bState.x) || soccer.x;
+    soccer.y = Number(bState.y) || soccer.y;
+    soccer.z = Number(bState.z) || soccer.z;
+    soccer.vx = Number(bState.vx) || 0;
+    soccer.vy = Number(bState.vy) || 0;
+    soccer.vz = Number(bState.vz) || 0;
+    clampBallToPitch();
+  }
+
   // --- Interaction Handlers ---
-  function toggleJukebox(player) {
-    jukeboxPlaying = !jukeboxPlaying;
+  function setJukeboxPlaying(nextState, player = null) {
+    const target = Boolean(nextState);
+    if (target === jukeboxPlaying) return jukeboxPlaying;
+    jukeboxPlaying = target;
     if (jukeboxPlaying) {
       ensureAudio();
       const melody = [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 349.23];
@@ -241,13 +322,17 @@ export function createActivities(scene, worldData) {
         jukeboxStep++;
         spawnParticle(54.5, 2.3, 2.2, 'note', 1, 1.35);
       }, 360);
-      spawnParticle(player.x, player.y + 1.8, player.z, 'note', 3, 1.4);
+      if (player) spawnParticle(player.x, player.y + 1.8, player.z, 'note', 3, 1.4);
     } else if (jukeboxTimer) {
       clearInterval(jukeboxTimer);
       jukeboxTimer = null;
     }
     syncBgmPlayback();
     return jukeboxPlaying;
+  }
+
+  function toggleJukebox(player) {
+    return setJukeboxPlaying(!jukeboxPlaying, player);
   }
 
   function playPianoNote(idx, player) {
@@ -270,7 +355,7 @@ export function createActivities(scene, worldData) {
     playTone(587.33, 0.22, 'sine', 0.08);
     playTone(783.99, 0.28, 'sine', 0.06);
     spawnParticle(-48.5, 2.0, 44.0, 'dust', 6, 1.0);
-    spawnParticle(player.x, player.y + 1.6, player.z, 'sparkle', 6, 1.4);
+    if (player) spawnParticle(player.x, player.y + 1.6, player.z, 'sparkle', 6, 1.4);
   }
 
   function celebrateStage(player) {
@@ -278,14 +363,14 @@ export function createActivities(scene, worldData) {
     setTimeout(() => playTone(659.25, 0.16, 'triangle', 0.11), 90);
     setTimeout(() => playTone(783.99, 0.32, 'triangle', 0.13), 180);
     spawnParticle(52.2, 2.6, -2.0, 'confetti', 18, 2.4);
-    spawnParticle(player.x, player.y + 2.0, player.z, 'sparkle', 6, 1.8);
+    if (player) spawnParticle(player.x, player.y + 2.0, player.z, 'sparkle', 6, 1.8);
   }
 
   function celebrateTrophy(player) {
     playTone(659.25, 0.22, 'sine', 0.10);
     setTimeout(() => playTone(987.77, 0.36, 'sine', 0.10), 110);
     spawnParticle(-10.5, 2.8, -42.2, 'confetti', 16, 2.1);
-    spawnParticle(player.x, player.y + 1.9, player.z, 'sparkle', 6, 1.6);
+    if (player) spawnParticle(player.x, player.y + 1.9, player.z, 'sparkle', 6, 1.6);
   }
 
   function triggerHorn(player) {
@@ -293,7 +378,7 @@ export function createActivities(scene, worldData) {
     const [f1, f2] = tones[hornIdx % tones.length];
     playTone(f1, 0.24, 'sawtooth', 0.06);
     playTone(f2, 0.24, 'sawtooth', 0.05);
-    spawnParticle(player.x, player.y + 1.9, player.z, 'note', 1, 1.2);
+    if (player) spawnParticle(player.x, player.y + 1.9, player.z, 'note', 1, 1.2);
   }
 
   function tuneGarage(player, resetFn) {
@@ -389,25 +474,38 @@ export function createActivities(scene, worldData) {
   }
 
   function summonSoccerBall(player) {
-    const fx = Math.sin(player.yaw || 0) * 2.2;
-    const fz = Math.cos(player.yaw || 0) * 2.2;
-    const [bx, bz] = worldData.resolveMove(player.x + fx, player.z + fz, 0.55, true);
-    soccer.x = bx;
-    soccer.z = bz;
-    soccer.y = worldData.getGroundY(bx, bz) + 1.6;
-    soccer.vx = fx * 1.4;
-    soccer.vz = fz * 1.4;
-    soccer.vy = 2.8;
+    const inPitch =
+      player.x >= pitchMinX && player.x <= pitchMaxX &&
+      player.z >= pitchMinZ && player.z <= pitchMaxZ;
+    if (inPitch) {
+      const fx = Math.sin(player.yaw || 0) * 2.0;
+      const fz = Math.cos(player.yaw || 0) * 2.0;
+      soccer.x = Math.max(pitchMinX, Math.min(pitchMaxX, player.x + fx));
+      soccer.z = Math.max(pitchMinZ, Math.min(pitchMaxZ, player.z + fz));
+      soccer.vx = fx * 1.2;
+      soccer.vz = fz * 1.2;
+    } else {
+      soccer.x = pitchX;
+      soccer.z = pitchZ;
+      soccer.vx = 0;
+      soccer.vz = 0;
+    }
+    soccer.y = pitchY + soccer.r + 1.2;
+    soccer.vy = 2.4;
     playTone(392.0, 0.16, 'triangle', 0.10);
-    spawnParticle(bx, soccer.y, bz, 'sparkle', 6, 1.5);
+    spawnParticle(soccer.x, soccer.y, soccer.z, 'sparkle', 6, 1.5);
+    onBallSync?.(getBallState());
   }
 
-  function launchFireworks(player) {
+  function launchFireworks(pos) {
     const chords = [523.25, 659.25, 783.99, 1046.5];
     chords.forEach((f, idx) => setTimeout(() => playTone(f, 0.28, 'triangle', 0.10), idx * 75));
-    spawnParticle(player.x, player.y + 2.2, player.z, 'confetti', 22, 2.8);
-    spawnParticle(player.x, player.y + 2.6, player.z, 'sparkle', 10, 2.4);
+    spawnParticle(pos.x, (pos.y || 0) + 2.2, pos.z, 'confetti', 22, 2.8);
+    spawnParticle(pos.x, (pos.y || 0) + 2.6, pos.z, 'sparkle', 10, 2.4);
   }
+
+  let lastBallKickSyncMs = 0;
+  let ballOwnedLocally = false;
 
   function update(dt, player) {
     if (bgmDuckTimer > 0) {
@@ -421,7 +519,6 @@ export function createActivities(scene, worldData) {
       spawnParticle(0, PLAZA_Y + 2.8, -1.0, 'sparkle', 1, 1.3);
     }
 
-    // 3D Checkpoint Race update
     if (race.active) {
       race.elapsed += dt;
       ringTorus.rotation.y += dt * 2.2;
@@ -452,7 +549,7 @@ export function createActivities(scene, worldData) {
       race.finishFlash = Math.max(0, race.finishFlash - dt);
     }
 
-    // Free-roam Soccer Ball kick & bounce physics (works ANYWHERE in Geneva + scores in goals!)
+    // Pitch-contained Soccer Ball kick, bounce & goal physics (ball stays inside the pitch!)
     const dx = soccer.x - player.x;
     const dz = soccer.z - player.z;
     const dist = Math.hypot(dx, dz);
@@ -462,36 +559,64 @@ export function createActivities(scene, worldData) {
       soccer.vx = nx * 11.2;
       soccer.vz = nz * 11.2;
       soccer.vy = 3.2;
+      ballOwnedLocally = true;
       playTone(150, 0.12, 'triangle', 0.09);
       spawnParticle(soccer.x, soccer.y, soccer.z, 'dust', 2, 0.9);
+      const now = performance.now();
+      if (now - lastBallKickSyncMs > 120) {
+        lastBallKickSyncMs = now;
+        onBallSync?.(getBallState());
+      }
     }
 
-    const nextBX = soccer.x + soccer.vx * dt;
-    const nextBZ = soccer.z + soccer.vz * dt;
-    const [resBX, resBZ] = worldData.resolveMove(nextBX, nextBZ, soccer.r, true);
-    if (Math.abs(resBX - nextBX) > 0.02) soccer.vx *= -0.72;
-    if (Math.abs(resBZ - nextBZ) > 0.02) soccer.vz *= -0.72;
-    soccer.x = resBX;
-    soccer.z = resBZ;
+    let nextBX = soccer.x + soccer.vx * dt;
+    let nextBZ = soccer.z + soccer.vz * dt;
+    const inGoalMouthZ = Math.abs(nextBZ - pitchZ) < 1.75;
+    const goalMinX = pitchX - pitchW * 0.46;
+    const goalMaxX = pitchX + pitchW * 0.46;
+
+    // Bounce off top & bottom pitch sidelines
+    if (nextBZ < pitchMinZ) { nextBZ = pitchMinZ; soccer.vz = Math.abs(soccer.vz) * 0.78; }
+    else if (nextBZ > pitchMaxZ) { nextBZ = pitchMaxZ; soccer.vz = -Math.abs(soccer.vz) * 0.78; }
+
+    // Bounce off left & right endlines unless entering goal mouth
+    if (!inGoalMouthZ) {
+      if (nextBX < pitchMinX) { nextBX = pitchMinX; soccer.vx = Math.abs(soccer.vx) * 0.78; }
+      else if (nextBX > pitchMaxX) { nextBX = pitchMaxX; soccer.vx = -Math.abs(soccer.vx) * 0.78; }
+    } else {
+      if (nextBX < pitchMinX) nextBX = pitchMinX;
+      if (nextBX > pitchMaxX) nextBX = pitchMaxX;
+    }
+
+    soccer.x = nextBX;
+    soccer.z = nextBZ;
     soccer.vy -= 14 * dt;
     soccer.y += soccer.vy * dt;
-    const floor = worldData.getGroundY(soccer.x, soccer.z) + soccer.r;
+    const floor = pitchY + soccer.r;
     if (soccer.y <= floor) {
       soccer.y = floor;
       if (soccer.vy < -1.2) soccer.vy = -soccer.vy * 0.52;
       else soccer.vy = 0;
     }
-    const drag = Math.max(0, 1 - dt * 1.25);
+    const drag = Math.max(0, 1 - dt * 1.35);
     soccer.vx *= drag;
     soccer.vz *= drag;
 
-    // Goal celebration when kicked into either mini soccer pitch goal!
-    const minX = pitchX - pitchW * 0.46, maxX = pitchX + pitchW * 0.46;
-    if (Math.abs(soccer.z - pitchZ) < 1.75 && ((soccer.x > minX - 1.1 && soccer.x < minX + 0.35) || (soccer.x < maxX + 1.1 && soccer.x > maxX - 0.35))) {
+    if (ballOwnedLocally && Math.hypot(soccer.vx, soccer.vz) < 0.14 && soccer.y <= floor + 0.02) {
+      soccer.vx = 0;
+      soccer.vz = 0;
+      ballOwnedLocally = false;
+      onBallSync?.(getBallState());
+    }
+
+    if (inGoalMouthZ && (soccer.x <= goalMinX + 0.25 || soccer.x >= goalMaxX - 0.25)) {
       spawnParticle(soccer.x, soccer.y + 1.1, soccer.z, 'confetti', 16, 2.5);
       playTone(659.25, 0.25, 'triangle', 0.10);
       setTimeout(() => playTone(880.0, 0.32, 'triangle', 0.10), 110);
-      soccer.x = pitchX; soccer.z = pitchZ; soccer.vx = 0; soccer.vz = 0;
+      soccer.x = pitchX; soccer.y = pitchY + soccer.r; soccer.z = pitchZ;
+      soccer.vx = 0; soccer.vy = 0; soccer.vz = 0;
+      ballOwnedLocally = false;
+      onBallSync?.(getBallState());
     }
 
     ballMesh.position.set(soccer.x, soccer.y, soccer.z);
@@ -519,6 +644,7 @@ export function createActivities(scene, worldData) {
     playPianoNote,
     setPianoOpen,
     toggleJukebox,
+    setJukeboxPlaying,
     orderCafeTreat,
     celebrateStage,
     celebrateTrophy,
@@ -528,6 +654,10 @@ export function createActivities(scene, worldData) {
     chimeFlowerClock,
     summonSoccerBall,
     launchFireworks,
+    emitPaintFx,
+    emitWaterFx,
+    getBallState,
+    applyRemoteBall,
     startRace,
     cancelRace,
     playTone,

@@ -9,7 +9,6 @@ import {
 } from './polandball.js';
 import { COLLAB_ARTWORKS } from './world.js';
 import { getNationalFlagTex } from './textures.js';
-import { normalizeRoomId } from './network.js';
 
 let faceSvgSeq = 0;
 let flagSvgSeq = 0;
@@ -53,7 +52,6 @@ export function makeFaceSVG(expr) {
   </svg>`;
 }
 
-// 16 Geneva International Flag SVGs — crisp, outline-free circular badges
 export function makeMiniFlagSVG(code) {
   let inner = '';
   if (code === 'PL') {
@@ -141,6 +139,18 @@ export function makeMiniFlagSVG(code) {
   return `<svg class="mini-flag" viewBox="0 0 20 20"><defs><clipPath id="${cid}"><circle cx="10" cy="10" r="9.5"/></clipPath></defs><g clip-path="url(#${cid})">${inner}</g></svg>`;
 }
 
+const PROP_SVGS = {
+  '': `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"/><path d="m4.9 4.9 14.2 14.2"/></svg>`,
+  tophat_monocle: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 13h18"/><path d="M7 13V6a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v7"/><circle cx="15" cy="18" r="2.5"/></svg>`,
+  tophat: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 17h18"/><path d="M7 17V7a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v10"/></svg>`,
+  monocle: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="10" r="5"/><path d="M12 15v6"/></svg>`,
+  sunglasses: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="2" y="9" width="8" height="6" rx="2"/><rect x="14" y="9" width="8" height="6" rx="2"/><path d="M10 11h4"/></svg>`,
+  baguette: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 19 19 5a2.8 2.8 0 0 1 0 4L9 19a2.8 2.8 0 0 1-4 0Z"/><path d="m11 9 2 2M14 6l2 2M8 12l2 2"/></svg>`,
+  plunger: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 3v11"/><path d="M7 19c0-2.8 2.2-5 5-5s5 2.2 5 5H7Z"/></svg>`,
+  beret: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 16c0-4.5 3.6-8 8-8s8 3.5 8 8H4Z"/><path d="M12 8V5"/></svg>`,
+  santa: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 18h16l-6-13-6 7-4 6Z"/><circle cx="15" cy="5" r="1.5"/></svg>`
+};
+
 export const ACTION_SVGS = {
   car:      `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2l.6-2.4A2 2 0 0 0 19.7 12H4.3a2 2 0 0 0-1.9 2.6L3 17h2"/><path d="M5 12l1.8-4.5A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.5L19 12"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg>`,
   exit:     `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
@@ -163,20 +173,87 @@ export const ACTION_SVGS = {
   fountain: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/></svg>`
 };
 
+// Accurate Arca.live Countryball Channel Rules (창작 규정 1~18조 + 일반/친목 규정)
 const LORE_RULES = [
-  { badge: '작화', title: '1. 원 툴·직선 툴 금지', text: '마우스·펜 손그림 특유의 개성을 살리는 것이 핵심입니다. 원 그리기 도구나 직선 도구, 복사-붙여넣기 국기는 금지됩니다.' },
-  { badge: '작화', title: '2. 입·팔·다리·동공 금지', text: '표정은 순수하게 눈의 모양만으로 표현합니다. 입, 손발, 눈동자(동공)는 전통 규칙상 사용하지 않습니다.' },
-  { badge: '고증', title: '3. 폴란드 역국기 & 정석 소품', text: '폴란드는 항상 빨간색이 위, 흰색이 아래인 역국기로 표현합니다. 영국은 실크헷+단안경, 미국은 선글라스, 프랑스는 베레모·바게트 등 정석 소품을 활용합니다.' },
-  { badge: '매너', title: '4. 친목·분란·저격 금지', text: '특정 유저 친목질, 정치·지역 분란, 타 작가 저격은 금지되며 상호 존중 속에서 자유롭게 창작·합작을 즐깁니다.' },
-  { badge: '창작', title: '5. 과도한 도배·무단 전재 금지', text: '출처 없는 무단 전재와 중복 도배를 삼가고, 합작·이벤트에는 정해진 양식과 기한을 지켜 참여합니다.' }
+  {
+    badge: '절대 규칙',
+    title: '1. 폴란드는 우주에 갈 수 없음 · 역국기 필수',
+    text: '폴란드는 우주에 갈 수 없다는 것은 가장 기본적이고 절대적인 규칙입니다. 또한 폴란드는 반드시 위가 빨간색, 아래가 흰색인 역국기로 그려야 합니다.'
+  },
+  {
+    badge: '작화',
+    title: '2–3. 모양 툴 금지 & 국기 직접 그리기',
+    text: '사각형·원형·곡선·직선 등 모든 모양 툴 사용이 금지됩니다. 인터넷 국기 사진 복사·붙여넣기, 국기 형태 변형, 미국 별을 "★50"으로 생략하는 행위도 금지되며 최대한 원형에 가깝게 직접 그립니다.'
+  },
+  {
+    badge: '작화',
+    title: '4–5. 신체 부위 및 컨트리휴먼 금지',
+    text: '컨트리볼은 공이므로 입·팔·다리·눈썹·홍채·홍조 등을 추가할 수 없으며 순수하게 눈으로만 감정을 표현합니다. 컨트리휴먼 제작 및 게시는 엄격히 금지됩니다.'
+  },
+  {
+    badge: '채색',
+    title: '6–7 & 15–17. 색 구분선·안티에일리어싱·PNG·에어브러시',
+    text: '채우기 툴을 사용하고 국기 색 구분선은 지워야 하며 정확한 국기색을 사용합니다. 번짐을 막기 위해 안티에일리어싱은 끄고, 에어브러시는 자제(투명도 조절·스프레이 권장)하며 작품은 PNG로 저장합니다.'
+  },
+  {
+    badge: '고증',
+    title: '8–14. 비원형·장신구·당구공·미승인국·트레이싱 금지',
+    text: '이스라엘(정육면체)·네팔·카자흐스탄 등 비원형 규칙과 영국 단안경·미국 선글라스 등 지정 장신구를 지킵니다. 타 작품 트레이싱과 실사 사진 삽입, 자작국·자캐볼은 금지되며 당구공은 1(동아시아)·6(외계인)·7(아메리카 원주민)·8(흑인)번만 허용되고 마이크로네이션은 시랜드 공국만 가능합니다.'
+  },
+  {
+    badge: '뉴비존',
+    title: '18. 뉴비존 2주 이용 & 풍자 존중',
+    text: '신규 창작자는 2주간 뉴비존을 이용합니다(실력에 따라 완장 승인 시 조기 졸업 또는 연장). 작품에 국내 정치 성향이나 선정적 장면을 넣지 않으며, 타인의 창작물은 진지하게 과몰입하지 않고 풍자로 즐깁니다.'
+  },
+  {
+    badge: '일반·친목',
+    title: '친목·닉언·도배·신상 공개·분란 금지',
+    text: '챈 내 친목질, 닉언(인기글·대회 결과 발표 예외), 외부 친목(오픈톡·디스코드 등) 유입, 나이·신상 공개, 도배, 차단 회피, 타 채널 갈등 유발 및 반달 행위는 엄격히 제재됩니다.'
+  }
 ];
 
+// Accurate Arca.live Countryball Channel Chronicles (컨트리볼 채널 실록 2019~2026)
 const LORE_CHRONICLES = [
-  { badge: '태동기', title: '초대 주딱 SGSG & 채널 개설', text: '아카라이브 컨트리볼 채널이 문을 열고, 초대 주딱 SGSG 시절부터 기본 규정과 채널 위키, 창작 문화의 기틀이 세워졌습니다.' },
-  { badge: '2022–2023', title: '신년 세계지도 합작 & 1주1국', text: '유저들이 각자 맡은 나라를 손그림으로 모아 대형 세계지도를 완성하는 신년 합작과 1주1국 챌린지가 대표 전통으로 자리 잡았습니다.' },
-  { badge: '명예', title: '명예의 전당 & SHOW ME THE BALL', text: '우수 만화와 고증 작품을 기리는 명예의 전당이 구축되었고, 창작 토너먼트 SHOW ME THE BALL 등 참여형 축제가 열렸습니다.' },
-  { badge: '2024', title: '2024 세계지도 합작 & 위키 프로젝트', text: '대륙별 깨알 디테일이 대폭 늘어난 2024 신년 세계지도 합작과 국내·해외 지역 합작, 채널 위키 프로젝트가 이어졌습니다.' },
-  { badge: '2025', title: '2025 세계지도 합작 & 제네바 광장', text: '더 다채로운 화풍과 고증이 어우러진 2025 최신 세계지도 합작까지 완성되며 세계 각국이 모이는 제네바 광장에서 역사가 계속 쓰이고 있습니다.' }
+  {
+    badge: '2019.10',
+    title: '채널 개설 & 제1공화정 (SGSG · 임시 bruh)',
+    text: '2019년 10월 23일 초대 주딱 SGSG가 컨트리볼 채널을 개설(최초 글: 「최초의 공산국가 동독」). 2021년 초 SGSG 탈챈 후 bruh가 임시 주딱을 맡으며 제1공화정이 전개되었습니다.'
+  },
+  {
+    badge: '2021–2022.01',
+    title: '제1공화정 · Eleftheria 체제 & 첫 1,000명 돌파',
+    text: '2021년 3.29 최초 선거로 제2대 주딱 Eleftheria 당선. 11월 11일 폴란드 독립기념일 대규모 광고(약 100만 포인트)로 구독자 1,000명을 조기 돌파했고, 2022 신년 세계지도 합작을 완수했습니다.'
+  },
+  {
+    badge: '2022.01–03',
+    title: '제2공화정과 분열기 · 구스타프 체제 & 3.23 사태',
+    text: '1.23 사태로 Eleftheria 사임 후 제3대 주딱 구스타프 취임. 베이징 동계올림픽 광고로 반등했으나, 3.23 사태(파딱 돌림판 논란·대량 차단 및 폴란드볼 번역 채널 망명) 끝에 구스타프가 사임했습니다.'
+  },
+  {
+    badge: '2022.03–07',
+    title: '제3공화정 · 정상화 (더커진빅파이 · 충청도1인)',
+    text: '임시 주딱 더커진빅파이가 차단을 해제하고 채널을 정상화했으며, 4.2 선거로 제4대 충청도1인 주딱이 선출되었습니다. 7.9 마지막 완장 선거에서 아델바이스가 제5대 주딱으로 선출되었습니다.'
+  },
+  {
+    badge: '2022.07–2023.07',
+    title: '제4공화정 · 아델바이스 체제 (팍스 컨트리볼)',
+    text: '선거제 폐지 후 1주1국, 최초 채널 대회(2022.08), 폴란드 행정구역 합작을 실시했습니다. 11.11 광고와 53명이 참여한 2022 세계지도 합작으로 2023년 3월 구독자 2,000명을 돌파하며 최전성기를 맞았습니다.'
+  },
+  {
+    badge: '2023.07–2024.01',
+    title: '제4공화정 · 아이언돔 체제 & 쇼미더볼 출범',
+    text: '제6대 주딱 아이언돔 체제에서 SHOW ME THE BALL(쇼미더볼)이 출범했고, 아시아 합작·미승인국 합작·국기색 프로젝트와 대륙별 순서제를 도입한 2023 세계지도 합작이 진행되었습니다.'
+  },
+  {
+    badge: '2024.01–2026.01',
+    title: '제4공화정 · Eleftheria 2기 체제',
+    text: '제7대 주딱 Eleftheria 복귀 후 쇼미더볼 5~8, 2024·2025 세계지도 합작, 2025 지자체 합작이 이어졌습니다. 2024.11.11 구독자 2,300명을 돌파했고, 2025년 11월 번역 워터마크 규정이 폐지되었습니다.'
+  },
+  {
+    badge: '2026.01–현재',
+    title: '제4공화정 · 사도세자 체제 & 구독자 2,400명',
+    text: '2026년 1월 15일 제8대 주딱 사도세자 취임. 에어브러시 공지 제정, 아카콘 합작, 위키 문서 집중 보강, 공식 SNS 계정 출범이 이어졌으며 2026년 5월 29일 구독자 2,400명을 돌파했습니다.'
+  }
 ];
 
 function shuffle(arr) {
@@ -190,7 +267,6 @@ function shuffle(arr) {
 
 export function createUI({
   profile,
-  roomId,
   worldData,
   onExprChange,
   onChatSubmit,
@@ -202,6 +278,9 @@ export function createUI({
   onPianoNote,
   onCancelRace,
   onSandboxAction,
+  onDoodleOp,
+  onPlazaToolChange,
+  onPlazaClear,
   onSound
 }) {
   const hubDrawer = document.getElementById('hub-drawer');
@@ -218,16 +297,24 @@ export function createUI({
   const chatInput = document.getElementById('chat-input');
   const nickInput = document.getElementById('nick-input');
   const btnNickSave = document.getElementById('btn-nick-save');
-  const roomInput = document.getElementById('room-input');
-  const btnRoomJoin = document.getElementById('btn-room-join');
   const btnShareRoom = document.getElementById('btn-share-room');
   const flagPreview = document.getElementById('profile-flag-preview');
-  const peerCountLabel = document.getElementById('peer-count-label');
+  const peerCountNum = document.getElementById('peer-count-num');
+  const lobbyDot = document.getElementById('lobby-dot');
   const iconMapZoom = document.getElementById('icon-map-zoom');
   const btnAction = document.getElementById('btn-action');
   const nameLayer = document.getElementById('name-layer');
   const bubbleLayer = document.getElementById('bubble-layer');
   const pianoBar = document.getElementById('piano-bar');
+
+  // Plaza Paint / Water Dock
+  const btnToolPaint = document.getElementById('btn-tool-paint');
+  const btnToolWater = document.getElementById('btn-tool-water');
+  const paintExtras = document.getElementById('paint-extras');
+  const plazaColors = document.getElementById('plaza-colors');
+  const btnPaintSize = document.getElementById('btn-paint-size');
+  const paintSizeDot = document.getElementById('paint-size-dot');
+  const btnPlazaClear = document.getElementById('btn-plaza-clear');
 
   // Race HUD
   const raceHud = document.getElementById('race-hud');
@@ -261,6 +348,8 @@ export function createUI({
   const doodleColors = document.getElementById('doodle-colors');
   const doodleSize = document.getElementById('doodle-size');
   const doodleClear = document.getElementById('doodle-clear');
+  const doodleBrushBtn = document.getElementById('doodle-brush-btn');
+  const doodleEraserBtn = document.getElementById('doodle-eraser-btn');
 
   const atelierModal = document.getElementById('atelier-modal');
   const atelierCountryGrid = document.getElementById('atelier-country-grid');
@@ -289,6 +378,67 @@ export function createUI({
   let lastActionKey = '';
   let nickComposing = false;
   let activeNpc = null;
+
+  // --- Plaza Paint & Water Dock ---
+  const plazaPalette = ['#d52b1e', '#2563eb', '#facc15', '#16a34a', '#f97316', '#a855f7', '#18181b', '#ffffff'];
+  const plazaSizes = [0.65, 1.15, 1.85];
+  let plazaTool = 'none';
+  let plazaColor = plazaPalette[0];
+  let plazaSizeIdx = 1;
+
+  function emitPlazaTool() {
+    btnToolPaint?.classList.toggle('active-paint', plazaTool === 'paint');
+    btnToolWater?.classList.toggle('active-water', plazaTool === 'water');
+    paintExtras?.classList.toggle('hidden', plazaTool === 'none');
+    if (paintSizeDot) {
+      const px = plazaSizeIdx === 0 ? 7 : plazaSizeIdx === 1 ? 11 : 16;
+      paintSizeDot.style.width = `${px}px`;
+      paintSizeDot.style.height = `${px}px`;
+    }
+    const worldCanvas = document.getElementById('world');
+    worldCanvas?.classList.toggle('paint-cursor', plazaTool !== 'none');
+    onPlazaToolChange?.({ tool: plazaTool, color: plazaColor, size: plazaSizes[plazaSizeIdx] });
+  }
+
+  plazaPalette.forEach((col, i) => {
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'plaza-swatch' + (i === 0 ? ' active' : '');
+    sw.style.background = col;
+    sw.addEventListener('click', (e) => {
+      e.stopPropagation();
+      plazaColor = col;
+      plazaTool = 'paint';
+      plazaColors.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === sw));
+      emitPlazaTool();
+    });
+    plazaColors?.appendChild(sw);
+  });
+
+  btnToolPaint?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    plazaTool = plazaTool === 'paint' ? 'none' : 'paint';
+    emitPlazaTool();
+  });
+  btnToolWater?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    plazaTool = plazaTool === 'water' ? 'none' : 'water';
+    emitPlazaTool();
+  });
+  btnPaintSize?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    plazaSizeIdx = (plazaSizeIdx + 1) % plazaSizes.length;
+    emitPlazaTool();
+  });
+  btnPlazaClear?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onPlazaClear?.();
+  });
+
+  function setPlazaTool(nextTool) {
+    plazaTool = nextTool;
+    emitPlazaTool();
+  }
 
   // --- BGM Mute Icon Button ---
   function setBgmMutedUI(muted) {
@@ -333,10 +483,8 @@ export function createUI({
     emoteGrid.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.expr === expr));
   }
 
-  // --- Simplified Settings Tab ONLY (Nickname, Room, View, Map Zoom, Share, Peer Count) ---
-  // Country & Costume switching is strictly inside Saint-Pierre Atelier (#atelier-modal)!
+  // --- Settings Tab (Unified Lobby: Nickname, View, Map Zoom, Share) ---
   nickInput.value = profile.nick;
-  if (roomInput) roomInput.value = roomId || 'geneva-plaza-v5';
   flagPreview.innerHTML = makeMiniFlagSVG(profile.country);
 
   function setCountryUI(code) {
@@ -352,16 +500,13 @@ export function createUI({
     });
   }
 
-  let lastPeerMode = '';
   function setPeerCount(n, mode) {
-    if (mode !== undefined) lastPeerMode = mode;
-    if (!peerCountLabel) return;
     const count = Math.max(1, Number(n) || 1);
-    const suffix =
-      lastPeerMode === 'p2p' ? ' · P2P' :
-      lastPeerMode === 'online' ? ' · 온라인' :
-      lastPeerMode === 'connecting' ? ' · 연결 중' : '';
-    peerCountLabel.textContent = `접속 중 ${count}명${suffix}`;
+    if (peerCountNum) peerCountNum.textContent = String(count);
+    if (lobbyDot && mode !== undefined) {
+      lobbyDot.classList.toggle('p2p', mode === 'p2p');
+      lobbyDot.classList.toggle('connecting', mode === 'connecting');
+    }
   }
 
   function commitNick(applyFallback = false) {
@@ -389,36 +534,10 @@ export function createUI({
     nickInput.blur();
   });
 
-  function switchRoom() {
-    if (!roomInput) return;
-    const nextRoom = normalizeRoomId(roomInput.value.trim());
-    roomInput.value = nextRoom;
-    if (nextRoom === (roomId || 'geneva-plaza-v5')) {
-      roomInput.blur();
-      return;
-    }
-    const url = new URL(window.location.href);
-    url.searchParams.set('room', nextRoom);
-    window.location.href = url.toString();
-  }
-  btnRoomJoin?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    switchRoom();
-  });
-  roomInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
-      e.preventDefault();
-      switchRoom();
-    } else if (e.key === 'Escape') {
-      roomInput.blur();
-    }
-  });
-
   btnShareRoom.addEventListener('click', (e) => {
     e.stopPropagation();
-    const url = new URL(window.location.href);
-    url.searchParams.set('room', roomId || 'geneva-plaza-v5');
-    navigator.clipboard?.writeText(url.toString()).catch(() => {});
+    const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+    navigator.clipboard?.writeText(cleanUrl).catch(() => {});
     btnShareRoom.classList.add('copied');
     setTimeout(() => btnShareRoom.classList.remove('copied'), 1200);
   });
@@ -450,7 +569,6 @@ export function createUI({
     hubDrawer.classList.add('closed');
     if (document.activeElement === chatInput) chatInput.blur();
     if (document.activeElement === nickInput) { commitNick(true); nickInput.blur(); }
-    if (document.activeElement === roomInput) roomInput.blur();
   }
 
   btnHub.addEventListener('click', (e) => {
@@ -523,13 +641,13 @@ export function createUI({
     if (!rs) return;
     if (rs.active) {
       raceHud.classList.remove('hidden');
-      raceStatus.textContent = `체크포인트 ${rs.idx}/${rs.total}`;
+      raceStatus.textContent = `${rs.idx}/${rs.total}`;
       raceTimer.textContent = `${rs.elapsed.toFixed(1)}s`;
       btnRaceCancel.style.display = 'inline-flex';
     } else if (rs.finishFlash > 0) {
       raceHud.classList.remove('hidden');
-      const bestStr = rs.best ? ` · 최고 ${rs.best.toFixed(1)}s` : '';
-      raceStatus.textContent = `완주!${bestStr}`;
+      const bestStr = rs.best ? ` ★${rs.best.toFixed(1)}s` : '';
+      raceStatus.textContent = `${rs.total}/${rs.total}${bestStr}`;
       raceTimer.textContent = `${rs.lastFinish.toFixed(1)}s`;
       btnRaceCancel.style.display = 'none';
     } else {
@@ -537,14 +655,13 @@ export function createUI({
     }
   }
 
-  // --- NPC Dialogue Bar (Pure Country Names ONLY — Randomized across 112+ lines!) ---
+  // --- NPC Dialogue Bar ---
   let activeDlgQueue = [];
   let lastSpokenLine = '';
 
   function buildRandomNpcQueue(country) {
     const own = shuffle(NPC_DIALOGUES[country] || ['제네바 광장에서 만나 반가워요!']);
     const common = shuffle(GENEVA_COMMON_DIALOGUES);
-    // Mix 3 nation-specific lines + 3 random Geneva plaza lines, never repeating the last shown line first
     const mixed = shuffle([...own.slice(0, 3), ...common.slice(0, 3)]);
     if (mixed.length > 1 && mixed[0] === lastSpokenLine) {
       [mixed[0], mixed[1]] = [mixed[1], mixed[0]];
@@ -560,7 +677,6 @@ export function createUI({
     npcDlgFlag.innerHTML = makeMiniFlagSVG(activeNpc.country);
     npcDlgName.textContent = COUNTRY_NAMES[activeNpc.country] || activeNpc.country;
     npcDlgText.textContent = line;
-    npcDlgNext.textContent = idx + 1 < activeDlgQueue.length ? '다음 대화 (E)' : '대화 마치기 (E)';
   }
   function openNpcDialogue(npc) {
     closeHub();
@@ -595,7 +711,7 @@ export function createUI({
   npcDlgNext.addEventListener('click', (e) => { e.stopPropagation(); advanceNpcDialogue(); });
   npcDlgClose.addEventListener('click', (e) => { e.stopPropagation(); closeNpcDialogue(); });
 
-  // --- Modal 1: Precision Full-Viewport World Map Collaboration Lightbox ---
+  // --- Modal 1: World Map Collaboration Lightbox ---
   const artZoomPct = document.getElementById('art-zoom-pct');
   let artScale = 1, artPanX = 0, artPanY = 0;
   const artPointers = new Map();
@@ -730,11 +846,20 @@ export function createUI({
   document.getElementById('lore-close').addEventListener('click', () => loreModal.classList.add('hidden'));
   loreModal.addEventListener('click', (e) => { if (e.target === loreModal) loreModal.classList.add('hidden'); });
 
-  // --- Modal 3: Live 3D Studio Doodle Pad ---
+  // --- Modal 3: Shared Museum & Studio Drawing Canvas (Synced & Persisted!) ---
   const padCtx = doodlePad.getContext('2d');
-  const palette = ['#18181b', '#d52b1e', '#2563eb', '#facc15', '#16a34a', '#faf7f0'];
+  const palette = ['#18181b', '#d52b1e', '#2563eb', '#facc15', '#16a34a', '#f97316', '#a855f7', '#faf7f0'];
   let brushCol = palette[0];
+  let doodleMode = 'stroke'; // 'stroke' | 'erase'
   let drawing = false, lastDX = 0, lastDY = 0;
+
+  function setDoodleMode(mode) {
+    doodleMode = mode;
+    doodleBrushBtn?.classList.toggle('active', mode === 'stroke');
+    doodleEraserBtn?.classList.toggle('active', mode === 'erase');
+  }
+  doodleBrushBtn?.addEventListener('click', () => setDoodleMode('stroke'));
+  doodleEraserBtn?.addEventListener('click', () => setDoodleMode('erase'));
 
   palette.forEach((col, i) => {
     const sw = document.createElement('button');
@@ -743,6 +868,7 @@ export function createUI({
     sw.style.background = col;
     sw.addEventListener('click', () => {
       brushCol = col;
+      setDoodleMode('stroke');
       doodleColors.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === sw));
     });
     doodleColors.appendChild(sw);
@@ -751,14 +877,7 @@ export function createUI({
   function syncPadFromWorld() {
     if (!worldData?.doodleCanvas) return;
     padCtx.clearRect(0, 0, doodlePad.width, doodlePad.height);
-    padCtx.drawImage(worldData.doodleCanvas, 0, 0);
-  }
-  function syncWorldFromPad() {
-    if (!worldData?.doodleCanvas) return;
-    const wCtx = worldData.doodleCanvas.getContext('2d');
-    wCtx.clearRect(0, 0, 512, 384);
-    wCtx.drawImage(doodlePad, 0, 0);
-    worldData.doodleTex.needsUpdate = true;
+    padCtx.drawImage(worldData.doodleCanvas, 0, 0, doodlePad.width, doodlePad.height);
   }
   function getPadCoords(e) {
     const r = doodlePad.getBoundingClientRect();
@@ -771,26 +890,48 @@ export function createUI({
     drawing = true;
     [lastDX, lastDY] = getPadCoords(e);
     doodlePad.setPointerCapture(e.pointerId);
+    const sz = Number(doodleSize.value) || 8;
+    const op = {
+      type: 'doodle',
+      t: doodleMode,
+      x0: Number(lastDX.toFixed(1)),
+      y0: Number(lastDY.toFixed(1)),
+      x1: Number((lastDX + 0.1).toFixed(1)),
+      y1: Number((lastDY + 0.1).toFixed(1)),
+      col: brushCol,
+      sz
+    };
+    worldData.applyDoodleOp(op);
+    syncPadFromWorld();
+    onDoodleOp?.(op);
   });
   doodlePad.addEventListener('pointermove', (e) => {
     if (!drawing) return;
     const [nx, ny] = getPadCoords(e);
-    padCtx.strokeStyle = brushCol;
-    padCtx.lineWidth = Number(doodleSize.value) || 8;
-    padCtx.lineCap = 'round';
-    padCtx.lineJoin = 'round';
-    padCtx.beginPath();
-    padCtx.moveTo(lastDX, lastDY);
-    padCtx.lineTo(nx, ny);
-    padCtx.stroke();
+    if (Math.hypot(nx - lastDX, ny - lastDY) < 1.5) return;
+    const sz = Number(doodleSize.value) || 8;
+    const op = {
+      type: 'doodle',
+      t: doodleMode,
+      x0: Number(lastDX.toFixed(1)),
+      y0: Number(lastDY.toFixed(1)),
+      x1: Number(nx.toFixed(1)),
+      y1: Number(ny.toFixed(1)),
+      col: brushCol,
+      sz
+    };
     lastDX = nx; lastDY = ny;
-    syncWorldFromPad();
+    worldData.applyDoodleOp(op);
+    syncPadFromWorld();
+    onDoodleOp?.(op);
   });
   doodlePad.addEventListener('pointerup', () => { drawing = false; });
+  doodlePad.addEventListener('pointercancel', () => { drawing = false; });
   doodleClear.addEventListener('click', () => {
-    padCtx.fillStyle = '#faf7f0';
-    padCtx.fillRect(0, 0, doodlePad.width, doodlePad.height);
-    syncWorldFromPad();
+    const op = { type: 'doodle', t: 'clear' };
+    worldData.applyDoodleOp(op);
+    syncPadFromWorld();
+    onDoodleOp?.(op);
   });
   document.getElementById('doodle-close').addEventListener('click', () => doodleModal.classList.add('hidden'));
   doodleModal.addEventListener('click', (e) => { if (e.target === doodleModal) doodleModal.classList.add('hidden'); });
@@ -799,6 +940,9 @@ export function createUI({
     closeNpcDialogue();
     syncPadFromWorld();
     doodleModal.classList.remove('hidden');
+  }
+  function refreshDoodleModalIfOpen() {
+    if (!doodleModal.classList.contains('hidden')) syncPadFromWorld();
   }
 
   // --- Modal 4: Saint-Pierre Atelier Country & Costume Fitting Room ---
@@ -813,7 +957,6 @@ export function createUI({
       setCountryUI(code);
       const cleanNick = nickInput.value.trim().slice(0, 18) || COUNTRY_NAMES[code];
       onProfileChange(cleanNick, code);
-      // Authentic UK canon: auto-equip top hat + monocle if currently wearing no prop
       if (code === 'GB' && !profile.prop) {
         setPropUI('tophat_monocle');
         onPropChange?.('tophat_monocle');
@@ -829,7 +972,7 @@ export function createUI({
     b.type = 'button';
     b.dataset.prop = propId;
     b.className = 'atelier-choice' + ((profile.prop || '') === propId ? ' active' : '');
-    b.innerHTML = `<span>${meta.emoji}</span><span>${meta.label}</span>`;
+    b.innerHTML = `${PROP_SVGS[propId] || PROP_SVGS['']}<span>${meta.short || meta.label}</span>`;
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       setPropUI(propId);
@@ -849,7 +992,7 @@ export function createUI({
   document.getElementById('atelier-close').addEventListener('click', () => atelierModal.classList.add('hidden'));
   atelierModal.addEventListener('click', (e) => { if (e.target === atelierModal) atelierModal.classList.add('hidden'); });
 
-  // --- Modal 5: Mini-Game 1 — World Flag Quiz (10 Rounds) ---
+  // --- Modal 5: Mini-Game 1 — World Flag Quiz ---
   let quizOrder = [];
   let quizRound = 0;
   let quizScore = 0;
@@ -871,25 +1014,23 @@ export function createUI({
     img.alt = COUNTRY_NAMES[code] || code;
     img.style.width = '156px';
     img.style.height = '104px';
-    img.style.borderRadius = '8px';
+    img.style.borderRadius = '10px';
     img.style.objectFit = 'cover';
     quizFlagBox.appendChild(img);
   }
 
   function renderQuizRound() {
     if (quizRound >= quizOrder.length) {
-      quizProgress.textContent = `완료`;
-      quizScoreEl.textContent = `점수 ${quizScore} / ${quizOrder.length}`;
+      quizProgress.textContent = `${quizOrder.length} / ${quizOrder.length}`;
+      quizScoreEl.textContent = `★ ${quizScore}`;
       renderQuizFlag('UN');
-      quizFeedback.textContent = quizScore >= 9
-        ? `완벽해요! ${quizScore}/${quizOrder.length}점 · 제네바 외교관 등급`
-        : `퀴즈 종료! ${quizScore}/${quizOrder.length}점을 기록했습니다.`;
+      quizFeedback.textContent = `${quizScore} / ${quizOrder.length}`;
       quizOptions.innerHTML = '';
       const again = document.createElement('button');
       again.type = 'button';
       again.className = 'quiz-opt-btn';
       again.style.gridColumn = 'span 2';
-      again.textContent = '다시 도전하기';
+      again.textContent = '다시 도전';
       again.addEventListener('click', () => startQuizGame());
       quizOptions.appendChild(again);
       return;
@@ -897,9 +1038,9 @@ export function createUI({
     quizLocked = false;
     const answer = quizOrder[quizRound];
     quizProgress.textContent = `${quizRound + 1} / ${quizOrder.length}`;
-    quizScoreEl.textContent = `점수 ${quizScore}`;
+    quizScoreEl.textContent = `★ ${quizScore}`;
     renderQuizFlag(answer);
-    quizFeedback.textContent = '이 국기의 국가 이름을 선택하세요';
+    quizFeedback.textContent = '';
 
     const distractors = shuffle(COUNTRY_LIST.filter((c) => c !== answer)).slice(0, 3);
     const choices = shuffle([answer, ...distractors]);
@@ -915,21 +1056,21 @@ export function createUI({
         if (code === answer) {
           quizScore++;
           btn.classList.add('correct');
-          quizFeedback.textContent = `정답! ${COUNTRY_NAMES[answer]}`;
+          quizFeedback.textContent = COUNTRY_NAMES[answer];
           onSound?.(783.99, 0.18);
         } else {
           btn.classList.add('wrong');
           quizOptions.querySelectorAll('button').forEach((b) => {
             if (b.textContent === COUNTRY_NAMES[answer]) b.classList.add('correct');
           });
-          quizFeedback.textContent = `아쉬워요! 정답은 ${COUNTRY_NAMES[answer]}`;
+          quizFeedback.textContent = COUNTRY_NAMES[answer];
           onSound?.(220, 0.22);
         }
-        quizScoreEl.textContent = `점수 ${quizScore}`;
+        quizScoreEl.textContent = `★ ${quizScore}`;
         setTimeout(() => {
           quizRound++;
           renderQuizRound();
-        }, 780);
+        }, 720);
       });
       quizOptions.appendChild(btn);
     });
@@ -944,7 +1085,7 @@ export function createUI({
   document.getElementById('quiz-close').addEventListener('click', () => quizModal.classList.add('hidden'));
   quizModal.addEventListener('click', (e) => { if (e.target === quizModal) quizModal.classList.add('hidden'); });
 
-  // --- Modal 6: Mini-Game 2 — Flag Memory Card Match (6 Pairs / 12 Cards) ---
+  // --- Modal 6: Mini-Game 2 — Flag Memory Card Match ---
   const MEM_BEST_KEY = 'pb_mv_mem_best_v5';
   let memBest = 0;
   try { memBest = Number(localStorage.getItem(MEM_BEST_KEY)) || 0; } catch {}
@@ -955,8 +1096,8 @@ export function createUI({
   let memBusy = false;
 
   function updateMemStats() {
-    memMovesEl.textContent = `시도 ${memMoves}`;
-    memBestEl.textContent = memBest ? `최고 ${memBest}회` : '최고 -';
+    memMovesEl.textContent = String(memMoves);
+    memBestEl.textContent = memBest ? `★${memBest}` : '';
   }
 
   function startMemoryGame() {
@@ -979,7 +1120,7 @@ export function createUI({
       if (card.flipped || card.matched) {
         btn.innerHTML = `${makeMiniFlagSVG(card.code)}<span>${COUNTRY_NAMES[card.code]}</span>`;
       } else {
-        btn.innerHTML = `<span style="font-size:18px;opacity:0.45">?</span>`;
+        btn.innerHTML = `<span style="font-size:18px;opacity:0.42">?</span>`;
       }
       btn.addEventListener('click', () => {
         if (memBusy || card.flipped || card.matched) return;
@@ -1164,6 +1305,7 @@ export function createUI({
     openArtViewer,
     openLoreModal,
     openDoodleModal,
+    refreshDoodleModalIfOpen,
     openAtelierModal,
     openQuizModal,
     openMemoryModal,
@@ -1174,12 +1316,13 @@ export function createUI({
     closeModals,
     isModalOpen,
     isHubOpen: () => hubOpen,
-    isTyping: () => document.activeElement === chatInput || document.activeElement === nickInput || document.activeElement === roomInput,
+    isTyping: () => document.activeElement === chatInput || document.activeElement === nickInput,
     setExprUI,
     setCountryUI,
     setPropUI,
     setPeerCount,
     setBgmMutedUI,
+    setPlazaTool,
     updateRaceHud,
     addChatMessage,
     updateAction,

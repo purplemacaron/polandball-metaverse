@@ -1,30 +1,22 @@
-// Real-player-only cross-device metaverse sync:
-// 1) Trystero WebRTC P2P (Nostr relays + STUN NAT traversal + onPeerJoin/Leave + pos heartbeat + userState)
+// Unified Global Lobby Metaverse Sync:
+// 1) Trystero WebRTC P2P (real-time players, chat, incremental world ops & peer-to-peer world snapshot hydration)
 // 2) BroadcastChannel (instant same-browser multi-tab sync)
-// 3) Vercel /api/presence (resilient serverless relay with backoff recovery + instant sendBeacon bye)
+// 3) Vercel /api/presence (persistent lobby state & world delta sync)
+// 4) LocalStorage world cache (preserves museum canvas & plaza paint across reloads even without KV)
 
 import { joinRoom } from 'trystero';
 import { COUNTRY_LIST } from './polandball.js';
+
+export const LOBBY_ID = 'geneva-lobby';
 
 const STORAGE_ID = 'pb_mv_id_v2';
 const STORAGE_NICK = 'pb_mv_nick_v2';
 const STORAGE_COUNTRY = 'pb_mv_country_v2';
 const STORAGE_PROP = 'pb_mv_prop_v3';
+const STORAGE_WORLD = 'pb_mv_world_v6';
+
 export const EU_COUNTRIES = COUNTRY_LIST;
 const VALID_PROPS = new Set(['', 'tophat_monocle', 'tophat', 'monocle', 'sunglasses', 'baguette', 'plunger', 'beret', 'santa']);
-
-export function normalizeRoomId(raw) {
-  return String(raw ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'geneva-plaza-v5';
-}
-
-function getRoomId() {
-  try {
-    const sp = new URLSearchParams(window.location.search);
-    return normalizeRoomId(sp.get('room'));
-  } catch {
-    return 'geneva-plaza-v5';
-  }
-}
 
 function getOrCreateId() {
   try {
@@ -63,15 +55,55 @@ export function saveLocalProfile(nick, country, prop = '') {
   } catch {}
 }
 
-export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatusChange }) {
-  const roomId = getRoomId();
+export function loadCachedWorldOps() {
+  try {
+    const raw = localStorage.getItem(STORAGE_WORLD);
+    if (!raw) return { doodleOps: [], plazaOps: [] };
+    const parsed = JSON.parse(raw);
+    return {
+      doodleOps: Array.isArray(parsed?.doodleOps) ? parsed.doodleOps.slice(-900) : [],
+      plazaOps: Array.isArray(parsed?.plazaOps) ? parsed.plazaOps.slice(-1200) : []
+    };
+  } catch {
+    return { doodleOps: [], plazaOps: [] };
+  }
+}
+
+function saveCachedWorldOps(doodleOps, plazaOps) {
+  try {
+    localStorage.setItem(
+      STORAGE_WORLD,
+      JSON.stringify({
+        doodleOps: doodleOps.slice(-900),
+        plazaOps: plazaOps.slice(-1200)
+      })
+    );
+  } catch {}
+}
+
+export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatusChange, onWorldOp, onWorldSnapshot }) {
+  const roomId = LOBBY_ID;
   const remotePlayers = new Map();
   const peerIdToPlayerId = new Map();
   const seenChatIds = new Set();
+  const seenOpIds = new Set();
   const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
 
+  // Local mirror of persistent canvas & plaza ops for P2P peer hydration + localStorage durability
+  const cached = loadCachedWorldOps();
+  let localDoodleOps = cached.doodleOps.slice();
+  let localPlazaOps = cached.plazaOps.slice();
+  let lastVehiclesState = {};
+  let lastBallState = null;
+  let lastJukeboxState = { playing: false, ts: 0 };
+
+  let serverDoodleSeq = 0;
+  let serverPlazaSeq = 0;
+  let pendingWorldOps = [];
+  let saveTimer = null;
+
   let apiEnabled = !isLocalHost;
-  let apiBackoffMs = 650;
+  let apiBackoffMs = 600;
   let apiHealthy = false;
   let p2pReady = false;
   let lastApiMs = -9999;
@@ -91,6 +123,58 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
     activity: '',
     ridingId: ''
   };
+
+  function scheduleSaveWorld() {
+    if (saveTimer) return;
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      saveCachedWorldOps(localDoodleOps, localPlazaOps);
+    }, 450);
+  }
+
+  function rememberOpId(opId) {
+    if (!opId) return true;
+    if (seenOpIds.has(opId)) return false;
+    seenOpIds.add(opId);
+    if (seenOpIds.size > 2000) {
+      const first = seenOpIds.values().next().value;
+      seenOpIds.delete(first);
+    }
+    return true;
+  }
+
+  function recordPersistentOp(op) {
+    if (!op) return;
+    if (op.type === 'doodle') {
+      if (op.t === 'clear') localDoodleOps = [op];
+      else {
+        localDoodleOps.push(op);
+        if (localDoodleOps.length > 900) localDoodleOps = localDoodleOps.slice(-900);
+      }
+      scheduleSaveWorld();
+    } else if (op.type === 'plaza') {
+      if (op.t === 'clear') localPlazaOps = [op];
+      else {
+        localPlazaOps.push(op);
+        if (localPlazaOps.length > 1200) localPlazaOps = localPlazaOps.slice(-1200);
+      }
+      scheduleSaveWorld();
+    } else if (op.type === 'vehicle' && op.vid) {
+      lastVehiclesState[op.vid] = op;
+    } else if (op.type === 'ball') {
+      lastBallState = op;
+    } else if (op.type === 'jukebox') {
+      lastJukeboxState = { playing: Boolean(op.playing), ts: Date.now() };
+    }
+  }
+
+  function handleIncomingWorldOp(op, fromSelf = false) {
+    if (!op || typeof op !== 'object') return;
+    if (!fromSelf && op.senderId && op.senderId === profile.id) return;
+    if (op.opId && !rememberOpId(op.opId)) return;
+    recordPersistentOp(op);
+    if (!fromSelf) onWorldOp?.(op);
+  }
 
   function getStatusMode() {
     if (p2pReady && remotePlayers.size > 0) return 'p2p';
@@ -168,11 +252,14 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
     emitUpdate();
   }
 
-  // 1) Trystero Serverless WebRTC P2P Room (Nostr default relays + public STUN for mobile NAT traversal)
+  // 1) Trystero Serverless WebRTC P2P Global Lobby
   let room = null;
   let userState = null;
   let posAction = null;
   let chatAction = null;
+  let worldAction = null;
+  let worldSnapAction = null;
+
   if (!isLocalHost) {
     try {
       room = joinRoom({
@@ -193,9 +280,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
         emitUpdate();
       })?.catch?.(() => {});
 
-      room.onError?.(() => {
-        // Keep API fallback running smoothly even if a single relay drops
-      });
+      room.onError?.(() => {});
 
       userState = room.makeUserState('player', lastLocalPayload);
       userState.onChange((val, ctx) => {
@@ -208,7 +293,6 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
         upsertRemote(val, ctx?.peerId || null);
       }, { replay: true });
 
-      // Direct fast position & heartbeat action (prevents idle connected peers from ever timing out!)
       posAction = room.makeAction('pos');
       posAction.onMessage((data, ctx) => {
         if (data && data.id !== profile.id) upsertRemote(data, ctx?.peerId || null);
@@ -219,9 +303,56 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
         if (data && data.id !== profile.id) deliverChat(data);
       });
 
+      worldAction = room.makeAction('world');
+      worldAction.onMessage((op) => {
+        handleIncomingWorldOp(op, false);
+      });
+
+      worldSnapAction = room.makeAction('wsnap');
+      worldSnapAction.onMessage((snap) => {
+        if (!snap || typeof snap !== 'object') return;
+        const freshDoodle = [];
+        if (Array.isArray(snap.doodleOps)) {
+          for (const op of snap.doodleOps) {
+            if (op && (!op.opId || rememberOpId(op.opId))) {
+              freshDoodle.push(op);
+              recordPersistentOp({ ...op, type: 'doodle' });
+            }
+          }
+        }
+        const freshPlaza = [];
+        if (Array.isArray(snap.plazaOps)) {
+          for (const op of snap.plazaOps) {
+            if (op && (!op.opId || rememberOpId(op.opId))) {
+              freshPlaza.push(op);
+              recordPersistentOp({ ...op, type: 'plaza' });
+            }
+          }
+        }
+        onWorldSnapshot?.({
+          doodleOps: freshDoodle,
+          plazaOps: freshPlaza,
+          vehicles: snap.vehicles || {},
+          ball: snap.ball || null,
+          jukebox: snap.jukebox || null
+        });
+      });
+
       room.onPeerJoin?.(({ peerId }) => {
         p2pReady = true;
         try { posAction?.send(lastLocalPayload, { target: peerId })?.catch?.(() => {}); } catch {}
+        // Hydrate newly joined peer with our current canvas, plaza paint, vehicles, ball & jukebox!
+        if (localDoodleOps.length > 0 || localPlazaOps.length > 0 || Object.keys(lastVehiclesState).length > 0 || lastBallState) {
+          try {
+            worldSnapAction?.send({
+              doodleOps: localDoodleOps.slice(-450),
+              plazaOps: localPlazaOps.slice(-600),
+              vehicles: lastVehiclesState,
+              ball: lastBallState,
+              jukebox: lastJukeboxState
+            }, { target: peerId })?.catch?.(() => {});
+          } catch {}
+        }
         emitUpdate();
       }, { replay: true });
 
@@ -232,7 +363,6 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
         else emitUpdate();
       });
 
-      // Immediately hydrate any already-present peers in the room
       try {
         const all = userState.getAll?.();
         if (all && typeof all === 'object') {
@@ -246,7 +376,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
     }
   }
 
-  // 2) Instant same-browser BroadcastChannel sync (scoped by roomId)
+  // 2) Instant same-browser BroadcastChannel sync
   let bc = null;
   try {
     if (typeof BroadcastChannel !== 'undefined') {
@@ -256,6 +386,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
         if (!msg || msg.id === profile.id) return;
         if (msg.type === 'state') upsertRemote(msg.payload);
         else if (msg.type === 'chat' && msg.payload) deliverChat(msg.payload);
+        else if (msg.type === 'world' && msg.payload) handleIncomingWorldOp(msg.payload, false);
         else if (msg.type === 'bye') removeRemoteById(msg.id);
       };
     }
@@ -278,6 +409,31 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
     try { chatAction?.send(payload)?.catch?.(() => {}); } catch {}
     pendingChat = { text: clean, chatId: msgId };
     return payload;
+  }
+
+  function emitWorldOp(rawOp) {
+    if (!rawOp || !rawOp.type) return;
+    const opId = rawOp.opId || `${profile.id}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const op = { ...rawOp, opId, senderId: profile.id };
+    rememberOpId(opId);
+    recordPersistentOp(op);
+
+    try { bc?.postMessage({ type: 'world', id: profile.id, payload: op }); } catch {}
+    try { worldAction?.send(op)?.catch?.(() => {}); } catch {}
+
+    // Coalesce high-frequency vehicle/ball updates in the API queue
+    if (op.type === 'vehicle') {
+      const idx = pendingWorldOps.findIndex((o) => o.type === 'vehicle' && o.vid === op.vid);
+      if (idx >= 0) pendingWorldOps[idx] = op;
+      else pendingWorldOps.push(op);
+    } else if (op.type === 'ball') {
+      const idx = pendingWorldOps.findIndex((o) => o.type === 'ball');
+      if (idx >= 0) pendingWorldOps[idx] = op;
+      else pendingWorldOps.push(op);
+    } else {
+      pendingWorldOps.push(op);
+      if (pendingWorldOps.length > 80) pendingWorldOps = pendingWorldOps.slice(-80);
+    }
   }
 
   let apiInFlight = false;
@@ -308,7 +464,6 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
         lastPosBeatMs = nowMs;
         try { posAction.send(payload)?.catch?.(() => {}); } catch {}
       }
-      // Keep live connected WebRTC peers fresh even while standing still!
       try {
         const livePeers = room.getPeers?.() || {};
         for (const r of remotePlayers.values()) {
@@ -327,19 +482,33 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
     if (pruned) emitUpdate();
 
     if (!apiEnabled || apiInFlight) return;
-    if (!pendingChat && nowMs - lastApiMs < apiBackoffMs) return;
+    const hasUrgent = Boolean(pendingChat) || pendingWorldOps.length > 0;
+    if (!hasUrgent && nowMs - lastApiMs < apiBackoffMs) return;
+    if (hasUrgent && nowMs - lastApiMs < 220) return;
+
     lastApiMs = nowMs;
     apiInFlight = true;
 
     const chatToSend = pendingChat;
     pendingChat = null;
+    const opsToSend = pendingWorldOps.splice(0, 45);
+
     try {
+      const reqBody = {
+        ...payload,
+        sinceDoodleSeq: serverDoodleSeq,
+        sincePlazaSeq: serverPlazaSeq
+      };
+      if (chatToSend) {
+        reqBody.chat = chatToSend.text;
+        reqBody.chatId = chatToSend.chatId;
+      }
+      if (opsToSend.length > 0) reqBody.worldOps = opsToSend;
+
       const res = await fetch('/api/presence', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          chatToSend ? { ...payload, room: roomId, chat: chatToSend.text, chatId: chatToSend.chatId } : { ...payload, room: roomId }
-        )
+        body: JSON.stringify(reqBody)
       });
       if (res.status === 404) {
         apiEnabled = false;
@@ -353,8 +522,9 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
         return;
       }
       apiHealthy = true;
-      apiBackoffMs = 650;
+      apiBackoffMs = 600;
       const data = await res.json();
+
       const serverIds = new Set();
       if (Array.isArray(data.players)) {
         for (const p of data.players) {
@@ -364,7 +534,6 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
           }
         }
       }
-      // Remove stale API-only peers that disappeared from server room (keep active P2P peers!)
       const liveP2P = room?.getPeers?.() || {};
       let dropped = false;
       for (const [id, r] of remotePlayers.entries()) {
@@ -380,6 +549,53 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
       if (Array.isArray(data.chat)) {
         for (const c of data.chat) deliverChat(c);
       }
+
+      // Apply persistent & real-time world delta from server
+      if (data.world && typeof data.world === 'object') {
+        const w = data.world;
+        if (typeof w.doodleSeq === 'number' && w.doodleSeq > serverDoodleSeq) {
+          serverDoodleSeq = w.doodleSeq;
+        }
+        if (typeof w.plazaSeq === 'number' && w.plazaSeq > serverPlazaSeq) {
+          serverPlazaSeq = w.plazaSeq;
+        }
+        const freshDoodle = [];
+        if (Array.isArray(w.doodleOps)) {
+          for (const op of w.doodleOps) {
+            if (!op) continue;
+            const full = { ...op, type: 'doodle' };
+            if (full.opId && !rememberOpId(full.opId)) continue;
+            recordPersistentOp(full);
+            freshDoodle.push(full);
+          }
+        }
+        const freshPlaza = [];
+        if (Array.isArray(w.plazaOps)) {
+          for (const op of w.plazaOps) {
+            if (!op) continue;
+            const full = { ...op, type: 'plaza' };
+            if (full.opId && !rememberOpId(full.opId)) continue;
+            recordPersistentOp(full);
+            freshPlaza.push(full);
+          }
+        }
+        if (freshDoodle.length > 0 || freshPlaza.length > 0 || w.vehicles || w.ball || w.jukebox) {
+          onWorldSnapshot?.({
+            doodleOps: freshDoodle,
+            plazaOps: freshPlaza,
+            vehicles: w.vehicles || {},
+            ball: w.ball || null,
+            jukebox: w.jukebox || null
+          });
+        }
+        if (Array.isArray(w.events)) {
+          for (const ev of w.events) {
+            if (!ev || !ev.id || ev.by === profile.id) continue;
+            if (!rememberOpId(ev.id)) continue;
+            onWorldOp?.({ type: 'event', kind: ev.kind, x: ev.x, y: ev.y, z: ev.z, opId: ev.id });
+          }
+        }
+      }
     } catch {
       apiHealthy = false;
       apiBackoffMs = Math.min(8000, apiBackoffMs * 2);
@@ -393,11 +609,12 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
   function sendBye() {
     if (byeSent) return;
     byeSent = true;
+    saveCachedWorldOps(localDoodleOps, localPlazaOps);
     try { bc?.postMessage({ type: 'bye', id: profile.id }); } catch {}
     try { room?.leave?.(); } catch {}
     if (apiEnabled && typeof navigator !== 'undefined' && navigator.sendBeacon) {
       try {
-        const blob = new Blob([JSON.stringify({ id: profile.id, room: roomId, bye: true })], { type: 'application/json' });
+        const blob = new Blob([JSON.stringify({ id: profile.id, bye: true })], { type: 'application/json' });
         navigator.sendBeacon('/api/presence', blob);
       } catch {}
     }
@@ -410,6 +627,8 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
     remotePlayers,
     getPeerCount: () => remotePlayers.size + 1,
     getStatusMode,
+    getInitialWorldOps: () => ({ doodleOps: localDoodleOps.slice(), plazaOps: localPlazaOps.slice() }),
+    emitWorldOp,
     sync,
     sendChat
   };

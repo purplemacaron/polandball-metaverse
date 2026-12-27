@@ -22,9 +22,15 @@ function sampleRingLoop(s) {
   return { x: RING_MIN_X, z: RING_MAX_Z - d, yaw: Math.PI };
 }
 
+function shortestAngleDiff(a, b) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
 export function createVehicles(scene) {
   const specs = [
-    // 3 drivable open-top stylized hero vehicles parked cleanly at Garage apron & Plaza corner
     {
       id: 'hatchback', type: 'car', kind: 'hatchback',
       x: 42.0, y: ROAD_Y, z: 30.8, yaw: Math.PI * 0.5,
@@ -43,7 +49,6 @@ export function createVehicles(scene) {
       spawn: { x: 13.5, y: PLAZA_Y, z: 9.5, yaw: -Math.PI * 0.65 },
       maxSpeed: 19.5, seatY: 0.42, seatZ: -0.16, colR: 1.2, mapCol: '#d52b1e', r: 1.6, auto: null
     },
-    // Single gentle boardable Geneva Tourist Shuttle gliding slowly around the outer promenade
     {
       id: 'bus', type: 'bus', kind: 'bus',
       x: -18, y: ROAD_Y, z: RING_MIN_Z, yaw: Math.PI * 0.5,
@@ -61,12 +66,61 @@ export function createVehicles(scene) {
     mesh.position.set(sp.x, sp.y, sp.z);
     mesh.rotation.y = sp.yaw;
     scene.add(mesh);
-    return { ...sp, mesh, speed: 0, pitch: 0 };
+    return {
+      ...sp,
+      mesh,
+      speed: 0,
+      pitch: 0,
+      remoteTarget: null,
+      remoteTs: 0
+    };
   });
 
+  function applyRemoteVehicle(vState, localRiding) {
+    if (!vState || !vState.vid) return;
+    const v = list.find((item) => item.id === vState.vid);
+    if (!v || v === localRiding) return;
+    const ts = Number(vState.ts) || Date.now();
+    if (ts < v.remoteTs) return;
+    v.remoteTs = ts;
+    v.remoteTarget = {
+      x: Number(vState.x) || v.x,
+      y: Number(vState.y) ?? v.y,
+      z: Number(vState.z) || v.z,
+      yaw: Number(vState.yaw) || v.yaw,
+      speed: Number(vState.speed) || 0,
+      driverId: vState.driverId || '',
+      receivedAt: performance.now()
+    };
+  }
+
   function update(dt, riding, playerPos) {
+    const now = performance.now();
     for (const v of list) {
-      if (v === riding || !v.auto) continue;
+      if (v === riding) continue;
+
+      // Smoothly follow remote vehicle updates when synced from another player or server state
+      if (v.remoteTarget) {
+        const age = now - v.remoteTarget.receivedAt;
+        const activeRemoteDriver = Boolean(v.remoteTarget.driverId) && age < 4500;
+        if (activeRemoteDriver || !v.auto) {
+          const lerp = Math.min(1, dt * 9.5);
+          v.x += (v.remoteTarget.x - v.x) * lerp;
+          v.y += (v.remoteTarget.y - v.y) * lerp;
+          v.z += (v.remoteTarget.z - v.z) * lerp;
+          v.yaw += shortestAngleDiff(v.yaw, v.remoteTarget.yaw) * lerp;
+          v.speed = v.remoteTarget.speed;
+          v.mesh.position.set(v.x, v.y, v.z);
+          v.mesh.rotation.set(0, v.yaw, 0, 'YXZ');
+          if (!activeRemoteDriver && Math.hypot(v.remoteTarget.x - v.x, v.remoteTarget.z - v.z) < 0.05) {
+            v.remoteTarget = null;
+          }
+          continue;
+        }
+        v.remoteTarget = null;
+      }
+
+      if (!v.auto) continue;
       let blocked = false;
       if (playerPos) {
         const dx = playerPos.x - v.x;
@@ -92,12 +146,16 @@ export function createVehicles(scene) {
   }
 
   function resetParkedVehicles(riding) {
+    const resetList = [];
     for (const v of list) {
       if (!v.spawn || v === riding) continue;
+      v.remoteTarget = null;
       v.x = v.spawn.x; v.y = v.spawn.y; v.z = v.spawn.z; v.yaw = v.spawn.yaw; v.speed = 0;
       v.mesh.position.set(v.x, v.y, v.z);
       v.mesh.rotation.set(0, v.yaw, 0, 'YXZ');
+      resetList.push(v);
     }
+    return resetList;
   }
 
   function summonVehicle(player, worldData) {
@@ -108,6 +166,7 @@ export function createVehicles(scene) {
     const sideX = Math.cos(player.yaw || 0) * 3.4;
     const sideZ = -Math.sin(player.yaw || 0) * 3.4;
     const [rx, rz] = worldData.resolveMove(player.x + sideX, player.z + sideZ, v.colR, false);
+    v.remoteTarget = null;
     v.x = rx;
     v.z = rz;
     v.y = worldData.getGroundY(rx, rz);
@@ -119,5 +178,5 @@ export function createVehicles(scene) {
     return v;
   }
 
-  return { list, update, syncRidingMesh, resetParkedVehicles, summonVehicle };
+  return { list, update, syncRidingMesh, resetParkedVehicles, summonVehicle, applyRemoteVehicle };
 }

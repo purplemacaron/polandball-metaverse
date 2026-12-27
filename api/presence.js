@@ -1,28 +1,80 @@
-// Vercel Serverless Function: Real-time lightweight multiplayer presence & chat sync.
+// Vercel Serverless Function: Unified global lobby presence, chat & persistent world state sync.
 // Supports optional Upstash Redis / Vercel KV (KV_REST_API_URL or UPSTASH_REDIS_REST_URL)
-// with seamless warm-instance in-memory room fallback.
+// with seamless warm-instance in-memory lobby fallback.
 
+import fs from 'node:fs/promises';
+
+const LOBBY_ID = 'geneva-lobby';
 const TTL_MS = 18000;
-const MAX_CHAT = 24;
+const MAX_CHAT = 30;
+const MAX_DOODLE_OPS = 1400;
+const MAX_PLAZA_OPS = 1800;
+const EVENT_TTL_MS = 8000;
+const TMP_WORLD_FILE = '/tmp/pb_geneva_lobby_world.json';
+
+// Mini soccer pitch bounds (ball stays permanently inside the pitch)
+const PITCH_MIN_X = -22.54;
+const PITCH_MAX_X = -9.46;
+const PITCH_MIN_Z = 36.96;
+const PITCH_MAX_Z = 45.04;
+
 const VALID_COUNTRIES = new Set(['PL', 'CH', 'UN', 'KR', 'US', 'GB', 'FR', 'DE', 'JP', 'CZ', 'IT', 'UA', 'SE', 'CA', 'BR', 'ES']);
 const VALID_EXPR = new Set(['Happy', 'Joy', 'Neutral', 'Angry', 'Sad', 'Shocked', 'Wink', 'Sleepy']);
 const VALID_PROPS = new Set(['', 'tophat_monocle', 'tophat', 'monocle', 'sunglasses', 'baguette', 'plunger', 'beret', 'santa']);
+const VALID_VEHICLES = new Set(['hatchback', 'sedanSports', 'kart', 'bus']);
+const VALID_EVENTS = new Set(['fireworks', 'fountain', 'trophy', 'stage', 'flowerClock']);
 
-const memRooms = new Map(); // roomId -> { players: Map, chat: Array }
-
-function getRoom(roomId) {
-  let rm = memRooms.get(roomId);
-  if (!rm) {
-    rm = { players: new Map(), chat: [] };
-    memRooms.set(roomId, rm);
-  }
-  return rm;
+function createEmptyWorld() {
+  return {
+    doodleSeq: 0,
+    plazaSeq: 0,
+    doodleOps: [],
+    plazaOps: [],
+    vehicles: {},
+    ball: null,
+    jukebox: { playing: false, ts: 0 },
+    events: []
+  };
 }
 
+const memLobby = {
+  players: new Map(),
+  chat: [],
+  world: createEmptyWorld()
+};
+
 function getKvConfig() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+  const url =
+    process.env.KV_REST_API_URL ||
+    process.env.UPSTASH_REDIS_REST_URL ||
+    process.env.REDIS_REST_API_URL ||
+    '';
+  const token =
+    process.env.KV_REST_API_TOKEN ||
+    process.env.UPSTASH_REDIS_REST_TOKEN ||
+    process.env.REDIS_REST_API_TOKEN ||
+    '';
   return url && token ? { url: url.replace(/\/$/, ''), token } : null;
+}
+
+let tmpLoaded = false;
+async function loadTmpWorldIfNeeded(now) {
+  if (tmpLoaded) return;
+  tmpLoaded = true;
+  try {
+    const raw = await fs.readFile(TMP_WORLD_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      memLobby.world = { ...createEmptyWorld(), ...parsed };
+      pruneWorld(memLobby.world, now);
+    }
+  } catch {}
+}
+
+async function saveTmpWorld(world) {
+  try {
+    await fs.writeFile(TMP_WORLD_FILE, JSON.stringify(world), 'utf8');
+  } catch {}
 }
 
 async function kvCmd(kv, cmd) {
@@ -40,8 +92,9 @@ function cleanText(v, maxLen) {
   return String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, maxLen);
 }
 
-function cleanRoom(v) {
-  return String(v ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'geneva-plaza-v5';
+function cleanColor(v) {
+  const s = String(v ?? '').trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : '#18181b';
 }
 
 function num(v, min, max) {
@@ -50,22 +103,174 @@ function num(v, min, max) {
   return Math.max(min, Math.min(max, n));
 }
 
-function pruneMemory(rm, now) {
-  for (const [id, p] of rm.players.entries()) {
-    if (now - p.ts > TTL_MS) rm.players.delete(id);
+function pruneWorld(world, now) {
+  if (!Array.isArray(world.doodleOps)) world.doodleOps = [];
+  if (!Array.isArray(world.plazaOps)) world.plazaOps = [];
+  if (!world.vehicles || typeof world.vehicles !== 'object') world.vehicles = {};
+  if (!Array.isArray(world.events)) world.events = [];
+  if (!world.jukebox || typeof world.jukebox !== 'object') world.jukebox = { playing: false, ts: 0 };
+
+  if (world.doodleOps.length > MAX_DOODLE_OPS) {
+    world.doodleOps = world.doodleOps.slice(-MAX_DOODLE_OPS);
   }
-  if (rm.chat.length > MAX_CHAT) rm.chat = rm.chat.slice(-MAX_CHAT);
+  if (world.plazaOps.length > MAX_PLAZA_OPS) {
+    world.plazaOps = world.plazaOps.slice(-MAX_PLAZA_OPS);
+  }
+  world.events = world.events.filter((ev) => ev && now - (ev.ts || 0) <= EVENT_TTL_MS).slice(-24);
 }
 
-async function readRoomState(roomId, now) {
+function applyWorldOps(world, ops, senderId, now) {
+  if (!Array.isArray(ops) || ops.length === 0) return false;
+  let dirty = false;
+  const maxBatch = Math.min(ops.length, 60);
+
+  for (let i = 0; i < maxBatch; i++) {
+    const op = ops[i];
+    if (!op || typeof op !== 'object') continue;
+    const type = op.type;
+
+    if (type === 'doodle') {
+      const mode = op.t === 'clear' ? 'clear' : (op.t === 'erase' ? 'erase' : 'stroke');
+      world.doodleSeq = (world.doodleSeq || 0) + 1;
+      const entry = mode === 'clear'
+        ? { seq: world.doodleSeq, t: 'clear', opId: cleanText(op.opId, 40) }
+        : {
+            seq: world.doodleSeq,
+            t: mode,
+            opId: cleanText(op.opId, 40),
+            x0: num(op.x0, 0, 640),
+            y0: num(op.y0, 0, 480),
+            x1: num(op.x1, 0, 640),
+            y1: num(op.y1, 0, 480),
+            col: cleanColor(op.col),
+            sz: num(op.sz, 2, 40)
+          };
+      if (mode === 'clear') world.doodleOps = [entry];
+      else world.doodleOps.push(entry);
+      dirty = true;
+    } else if (type === 'plaza') {
+      const mode = op.t === 'clear' ? 'clear' : (op.t === 'water' ? 'water' : 'paint');
+      world.plazaSeq = (world.plazaSeq || 0) + 1;
+      const entry = mode === 'clear'
+        ? { seq: world.plazaSeq, t: 'clear', opId: cleanText(op.opId, 40) }
+        : {
+            seq: world.plazaSeq,
+            t: mode,
+            opId: cleanText(op.opId, 40),
+            x0: num(op.x0, -21, 21),
+            z0: num(op.z0, -19, 17),
+            x1: num(op.x1, -21, 21),
+            z1: num(op.z1, -19, 17),
+            col: cleanColor(op.col),
+            sz: num(op.sz, 0.25, 3.2)
+          };
+      if (mode === 'clear') world.plazaOps = [entry];
+      else world.plazaOps.push(entry);
+      dirty = true;
+    } else if (type === 'vehicle') {
+      const vid = cleanText(op.vid, 24);
+      if (!VALID_VEHICLES.has(vid)) continue;
+      world.vehicles[vid] = {
+        vid,
+        x: num(op.x, -110, 110),
+        y: num(op.y, -2, 20),
+        z: num(op.z, -110, 110),
+        yaw: num(op.yaw, -100, 100),
+        speed: num(op.speed, -25, 45),
+        driverId: cleanText(op.driverId || '', 48),
+        ts: now
+      };
+      dirty = true;
+    } else if (type === 'ball') {
+      world.ball = {
+        x: num(op.x, PITCH_MIN_X, PITCH_MAX_X),
+        y: num(op.y, 0.46, 12),
+        z: num(op.z, PITCH_MIN_Z, PITCH_MAX_Z),
+        vx: num(op.vx, -20, 20),
+        vy: num(op.vy, -20, 20),
+        vz: num(op.vz, -20, 20),
+        kickerId: senderId,
+        ts: now
+      };
+      dirty = true;
+    } else if (type === 'jukebox') {
+      world.jukebox = { playing: Boolean(op.playing), ts: now };
+      dirty = true;
+    } else if (type === 'event') {
+      const kind = cleanText(op.kind, 24);
+      if (!VALID_EVENTS.has(kind)) continue;
+      const evId = cleanText(op.opId, 48) || `${senderId}_${now}_${i}`;
+      if (!world.events.some((e) => e.id === evId)) {
+        world.events.push({
+          id: evId,
+          kind,
+          x: num(op.x, -110, 110),
+          y: num(op.y, -2, 40),
+          z: num(op.z, -110, 110),
+          by: senderId,
+          ts: now
+        });
+        dirty = true;
+      }
+    }
+  }
+
+  if (dirty) pruneWorld(world, now);
+  return dirty;
+}
+
+function buildWorldResponse(world, sinceDoodleSeq = 0, sincePlazaSeq = 0) {
+  const dSince = Number.isFinite(Number(sinceDoodleSeq)) ? Number(sinceDoodleSeq) : 0;
+  const pSince = Number.isFinite(Number(sincePlazaSeq)) ? Number(sincePlazaSeq) : 0;
+  return {
+    doodleSeq: world.doodleSeq || 0,
+    plazaSeq: world.plazaSeq || 0,
+    doodleOps: (world.doodleOps || []).filter((o) => (o.seq || 0) > dSince),
+    plazaOps: (world.plazaOps || []).filter((o) => (o.seq || 0) > pSince),
+    vehicles: world.vehicles || {},
+    ball: world.ball || null,
+    jukebox: world.jukebox || { playing: false, ts: 0 },
+    events: world.events || []
+  };
+}
+
+function pruneMemory(now) {
+  for (const [id, p] of memLobby.players.entries()) {
+    if (now - p.ts > TTL_MS) memLobby.players.delete(id);
+  }
+  if (memLobby.chat.length > MAX_CHAT) memLobby.chat = memLobby.chat.slice(-MAX_CHAT);
+  pruneWorld(memLobby.world, now);
+}
+
+async function readWorldFromKv(kv, now) {
+  const raw = await kvCmd(kv, ['GET', `pb:${LOBBY_ID}:world`]);
+  let world = createEmptyWorld();
+  if (raw && typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') world = { ...world, ...parsed };
+    } catch {}
+  }
+  pruneWorld(world, now);
+  return world;
+}
+
+async function writeWorldToKv(kv, world) {
+  // Permanent persistence: no TTL expiration on lobby world state (museum canvas, plaza paint, soccer ball, vehicles, jukebox)
+  await kvCmd(kv, ['SET', `pb:${LOBBY_ID}:world`, JSON.stringify(world)]);
+  await kvCmd(kv, ['PERSIST', `pb:${LOBBY_ID}:world`]).catch(() => {});
+}
+
+async function readLobbyState(now, sinceDoodleSeq = 0, sincePlazaSeq = 0) {
   const kv = getKvConfig();
   if (kv) {
     try {
-      const pKey = `pb:${roomId}:players`;
-      const cKey = `pb:${roomId}:chat`;
-      const [rawPlayers, rawChat] = await Promise.all([
+      const pKey = `pb:${LOBBY_ID}:players`;
+      const cKey = `pb:${LOBBY_ID}:chat`;
+      const [rawPlayers, rawChat, world] = await Promise.all([
         kvCmd(kv, ['HGETALL', pKey]),
-        kvCmd(kv, ['LRANGE', cKey, -MAX_CHAT, -1])
+        kvCmd(kv, ['LRANGE', cKey, -MAX_CHAT, -1]),
+        readWorldFromKv(kv, now)
       ]);
       const players = [];
       if (Array.isArray(rawPlayers)) {
@@ -80,46 +285,76 @@ async function readRoomState(roomId, now) {
       const chat = Array.isArray(rawChat)
         ? rawChat.map((s) => { try { return JSON.parse(s); } catch { return null; } }).filter(Boolean)
         : [];
-      return { room: roomId, players, chat, mode: 'kv' };
+      return {
+        room: LOBBY_ID,
+        players,
+        chat,
+        world: buildWorldResponse(world, sinceDoodleSeq, sincePlazaSeq),
+        mode: 'kv'
+      };
     } catch {}
   }
-  const rm = getRoom(roomId);
-  pruneMemory(rm, now);
-  return { room: roomId, players: Array.from(rm.players.values()), chat: rm.chat, mode: 'memory' };
+  await loadTmpWorldIfNeeded(now);
+  pruneMemory(now);
+  return {
+    room: LOBBY_ID,
+    players: Array.from(memLobby.players.values()),
+    chat: memLobby.chat,
+    world: buildWorldResponse(memLobby.world, sinceDoodleSeq, sincePlazaSeq),
+    mode: 'memory'
+  };
 }
 
-async function writePlayer(roomId, player, chatMsg) {
+async function writePlayerAndWorld(player, chatMsg, worldOps, now) {
   const kv = getKvConfig();
   if (kv) {
     try {
-      const pKey = `pb:${roomId}:players`;
-      const cKey = `pb:${roomId}:chat`;
-      await kvCmd(kv, ['HSET', pKey, player.id, JSON.stringify(player)]);
-      await kvCmd(kv, ['EXPIRE', pKey, 120]);
+      const pKey = `pb:${LOBBY_ID}:players`;
+      const cKey = `pb:${LOBBY_ID}:chat`;
+      const tasks = [
+        kvCmd(kv, ['HSET', pKey, player.id, JSON.stringify(player)]),
+        kvCmd(kv, ['EXPIRE', pKey, 120])
+      ];
       if (chatMsg) {
-        await kvCmd(kv, ['RPUSH', cKey, JSON.stringify(chatMsg)]);
-        await kvCmd(kv, ['LTRIM', cKey, -MAX_CHAT, -1]);
-        await kvCmd(kv, ['EXPIRE', cKey, 3600]);
+        tasks.push(
+          kvCmd(kv, ['RPUSH', cKey, JSON.stringify(chatMsg)]).then(() =>
+            Promise.all([
+              kvCmd(kv, ['LTRIM', cKey, -MAX_CHAT, -1]),
+              kvCmd(kv, ['EXPIRE', cKey, 3600])
+            ])
+          )
+        );
+      }
+      await Promise.all(tasks);
+      if (Array.isArray(worldOps) && worldOps.length > 0) {
+        const world = await readWorldFromKv(kv, now);
+        if (applyWorldOps(world, worldOps, player.id, now)) {
+          await writeWorldToKv(kv, world);
+        }
       }
       return;
     } catch {}
   }
-  const rm = getRoom(roomId);
-  rm.players.set(player.id, player);
-  if (chatMsg) rm.chat.push(chatMsg);
-  pruneMemory(rm, player.ts);
+  await loadTmpWorldIfNeeded(now);
+  memLobby.players.set(player.id, player);
+  if (chatMsg) memLobby.chat.push(chatMsg);
+  if (Array.isArray(worldOps) && worldOps.length > 0) {
+    if (applyWorldOps(memLobby.world, worldOps, player.id, now)) {
+      await saveTmpWorld(memLobby.world);
+    }
+  }
+  pruneMemory(now);
 }
 
-async function removePlayer(roomId, playerId) {
+async function removePlayer(playerId) {
   const kv = getKvConfig();
   if (kv) {
     try {
-      await kvCmd(kv, ['HDEL', `pb:${roomId}:players`, playerId]);
+      await kvCmd(kv, ['HDEL', `pb:${LOBBY_ID}:players`, playerId]);
       return;
     } catch {}
   }
-  const rm = getRoom(roomId);
-  rm.players.delete(playerId);
+  memLobby.players.delete(playerId);
 }
 
 export default async function handler(req, res) {
@@ -132,8 +367,9 @@ export default async function handler(req, res) {
 
   const now = Date.now();
   if (req.method === 'GET') {
-    const roomId = cleanRoom(req.query?.room);
-    const state = await readRoomState(roomId, now);
+    const sinceD = Number(req.query?.sinceDoodleSeq) || 0;
+    const sinceP = Number(req.query?.sincePlazaSeq) || 0;
+    const state = await readLobbyState(now, sinceD, sinceP);
     return res.status(200).json({ ok: true, now, ...state });
   }
 
@@ -147,10 +383,9 @@ export default async function handler(req, res) {
     const id = cleanText(body.id, 48);
     if (!id) return res.status(400).json({ ok: false });
 
-    const roomId = cleanRoom(body.room || req.query?.room);
     if (body.bye) {
-      await removePlayer(roomId, id);
-      return res.status(200).json({ ok: true, now, room: roomId });
+      await removePlayer(id);
+      return res.status(200).json({ ok: true, now, room: LOBBY_ID });
     }
 
     const country = VALID_COUNTRIES.has(body.country) ? body.country : 'PL';
@@ -190,8 +425,10 @@ export default async function handler(req, res) {
       }
     }
 
-    await writePlayer(roomId, player, chatMsg);
-    const state = await readRoomState(roomId, now);
+    await writePlayerAndWorld(player, chatMsg, body.worldOps, now);
+    const sinceD = Number(body.sinceDoodleSeq) || 0;
+    const sinceP = Number(body.sincePlazaSeq) || 0;
+    const state = await readLobbyState(now, sinceD, sinceP);
     return res.status(200).json({ ok: true, now, ...state });
   }
 

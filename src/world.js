@@ -384,32 +384,125 @@ export function buildWorld(scene) {
     clouds.push({ mesh: cl, speed: 0.5 + (i % 3) * 0.2 });
   }
 
-  // --- Shared Doodle Easel Canvas ---
+  // --- Shared Museum & Studio Drawing Canvas (640x480, synced & persisted across lobby!) ---
+  const DOODLE_W = 640;
+  const DOODLE_H = 480;
   const doodleCanvas = document.createElement('canvas');
-  doodleCanvas.width = 512;
-  doodleCanvas.height = 384;
+  doodleCanvas.width = DOODLE_W;
+  doodleCanvas.height = DOODLE_H;
   const dCtx = doodleCanvas.getContext('2d');
   const drawDefaultDoodle = () => {
     dCtx.fillStyle = '#faf7f0';
-    dCtx.fillRect(0, 0, 512, 384);
+    dCtx.fillRect(0, 0, DOODLE_W, DOODLE_H);
     dCtx.save();
-    dCtx.translate(256, 192);
-    dCtx.beginPath(); dCtx.arc(0, 0, 92, 0, Math.PI * 2); dCtx.fillStyle = '#ffffff'; dCtx.fill();
-    dCtx.beginPath(); dCtx.arc(0, 0, 92, Math.PI, 0, false); dCtx.closePath(); dCtx.fillStyle = '#d52b1e'; dCtx.fill();
+    dCtx.translate(DOODLE_W * 0.5, DOODLE_H * 0.48);
+    dCtx.beginPath(); dCtx.arc(0, 0, 108, 0, Math.PI * 2); dCtx.fillStyle = '#ffffff'; dCtx.fill();
+    dCtx.beginPath(); dCtx.arc(0, 0, 108, Math.PI, 0, false); dCtx.closePath(); dCtx.fillStyle = '#d52b1e'; dCtx.fill();
+    dCtx.lineWidth = 5; dCtx.strokeStyle = '#18181b';
+    dCtx.beginPath(); dCtx.arc(0, 0, 108, 0, Math.PI * 2); dCtx.stroke();
     dCtx.fillStyle = '#ffffff';
-    for (const ex of [-28, 28]) {
-      dCtx.beginPath(); dCtx.ellipse(ex, -8, 16, 20, 0, 0, Math.PI * 2); dCtx.fill();
-      dCtx.lineWidth = 4; dCtx.strokeStyle = '#18181b'; dCtx.stroke();
+    for (const ex of [-34, 34]) {
+      dCtx.beginPath(); dCtx.ellipse(ex, -10, 19, 24, 0, 0, Math.PI * 2); dCtx.fill();
+      dCtx.lineWidth = 4.5; dCtx.strokeStyle = '#18181b'; dCtx.stroke();
     }
     dCtx.restore();
-    dCtx.fillStyle = '#242934';
-    dCtx.font = 'bold 26px "Noto Sans KR", "Noto Sans CJK KR", sans-serif';
-    dCtx.textAlign = 'center';
-    dCtx.fillText('자유 손그림 보드 (E)', 256, 344);
   };
   drawDefaultDoodle();
   const doodleTex = new THREE.CanvasTexture(doodleCanvas);
   doodleTex.colorSpace = THREE.SRGBColorSpace;
+  doodleTex.anisotropy = 8;
+
+  function applyDoodleOp(op) {
+    if (!op) return;
+    if (op.t === 'clear') {
+      dCtx.fillStyle = '#faf7f0';
+      dCtx.fillRect(0, 0, DOODLE_W, DOODLE_H);
+    } else {
+      dCtx.save();
+      dCtx.strokeStyle = op.t === 'erase' ? '#faf7f0' : (op.col || '#18181b');
+      dCtx.lineWidth = Math.max(2, Math.min(40, Number(op.sz) || 8));
+      dCtx.lineCap = 'round';
+      dCtx.lineJoin = 'round';
+      dCtx.beginPath();
+      dCtx.moveTo(Number(op.x0) || 0, Number(op.y0) || 0);
+      dCtx.lineTo(Number(op.x1) || 0, Number(op.y1) || 0);
+      dCtx.stroke();
+      dCtx.restore();
+    }
+    doodleTex.needsUpdate = true;
+  }
+
+  function replayDoodleOps(ops) {
+    if (!Array.isArray(ops) || ops.length === 0) return;
+    for (const op of ops) applyDoodleOp(op);
+  }
+
+  // --- Shared Plaza Ground Paint & Water Eraser Layer (42m x 36m over Place des Nations!) ---
+  const PLAZA_X0 = -21.0, PLAZA_X1 = 21.0;
+  const PLAZA_Z0 = -19.0, PLAZA_Z1 = 17.0;
+  const PLAZA_CW = 840, PLAZA_CH = 720;
+  const plazaPaintCanvas = document.createElement('canvas');
+  plazaPaintCanvas.width = PLAZA_CW;
+  plazaPaintCanvas.height = PLAZA_CH;
+  const pCtx = plazaPaintCanvas.getContext('2d');
+  const plazaPaintTex = new THREE.CanvasTexture(plazaPaintCanvas);
+  plazaPaintTex.colorSpace = THREE.SRGBColorSpace;
+  plazaPaintTex.anisotropy = 8;
+
+  function isOnPlaza(x, z) {
+    return x >= PLAZA_X0 + 0.35 && x <= PLAZA_X1 - 0.35 && z >= PLAZA_Z0 + 0.35 && z <= PLAZA_Z1 - 0.35;
+  }
+
+  function applyPlazaOp(op) {
+    if (!op) return;
+    if (op.t === 'clear') {
+      pCtx.clearRect(0, 0, PLAZA_CW, PLAZA_CH);
+      plazaPaintTex.needsUpdate = true;
+      return;
+    }
+    const u0 = ((Number(op.x0) - PLAZA_X0) / (PLAZA_X1 - PLAZA_X0)) * PLAZA_CW;
+    const v0 = ((Number(op.z0) - PLAZA_Z0) / (PLAZA_Z1 - PLAZA_Z0)) * PLAZA_CH;
+    const u1 = ((Number(op.x1) - PLAZA_X0) / (PLAZA_X1 - PLAZA_X0)) * PLAZA_CW;
+    const v1 = ((Number(op.z1) - PLAZA_Z0) / (PLAZA_Z1 - PLAZA_Z0)) * PLAZA_CH;
+    const pxW = Math.max(6, Math.min(80, (Number(op.sz) || 0.85) * 20));
+
+    pCtx.save();
+    pCtx.lineCap = 'round';
+    pCtx.lineJoin = 'round';
+    if (op.t === 'water') {
+      pCtx.globalCompositeOperation = 'destination-out';
+      pCtx.strokeStyle = 'rgba(0,0,0,1)';
+      pCtx.lineWidth = pxW * 1.45;
+      pCtx.beginPath();
+      pCtx.moveTo(u0, v0);
+      pCtx.lineTo(u1, v1);
+      pCtx.stroke();
+      pCtx.fillStyle = 'rgba(0,0,0,1)';
+      pCtx.beginPath();
+      pCtx.arc(u1, v1, pxW * 0.72, 0, Math.PI * 2);
+      pCtx.fill();
+    } else {
+      pCtx.globalCompositeOperation = 'source-over';
+      pCtx.strokeStyle = op.col || '#d52b1e';
+      pCtx.fillStyle = op.col || '#d52b1e';
+      pCtx.globalAlpha = 0.88;
+      pCtx.lineWidth = pxW;
+      pCtx.beginPath();
+      pCtx.moveTo(u0, v0);
+      pCtx.lineTo(u1, v1);
+      pCtx.stroke();
+      pCtx.beginPath();
+      pCtx.arc(u1, v1, pxW * 0.5, 0, Math.PI * 2);
+      pCtx.fill();
+    }
+    pCtx.restore();
+    plazaPaintTex.needsUpdate = true;
+  }
+
+  function replayPlazaOps(ops) {
+    if (!Array.isArray(ops) || ops.length === 0) return;
+    for (const op of ops) applyPlazaOp(op);
+  }
 
   // --- Base Sunlit Painterly Alpine Meadow ---
   const grassGeo = new THREE.CircleGeometry(210, 72);
@@ -473,6 +566,20 @@ export function buildWorld(scene) {
   plazaMesh.position.set(0, PLAZA_Y - 0.08, -1.0);
   plazaMesh.receiveShadow = true;
   scene.add(plazaMesh);
+
+  const plazaPaintMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(42.0, 36.0),
+    new THREE.MeshBasicMaterial({
+      map: plazaPaintTex,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1
+    })
+  );
+  plazaPaintMesh.rotation.x = -Math.PI * 0.5;
+  plazaPaintMesh.position.set(0, PLAZA_Y + 0.018, -1.0);
+  scene.add(plazaPaintMesh);
 
   const curbMat = new THREE.MeshStandardMaterial({
     map: getStoneTex('ashlar', 14, 1),
@@ -1299,6 +1406,47 @@ export function buildWorld(scene) {
     z: museumCfg.cz + 3.8,
     r: 3.2
   });
+  // Shared Interactive Museum Drawing Canvas (공유 그림판 캔버스)
+  const mCanvasGrp = new THREE.Group();
+  mCanvasGrp.position.set(8.6, 0.14, 2.2);
+  mCanvasGrp.rotation.y = -0.52;
+  const standWood = new THREE.MeshStandardMaterial({ map: getWoodTex('dark', 1, 2), roughness: 0.65 });
+  for (const sx of [-1.6, 1.6]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.6, 0.16), standWood);
+    leg.position.set(sx, 1.8, -0.05);
+    leg.rotation.x = -0.08;
+    leg.castShadow = true;
+    mCanvasGrp.add(leg);
+  }
+  const backLeg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.3, 0.16), standWood);
+  backLeg.position.set(0, 1.55, -0.95);
+  backLeg.rotation.x = 0.42;
+  mCanvasGrp.add(backLeg);
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.14, 0.46), standWood);
+  tray.position.set(0, 1.12, 0.18);
+  mCanvasGrp.add(tray);
+  const mFrame = new THREE.Mesh(new THREE.BoxGeometry(4.64, 3.48, 0.16), frameMat);
+  mFrame.position.set(0, 2.90, 0.0);
+  mFrame.castShadow = true;
+  mCanvasGrp.add(mFrame);
+  const mCanvasPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.36, 3.27),
+    new THREE.MeshBasicMaterial({ map: doodleTex })
+  );
+  mCanvasPlane.position.set(0, 2.90, 0.09);
+  mCanvasGrp.add(mCanvasPlane);
+  museumGrp.add(mCanvasGrp);
+  addCol(museumCfg.cx + 8.6, museumCfg.cz + 2.2, 2.0, 1.2);
+  interactions.push({
+    id: 'museum_doodle',
+    kind: 'doodle',
+    label: '공유 그림판 그리기 (E)',
+    icon: 'doodle',
+    x: museumCfg.cx + 7.2,
+    z: museumCfg.cz + 3.4,
+    r: 3.9
+  });
+
   for (const px of [-12.2, 12.2]) {
     const pp = buildPottedPlant();
     pp.position.set(px, 0.14, 6.0);
@@ -2009,6 +2157,14 @@ export function buildWorld(scene) {
     doodleCanvas,
     doodleTex,
     drawDefaultDoodle,
+    applyDoodleOp,
+    replayDoodleOps,
+    plazaPaintCanvas,
+    plazaPaintTex,
+    plazaPaintMesh,
+    isOnPlaza,
+    applyPlazaOp,
+    replayPlazaOps,
     getGroundY,
     bridgeHeight,
     clampCameraPos,

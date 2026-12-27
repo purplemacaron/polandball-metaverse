@@ -3,7 +3,6 @@ import { FLAG_DOT } from './polandball.js';
 const MM_X0 = -96, MM_X1 = 96, MM_Z0 = -86, MM_Z1 = 100;
 const MM_W = MM_X1 - MM_X0;
 const MM_H = MM_Z1 - MM_Z0;
-const KO_FONT = '"Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", sans-serif';
 
 export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
   const ctx = canvas.getContext('2d');
@@ -71,7 +70,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.arc(W * 0.5, H * 0.5, R - 2, 0, Math.PI * 2);
     ctx.clip();
 
-    // Clean flat alpine cartography (ZERO gradients, ZERO rainbow soup!)
+    // Clean flat alpine cartography (text-free)
     ctx.fillStyle = '#3b4a42';
     ctx.fillRect(0, 0, W, H);
 
@@ -80,7 +79,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.arc(tx(0), ty(4), worldData.WORLD_BOUND_R * tr.scale, 0, Math.PI * 2);
     ctx.fill();
 
-    // Stone Plazas, Walkways & Continuous European Cobblestone Promenades (NO black asphalt!)
+    // Stone Plazas, Walkways & Continuous European Cobblestone Promenades
     for (const rd of worldData.CITY_ROADS) {
       const hw = (rd.dir === 'EW' ? rd.len : rd.wid) * 0.5;
       const hh = (rd.dir === 'EW' ? rd.wid : rd.len) * 0.5;
@@ -95,7 +94,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     // SW Mini Soccer pitch
     rect(-23.0, 36.5, -9.0, 45.5, '#4b7847');
 
-    // Lake Geneva + Triple Stone Arch Bridges + Jet d'Eau splash
+    // Lake Geneva + Triple Stone Arch Bridges
     rect(MM_X0 - 20, worldData.STREAM_Z0, MM_X1 + 20, worldData.STREAM_Z1, '#4c94b8');
     rect(-36.0, worldData.STREAM_Z0 - 2.2, -28.0, worldData.STREAM_Z1 + 2.2, '#ded7c9');
     rect(-4.6,  worldData.STREAM_Z0 - 2.2,   4.6, worldData.STREAM_Z1 + 2.2, '#ded7c9');
@@ -107,35 +106,22 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.fillStyle = '#d52b1e';
     ctx.beginPath(); ctx.arc(tx(-16.0), ty(67.5), Math.max(4.0, 3.4 * tr.scale), 0, Math.PI * 2); ctx.fill();
 
-    // All 7 Geneva buildings in unified warm ivory (NO harsh outlines, NO rainbow colors!)
-    const shortLabels = {
-      museum: '미술관',
-      chronicles: '기록관',
-      atelier: '아틀리에',
-      studio: '작업실',
-      stage: '홀',
-      cafe: '카페',
-      garage: '차고'
-    };
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    // All 7 Geneva buildings (clean silhouettes & entry dots, ZERO text labels!)
     for (const sh of worldData.SHOPS) {
       const bx = tx(sh.x0), by = ty(sh.z0);
       const bw = (sh.x1 - sh.x0) * tr.scale;
       const bh = (sh.z1 - sh.z0) * tr.scale;
       ctx.fillStyle = 'rgba(15, 18, 24, 0.22)';
       ctx.fillRect(bx + 2, by + 2, bw, bh);
-      ctx.fillStyle = '#f4efe6';
+      ctx.fillStyle = sh.roofHex || '#f4efe6';
       ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.fillRect(bx + 2, by + 2, Math.max(0, bw - 4), Math.max(0, bh * 0.42));
 
       ctx.fillStyle = '#d52b1e';
       ctx.beginPath();
-      ctx.arc(tx(sh.door[0]), ty(sh.door[1]), 3.2, 0, Math.PI * 2);
+      ctx.arc(tx(sh.door[0]), ty(sh.door[1]), 3.4, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.fillStyle = '#1b1f29';
-      ctx.font = `700 ${Math.max(11, Math.round(4.1 * tr.scale))}px ${KO_FONT}`;
-      ctx.fillText(shortLabels[sh.id] || '', tx(sh.cx), ty(sh.cz));
     }
 
     // Central Fountain & Overlook Gazebo
@@ -152,7 +138,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
       ctx.fill();
     }
 
-    // Active Race Checkpoint beacon on minimap
+    // Active Race Checkpoint beacon
     if (raceTarget) {
       ctx.fillStyle = '#d52b1e';
       ctx.beginPath();
@@ -201,7 +187,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
       ctx.stroke();
     }
 
-    // Solid translucent FOV sector (ZERO radial gradient!) + Crimson player chevron
+    // Solid translucent FOV sector + Crimson player chevron
     const px = tx(player.x), py = ty(player.z);
     ctx.save();
     ctx.translate(px, py);
