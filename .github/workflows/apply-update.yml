@@ -1,0 +1,22 @@
+name: Apply PolchMind Update
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-update.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack and commit
+        run: |
+          base64 -d update_b64.txt > update.zip
+          unzip -o update.zip
+          rm -f update_b64.txt update.zip
+          git config user.name "purplemacaron"
+          git config user.email "purplemacaron@users.noreply.github.com"
+          git add -A
+          git commit -m "Fix online player count ghost bug, add 30-min idle auto-disconnect, add building directional & entrance signposts"
+          git push origin main
