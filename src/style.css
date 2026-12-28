@@ -1349,3 +1349,24 @@ body.touch-mode #btn-touch-jump { display: flex !important; }
   display: inline-block;
   width: 10px;
 }
+
+.cm-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cm-mini-reset-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.cm-mini-reset-btn:hover {
+  background: rgba(213, 43, 30, 0.78);
+  color: #ffffff;
+}

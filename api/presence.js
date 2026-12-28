@@ -277,6 +277,9 @@ function applyWorldOps(world, ops, senderId, now) {
           }
           dirty = true;
         }
+      } else if (action === 'resetScores') {
+        cm.scores = {};
+        dirty = true;
       }
     } else if (type === 'jukebox') {
       world.jukebox = { playing: Boolean(op.playing), ts: now };

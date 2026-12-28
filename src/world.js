@@ -864,6 +864,54 @@ export function buildWorld(scene) {
     x: 0, z: -1.0, r: 5.2
   });
 
+  // --- Plaza PolchMind Studio Stand on NE Plaza (Direct Plaza Entry + Polandball Mascot) ---
+  const cmGrp = new THREE.Group();
+  cmGrp.position.set(12.2, PLAZA_Y, -12.2);
+  cmGrp.rotation.y = -Math.PI * 0.25;
+  const cmWood = new THREE.MeshStandardMaterial({ map: getWoodTex('oak', 1, 2), roughness: 0.7 });
+  for (const sx of [-0.95, 0.95]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.8, 0.12), cmWood);
+    leg.position.set(sx, 1.4, 0);
+    leg.castShadow = true;
+    cmGrp.add(leg);
+  }
+  const cmBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(2.5, 1.85, 0.12),
+    new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.45 })
+  );
+  cmBoard.position.set(0, 2.25, 0.04);
+  cmBoard.castShadow = true;
+  cmGrp.add(cmBoard);
+  const cmFaceCv = document.createElement('canvas');
+  cmFaceCv.width = 512; cmFaceCv.height = 384;
+  const cf = cmFaceCv.getContext('2d');
+  cf.fillStyle = '#faf7f0'; cf.fillRect(0, 0, 512, 384);
+  cf.fillStyle = '#d52b1e'; cf.font = '800 54px "Noto Sans KR", sans-serif';
+  cf.textAlign = 'center'; cf.textBaseline = 'middle';
+  cf.fillText('폴치마인드', 256, 130);
+  cf.fillStyle = '#334155'; cf.font = '700 30px "Noto Sans KR", sans-serif';
+  cf.fillText('광장에서 바로 열기 (E)', 256, 210);
+  const cmFaceTex = new THREE.CanvasTexture(cmFaceCv);
+  cmFaceTex.colorSpace = THREE.SRGBColorSpace;
+  const plazaMascotImg = new Image();
+  plazaMascotImg.onload = () => {
+    cf.drawImage(plazaMascotImg, 212, 250, 88, 88);
+    cmFaceTex.needsUpdate = true;
+  };
+  plazaMascotImg.src = '/art/polandball_mascot.webp';
+  const cmScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.28, 1.66), new THREE.MeshBasicMaterial({ map: cmFaceTex }));
+  cmScreen.position.set(0, 2.25, 0.11);
+  cmGrp.add(cmScreen);
+  scene.add(cmGrp);
+  addCol(12.2, -12.2, 1.25, 0.9);
+  interactions.push({
+    id: 'plaza_catchmind',
+    kind: 'catchmind',
+    label: '폴치마인드 열기 (E)',
+    icon: 'catchmind',
+    x: 11.2, z: -11.2, r: 3.6
+  });
+
   // --- Geneva Hero Switzerland (CH) & UN Flagpoles + World Avenue of Flags (Allée des Drapeaux) ---
   const poleMat = new THREE.MeshStandardMaterial({ color: 0xe6eaf0, metalness: 0.55, roughness: 0.32 });
   const finialMat = new THREE.MeshStandardMaterial({ color: 0xe8b948, metalness: 0.72, roughness: 0.28 });
@@ -1062,7 +1110,7 @@ export function buildWorld(scene) {
     kind: 'balloon',
     label: '제네바 열기구 탑승 (E)',
     icon: 'balloon',
-    x: BALLOON_POS.x, z: BALLOON_POS.z, r: 4.6
+    x: BALLOON_POS.x, z: BALLOON_POS.z, r: 5.5
   });
 
   // --- Interactive Lakefront Scenic Telescope (제네바 호수 전망 망원경) ---
@@ -1132,6 +1180,13 @@ export function buildWorld(scene) {
   sbGrp.add(sbFace);
   scene.add(sbGrp);
   addCol(-16.0, 35.3, 1.85, 0.35);
+  interactions.push({
+    id: 'soccer_scoreboard_reset',
+    kind: 'resetSoccerScore',
+    label: '축구 점수판 초기화 (E)',
+    icon: 'sparkle',
+    x: -16.0, z: 35.3, r: 3.6
+  });
 
   for (const [bx, bz, byaw] of [
     [-7.8, -1.0, Math.PI * 0.5], [7.8, -1.0, -Math.PI * 0.5],

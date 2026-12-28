@@ -298,7 +298,11 @@ export function createActivities(scene, worldData, { onBallSync, onScoreSync } =
   }
 
   const ballMesh = buildSoccerBall(0.46);
-  const soccer = { x: pitchX, y: pitchY + 0.46, z: pitchZ, vx: 0, vy: 0, vz: 0, r: 0.46, mesh: ballMesh, lastRemoteTs: 0 };
+  const soccer = { x: pitchX, y: pitchY + 0.46, z: pitchZ, vx: 0, vy: 0, vz: 0, r: 0.46, mesh: ballMesh, lastRemoteTs: 0, lastLocalKickMs: 0 };
+  const _rollAxis = new THREE.Vector3();
+  ballMesh.position.set(soccer.x, soccer.y, soccer.z);
+  scene.add(ballMesh);
+
   const soccerScore = { left: 0, right: 0, lastRemoteTs: 0 };
   function applyRemoteScore(sc) {
     if (!sc) return;
@@ -309,8 +313,25 @@ export function createActivities(scene, worldData, { onBallSync, onScoreSync } =
     soccerScore.right = Math.max(0, Math.floor(Number(sc.right) || 0));
     worldData.updateSoccerScoreboard?.(soccerScore.left, soccerScore.right);
   }
-  ballMesh.position.set(soccer.x, soccer.y, soccer.z);
-  scene.add(ballMesh);
+
+  function resetSoccerScore() {
+    soccerScore.left = 0;
+    soccerScore.right = 0;
+    soccerScore.lastRemoteTs = Date.now();
+    worldData.updateSoccerScoreboard?.(0, 0);
+    onScoreSync?.({ left: 0, right: 0 });
+    soccer.x = pitchX;
+    soccer.y = pitchY + soccer.r;
+    soccer.z = pitchZ;
+    soccer.vx = 0; soccer.vy = 0; soccer.vz = 0;
+    soccer.lastLocalKickMs = Date.now();
+    goalResetTimer = 0;
+    ballOwnedLocally = false;
+    spawnParticle(pitchX, pitchY + 1.0, pitchZ, 'sparkle', 10, 1.8);
+    playTone(587.33, 0.14, 'triangle', 0.09);
+    setTimeout(() => playTone(880.0, 0.16, 'triangle', 0.09), 90);
+    onBallSync?.(getBallState());
+  }
 
   const pitchMinX = pitchX - pitchW * 0.5 + soccer.r;
   const pitchMaxX = pitchX + pitchW * 0.5 - soccer.r;
@@ -336,6 +357,7 @@ export function createActivities(scene, worldData, { onBallSync, onScoreSync } =
 
   function applyRemoteBall(bState) {
     if (!bState) return;
+    if (ballOwnedLocally || (Date.now() - soccer.lastLocalKickMs < 1800)) return;
     const ts = Number(bState.ts) || Date.now();
     if (ts < soccer.lastRemoteTs) return;
     soccer.lastRemoteTs = ts;
@@ -347,7 +369,7 @@ export function createActivities(scene, worldData, { onBallSync, onScoreSync } =
     soccer.vz = Number(bState.vz) || 0;
     clampBallToPitch();
   }
-  
+
   // --- Interaction Handlers ---
   function setJukeboxPlaying(nextState, player = null) {
     const target = Boolean(nextState);
@@ -591,15 +613,17 @@ export function createActivities(scene, worldData, { onBallSync, onScoreSync } =
       race.finishFlash = Math.max(0, race.finishFlash - dt);
     }
 
-    // Realistic Pitch-Contained Soccer Physics: smooth dribble, sprint/jump shot, goal-post bounce & net goal detection
+    // Realistic Pitch-Contained Soccer Physics (2x substeps, true elastic dribble/shot, open goal mouth, crossbar & post bounce, quaternion roll)
     const floor = pitchY + soccer.r;
+    const goalLineLeft = pitchX - pitchW * 0.5;
+    const goalLineRight = pitchX + pitchW * 0.5;
     if (goalResetTimer > 0) {
       goalResetTimer = Math.max(0, goalResetTimer - dt);
-      soccer.vx *= Math.max(0, 1 - dt * 6);
-      soccer.vz *= Math.max(0, 1 - dt * 6);
-      soccer.vy -= 18 * dt;
-      soccer.x += soccer.vx * dt;
-      soccer.z += soccer.vz * dt;
+      soccer.vx *= Math.max(0, 1 - dt * 5.5);
+      soccer.vz *= Math.max(0, 1 - dt * 5.5);
+      soccer.vy -= 19.6 * dt;
+      soccer.x = Math.max(goalLineLeft - goalDepth + soccer.r, Math.min(goalLineRight + goalDepth - soccer.r, soccer.x + soccer.vx * dt));
+      soccer.z = Math.max(pitchZ - goalHalfW + soccer.r, Math.min(pitchZ + goalHalfW - soccer.r, soccer.z + soccer.vz * dt));
       soccer.y = Math.max(floor, soccer.y + soccer.vy * dt);
       if (goalResetTimer === 0) {
         soccer.x = pitchX; soccer.y = floor; soccer.z = pitchZ;
@@ -608,116 +632,150 @@ export function createActivities(scene, worldData, { onBallSync, onScoreSync } =
         onBallSync?.(getBallState());
       }
     } else {
-      const dx = soccer.x - player.x;
-      const dz = soccer.z - player.z;
-      const dist = Math.hypot(dx, dz);
-      const minSep = 1.24;
-      if (!player.riding && !player.balloonRide && dist < minSep && dist > 0.001 && Math.abs(player.y - (soccer.y - soccer.r)) < 1.5) {
-        const nx = dx / dist;
-        const nz = dz / dist;
-        // Separate ball cleanly out of player so it never clips or vibrates
-        soccer.x = player.x + nx * (minSep + 0.03);
-        soccer.z = player.z + nz * (minSep + 0.03);
+      const subSteps = 2;
+      const sdt = dt / subSteps;
+      for (let step = 0; step < subSteps; step++) {
+        // 1) Player-Ball contact
+        const dx = soccer.x - player.x;
+        const dz = soccer.z - player.z;
+        const dist = Math.hypot(dx, dz);
+        const minSep = 1.18;
+        if (!player.riding && !player.balloonRide && dist < minSep && dist > 0.0001 && Math.abs(player.y - (soccer.y - soccer.r)) < 1.35) {
+          const nx = dx / dist;
+          const nz = dz / dist;
+          soccer.x = player.x + nx * (minSep + 0.015);
+          soccer.z = player.z + nz * (minSep + 0.015);
 
-        const pSpeed = Math.hypot(player.vx || 0, player.vz || 0);
-        const isPowerShot = pSpeed > 9.6 || !player.grounded;
-        const targetSpeed = isPowerShot ? Math.min(14.5, pSpeed * 1.25 + 2.5) : Math.max(3.8, pSpeed * 1.18 + 0.8);
+          const pvx = player.vx || 0;
+          const pvz = player.vz || 0;
+          const pSpeed = Math.hypot(pvx, pvz);
+          const relVn = (pvx - soccer.vx) * nx + (pvz - soccer.vz) * nz;
 
-        // Blend contact normal with player movement direction for accurate aiming!
-        let aimX = nx;
-        let aimZ = nz;
-        if (pSpeed > 0.6) {
-          aimX = nx * 0.55 + (player.vx / pSpeed) * 0.45;
-          aimZ = nz * 0.55 + (player.vz / pSpeed) * 0.45;
-          const al = Math.hypot(aimX, aimZ) || 1;
-          aimX /= al; aimZ /= al;
-        }
-        soccer.vx = aimX * targetSpeed;
-        soccer.vz = aimZ * targetSpeed;
-        if (isPowerShot && soccer.y <= floor + 0.15) soccer.vy = 3.4;
+          if (pSpeed < 0.45) {
+            if (relVn > 0) {
+              soccer.vx += nx * relVn * 1.35;
+              soccer.vz += nz * relVn * 1.35;
+            }
+          } else {
+            const isPowerShot = pSpeed > 9.4 || !player.grounded;
+            const aimX0 = nx * 0.48 + (pvx / pSpeed) * 0.52;
+            const aimZ0 = nz * 0.48 + (pvz / pSpeed) * 0.52;
+            const al = Math.hypot(aimX0, aimZ0) || 1;
+            const aimX = aimX0 / al;
+            const aimZ = aimZ0 / al;
+            const kickSpeed = isPowerShot
+              ? Math.min(15.2, pSpeed * 1.32 + 2.6)
+              : Math.min(9.5, pSpeed * 1.14 + 0.75);
+            soccer.vx = aimX * kickSpeed;
+            soccer.vz = aimZ * kickSpeed;
+            if (isPowerShot && soccer.y <= floor + 0.16) {
+              soccer.vy = Math.min(4.4, 2.4 + (pSpeed - 9.0) * 0.35);
+            }
+          }
 
-        ballOwnedLocally = true;
-        const now = performance.now();
-        if (now - lastKickSfxMs > 180) {
-          lastKickSfxMs = now;
-          playTone(isPowerShot ? 145 : 190, 0.09, 'triangle', isPowerShot ? 0.09 : 0.05);
-          spawnParticle(soccer.x, floor, soccer.z, 'dust', isPowerShot ? 3 : 1, 0.75);
-        }
-        if (now - lastBallKickSyncMs > 130) {
-          lastBallKickSyncMs = now;
-          onBallSync?.(getBallState());
-        }
-      }
-
-      let nextBX = soccer.x + soccer.vx * dt;
-      let nextBZ = soccer.z + soccer.vz * dt;
-      const goalLineLeft = pitchX - pitchW * 0.5;
-      const goalLineRight = pitchX + pitchW * 0.5;
-      const inGoalMouthZ = Math.abs(nextBZ - pitchZ) < goalHalfW - soccer.r * 0.5;
-      const underCrossbar = soccer.y < goalH - soccer.r * 0.3;
-
-      // Collide cleanly with all 4 vertical goal posts
-      for (const [px, pz] of [
-        [goalLineLeft, pitchZ - goalHalfW], [goalLineLeft, pitchZ + goalHalfW],
-        [goalLineRight, pitchZ - goalHalfW], [goalLineRight, pitchZ + goalHalfW]
-      ]) {
-        const pdx = nextBX - px;
-        const pdz = nextBZ - pz;
-        const pd = Math.hypot(pdx, pdz);
-        const pMin = soccer.r + 0.12;
-        if (pd < pMin && pd > 0.001 && soccer.y < goalH + 0.2) {
-          const pnx = pdx / pd, pnz = pdz / pd;
-          nextBX = px + pnx * pMin;
-          nextBZ = pz + pnz * pMin;
-          const dot = soccer.vx * pnx + soccer.vz * pnz;
-          if (dot < 0) {
-            soccer.vx -= 1.82 * dot * pnx;
-            soccer.vz -= 1.82 * dot * pnz;
-            playTone(520, 0.08, 'sine', 0.06);
+          ballOwnedLocally = true;
+          soccer.lastLocalKickMs = Date.now();
+          const now = performance.now();
+          if (now - lastKickSfxMs > 170) {
+            lastKickSfxMs = now;
+            const hard = Math.hypot(soccer.vx, soccer.vz) > 10.0;
+            playTone(hard ? 140 : 195, 0.08, 'triangle', hard ? 0.09 : 0.05);
+            spawnParticle(soccer.x, floor, soccer.z, 'dust', hard ? 3 : 1, 0.7);
+          }
+          if (now - lastBallKickSyncMs > 140) {
+            lastBallKickSyncMs = now;
+            onBallSync?.(getBallState());
           }
         }
+
+        // 2) Integrate position
+        let nextBX = soccer.x + soccer.vx * sdt;
+        let nextBZ = soccer.z + soccer.vz * sdt;
+        soccer.vy -= 19.6 * sdt;
+        soccer.y += soccer.vy * sdt;
+        if (soccer.y <= floor) {
+          soccer.y = floor;
+          if (soccer.vy < -1.1) soccer.vy = -soccer.vy * 0.54;
+          else soccer.vy = 0;
+        }
+
+        // 3) Collide with all 4 vertical goal posts
+        for (const [px, pz] of [
+          [goalLineLeft, pitchZ - goalHalfW], [goalLineLeft, pitchZ + goalHalfW],
+          [goalLineRight, pitchZ - goalHalfW], [goalLineRight, pitchZ + goalHalfW]
+        ]) {
+          const pdx = nextBX - px;
+          const pdz = nextBZ - pz;
+          const pd = Math.hypot(pdx, pdz);
+          const pMin = soccer.r + 0.10;
+          if (pd < pMin && pd > 0.0001 && soccer.y < goalH + 0.18) {
+            const pnx = pdx / pd, pnz = pdz / pd;
+            nextBX = px + pnx * pMin;
+            nextBZ = pz + pnz * pMin;
+            const dot = soccer.vx * pnx + soccer.vz * pnz;
+            if (dot < 0) {
+              soccer.vx -= 1.8 * dot * pnx;
+              soccer.vz -= 1.8 * dot * pnz;
+              playTone(540, 0.08, 'sine', 0.06);
+            }
+          }
+        }
+
+        // 4) Crossbar collision
+        const inGoalMouthZ = Math.abs(nextBZ - pitchZ) < (goalHalfW - soccer.r * 0.35);
+        if (inGoalMouthZ && Math.abs(soccer.y - goalH) < soccer.r + 0.09) {
+          if (Math.abs(nextBX - goalLineLeft) < soccer.r + 0.12) {
+            soccer.vx = Math.abs(soccer.vx) * 0.72 + 1.2;
+            soccer.vy = (soccer.y >= goalH ? 1 : -1) * Math.max(1.8, Math.abs(soccer.vy) * 0.65);
+            playTone(560, 0.08, 'sine', 0.06);
+          } else if (Math.abs(nextBX - goalLineRight) < soccer.r + 0.12) {
+            soccer.vx = -Math.abs(soccer.vx) * 0.72 - 1.2;
+            soccer.vy = (soccer.y >= goalH ? 1 : -1) * Math.max(1.8, Math.abs(soccer.vy) * 0.65);
+            playTone(560, 0.08, 'sine', 0.06);
+          }
+        }
+
+        // 5) Sideline bounce
+        if (nextBZ < pitchMinZ) { nextBZ = pitchMinZ; soccer.vz = Math.abs(soccer.vz) * 0.74; }
+        else if (nextBZ > pitchMaxZ) { nextBZ = pitchMaxZ; soccer.vz = -Math.abs(soccer.vz) * 0.74; }
+
+        // 6) Open Goal Mouth vs Endline Wall
+        const underCrossbar = soccer.y < goalH - soccer.r * 0.2;
+        if (inGoalMouthZ && underCrossbar) {
+          if (nextBX < goalLineLeft - soccer.r * 0.35 || nextBX > goalLineRight + soccer.r * 0.35) {
+            const scoredLeftGoal = nextBX < goalLineLeft;
+            if (scoredLeftGoal) soccerScore.right++;
+            else soccerScore.left++;
+            worldData.updateSoccerScoreboard?.(soccerScore.left, soccerScore.right);
+            onScoreSync?.({ left: soccerScore.left, right: soccerScore.right });
+            spawnParticle(nextBX, soccer.y + 0.9, nextBZ, 'confetti', 20, 2.5);
+            playTone(659.25, 0.20, 'triangle', 0.10);
+            setTimeout(() => playTone(880.0, 0.28, 'triangle', 0.10), 110);
+            soccer.x = Math.max(goalLineLeft - goalDepth + soccer.r, Math.min(goalLineRight + goalDepth - soccer.r, nextBX));
+            soccer.z = nextBZ;
+            soccer.vx *= 0.22;
+            soccer.vz *= 0.22;
+            goalResetTimer = 0.9;
+            break;
+          } else {
+            soccer.x = nextBX;
+            soccer.z = nextBZ;
+          }
+        } else {
+          if (nextBX < pitchMinX) { nextBX = pitchMinX; soccer.vx = Math.abs(soccer.vx) * 0.74; }
+          else if (nextBX > pitchMaxX) { nextBX = pitchMaxX; soccer.vx = -Math.abs(soccer.vx) * 0.74; }
+          soccer.x = nextBX;
+          soccer.z = nextBZ;
+        }
+
+        // 7) Grass rolling resistance vs air drag
+        const onGround = soccer.y <= floor + 0.03;
+        const drag = onGround ? Math.exp(-1.55 * sdt) : Math.exp(-0.25 * sdt);
+        soccer.vx *= drag;
+        soccer.vz *= drag;
       }
 
-      // Bounce off top & bottom pitch sidelines
-      if (nextBZ < pitchMinZ) { nextBZ = pitchMinZ; soccer.vz = Math.abs(soccer.vz) * 0.76; }
-      else if (nextBZ > pitchMaxZ) { nextBZ = pitchMaxZ; soccer.vz = -Math.abs(soccer.vz) * 0.76; }
-
-      // Check goal scoring when ball crosses goal line inside mouth & under crossbar
-      if (inGoalMouthZ && underCrossbar && (nextBX <= goalLineLeft - 0.12 || nextBX >= goalLineRight + 0.12)) {
-        const scoredLeftGoal = nextBX <= goalLineLeft - 0.12;
-        if (scoredLeftGoal) soccerScore.right++;
-        else soccerScore.left++;
-        worldData.updateSoccerScoreboard?.(soccerScore.left, soccerScore.right);
-        onScoreSync?.({ left: soccerScore.left, right: soccerScore.right });
-        spawnParticle(nextBX, soccer.y + 1.0, nextBZ, 'confetti', 18, 2.4);
-        playTone(659.25, 0.22, 'triangle', 0.10);
-        setTimeout(() => playTone(880.0, 0.30, 'triangle', 0.10), 110);
-        soccer.x = Math.max(goalLineLeft - goalDepth + soccer.r, Math.min(goalLineRight + goalDepth - soccer.r, nextBX));
-        soccer.z = nextBZ;
-        soccer.vx *= 0.25;
-        soccer.vz *= 0.25;
-        goalResetTimer = 0.85;
-      } else {
-        // Bounce off left & right endlines (or crossbar/above-goal wall) so ball stays in pitch
-        if (nextBX < pitchMinX) { nextBX = pitchMinX; soccer.vx = Math.abs(soccer.vx) * 0.76; }
-        else if (nextBX > pitchMaxX) { nextBX = pitchMaxX; soccer.vx = -Math.abs(soccer.vx) * 0.76; }
-        soccer.x = nextBX;
-        soccer.z = nextBZ;
-      }
-
-      soccer.vy -= 18 * dt;
-      soccer.y += soccer.vy * dt;
-      if (soccer.y <= floor) {
-        soccer.y = floor;
-        if (soccer.vy < -1.4) soccer.vy = -soccer.vy * 0.48;
-        else soccer.vy = 0;
-      }
-      // Smooth grass friction (slower drag on ground, very low air drag)
-      const drag = soccer.y <= floor + 0.04 ? Math.max(0, 1 - dt * 1.95) : Math.max(0, 1 - dt * 0.35);
-      soccer.vx *= drag;
-      soccer.vz *= drag;
-
-      if (ballOwnedLocally && Math.hypot(soccer.vx, soccer.vz) < 0.12 && soccer.y <= floor + 0.02) {
+      if (ballOwnedLocally && Math.hypot(soccer.vx, soccer.vz) < 0.09 && soccer.y <= floor + 0.02) {
         soccer.vx = 0;
         soccer.vz = 0;
         ballOwnedLocally = false;
@@ -725,9 +783,13 @@ export function createActivities(scene, worldData, { onBallSync, onScoreSync } =
       }
     }
 
+    // Physically accurate quaternion rolling along velocity vector
     ballMesh.position.set(soccer.x, soccer.y, soccer.z);
-    ballMesh.rotation.z -= soccer.vx * dt * 1.8;
-    ballMesh.rotation.x += soccer.vz * dt * 1.8;
+    const rollDist = Math.hypot(soccer.vx, soccer.vz) * dt;
+    if (rollDist > 0.0005) {
+      _rollAxis.set(soccer.vz, 0, -soccer.vx).normalize();
+      ballMesh.rotateOnWorldAxis(_rollAxis, rollDist / soccer.r);
+    }
 
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -765,6 +827,7 @@ export function createActivities(scene, worldData, { onBallSync, onScoreSync } =
     getBallState,
     applyRemoteBall,
     applyRemoteScore,
+    resetSoccerScore,
     startRace,
     cancelRace,
     playTone,

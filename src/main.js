@@ -456,7 +456,8 @@ async function boot() {
       player.telescopeView = true;
       player.activity = 'telescope';
       activities.playTone(659.25, 0.12, 'sine', 0.08);
-      ui.showToast('제네바 호수 · 젯도 분수 전망 모드 (E 또는 이동으로 종료)');
+    } else if (act.kind === 'resetSoccerScore') {
+      activities.resetSoccerScore();
     } else if (act.kind === 'trampoline') {
       player.vy = 22.0;
       player.grounded = false;
@@ -491,7 +492,6 @@ async function boot() {
       const by = worldData.balloonGrp ? worldData.balloonGrp.position.y : 0.06;
       const bz = worldData.balloonGrp ? worldData.balloonGrp.position.z : worldData.BALLOON_POS.z;
       activities.spawnParticle(bx, by + 3.5, bz, 'sparkle', 10, 1.8);
-      ui.showToast('열기구 탑승! WASD 비행 · Space 상승 · Shift 하강 · E 하차');
     } else if (act.kind === 'capitalQuiz') {
       ui.openCapitalQuizModal();
     } else if (act.kind === 'catchmind') {
@@ -591,63 +591,7 @@ async function boot() {
       }
       return;
     }
-    // Live Hot-Air Balloon physics, flight steering & burner flame
-    if (worldData.balloonGrp) {
-      const bg = worldData.balloonGrp;
-      const ascending = player.balloonRide && (keys.has('Space') || bg.position.y < player.balloonAlt - 0.6);
-      const descending = player.balloonRide && sprinting;
-      if (player.balloonRide) {
-        if (keys.has('Space')) player.balloonAlt = Math.min(32.0, player.balloonAlt + 9.5 * dt);
-        if (descending) player.balloonAlt = Math.max(worldData.BALLOON_POS.baseY, player.balloonAlt - 9.5 * dt);
-        const fX = -Math.sin(camYaw), fZ = -Math.cos(camYaw);
-        const rX = Math.cos(camYaw), rZ = -Math.sin(camYaw);
-        const bMoveX = fX * (-inZ) + rX * inX;
-        const bMoveZ = fZ * (-inZ) + rZ * inX;
-        if (Math.hypot(bMoveX, bMoveZ) > 0.08) {
-          const blen = Math.hypot(bMoveX, bMoveZ);
-          bg.position.x = Math.max(-72, Math.min(72, bg.position.x + (bMoveX / blen) * 11.5 * dt));
-          bg.position.z = Math.max(-72, Math.min(72, bg.position.z + (bMoveZ / blen) * 11.5 * dt));
-          player.yaw += shortestAngleDiff(player.yaw, Math.atan2(bMoveX, bMoveZ)) * Math.min(1, dt * 6);
-        }
-        const targetY = player.balloonAlt + Math.sin(time * 1.1) * 0.45;
-        bg.position.y += (targetY - bg.position.y) * Math.min(1, dt * 2.4);
-      } else {
-        // Gently return unoccupied balloon to mooring dock
-        bg.position.x += (worldData.BALLOON_POS.x - bg.position.x) * Math.min(1, dt * 0.85);
-        bg.position.z += (worldData.BALLOON_POS.z - bg.position.z) * Math.min(1, dt * 0.85);
-        const dockY = worldData.BALLOON_POS.baseY + Math.sin(time * 1.4) * 0.14;
-        bg.position.y += (dockY - bg.position.y) * Math.min(1, dt * 1.6);
-      }
-      if (worldData.balloonFlame) {
-        worldData.balloonFlame.visible = player.balloonRide;
-        if (player.balloonRide) {
-          const flare = ascending ? 1.35 + Math.sin(time * 28) * 0.25 : 0.72 + Math.sin(time * 18) * 0.14;
-          worldData.balloonFlame.scale.set(flare * 0.85, flare, flare * 0.85);
-        }
-      }
-      if (worldData.balloonLight) {
-        worldData.balloonLight.intensity = player.balloonRide ? (ascending ? 3.2 : 1.4) : 0;
-      }
-    }
-
-    if (player.telescopeView && inLen > 0.25) {
-      player.telescopeView = false;
-      player.activity = '';
-    }
-
-    if (player.balloonRide && worldData.balloonGrp) {
-      player.x = worldData.balloonGrp.position.x;
-      player.z = worldData.balloonGrp.position.z;
-      player.y = worldData.balloonGrp.position.y + 0.75;
-      player.vx = 0; player.vy = 0; player.vz = 0;
-      player.grounded = false;
-      player.inWater = false;
-      player.hopPhase = 0;
-      player.lean = 0;
-    } else if (player.telescopeView) {
-      player.vx = 0; player.vz = 0;
-      player.hopPhase = 0; player.lean = 0;
-    } else if (player.riding) {
+    if (player.riding) {
       activities.triggerHorn(player);
       const v = player.riding;
       if ((v.hopY || 0) <= 0.05) {
@@ -1316,7 +1260,63 @@ async function boot() {
       if (player.danceTimer === 0 && player.activity === 'dance') player.activity = '';
     }
 
-    if (player.riding) {
+    // Live Hot-Air Balloon physics, flight steering & burner flame
+    if (worldData.balloonGrp) {
+      const bg = worldData.balloonGrp;
+      const ascending = player.balloonRide && (keys.has('Space') || bg.position.y < player.balloonAlt - 0.6);
+      const descending = player.balloonRide && sprinting;
+      if (player.balloonRide) {
+        if (keys.has('Space')) player.balloonAlt = Math.min(32.0, player.balloonAlt + 9.5 * dt);
+        if (descending) player.balloonAlt = Math.max(worldData.BALLOON_POS.baseY, player.balloonAlt - 9.5 * dt);
+        const fX = -Math.sin(camYaw), fZ = -Math.cos(camYaw);
+        const rX = Math.cos(camYaw), rZ = -Math.sin(camYaw);
+        const bMoveX = fX * (-inZ) + rX * inX;
+        const bMoveZ = fZ * (-inZ) + rZ * inX;
+        if (Math.hypot(bMoveX, bMoveZ) > 0.08) {
+          const blen = Math.hypot(bMoveX, bMoveZ);
+          bg.position.x = Math.max(-72, Math.min(72, bg.position.x + (bMoveX / blen) * 11.5 * dt));
+          bg.position.z = Math.max(-72, Math.min(72, bg.position.z + (bMoveZ / blen) * 11.5 * dt));
+          player.yaw += shortestAngleDiff(player.yaw, Math.atan2(bMoveX, bMoveZ)) * Math.min(1, dt * 6);
+        }
+        const targetY = player.balloonAlt + Math.sin(time * 1.1) * 0.45;
+        bg.position.y += (targetY - bg.position.y) * Math.min(1, dt * 2.4);
+      } else {
+        // Gently return unoccupied balloon to mooring dock
+        bg.position.x += (worldData.BALLOON_POS.x - bg.position.x) * Math.min(1, dt * 0.85);
+        bg.position.z += (worldData.BALLOON_POS.z - bg.position.z) * Math.min(1, dt * 0.85);
+        const dockY = worldData.BALLOON_POS.baseY + Math.sin(time * 1.4) * 0.14;
+        bg.position.y += (dockY - bg.position.y) * Math.min(1, dt * 1.6);
+      }
+      if (worldData.balloonFlame) {
+        worldData.balloonFlame.visible = player.balloonRide;
+        if (player.balloonRide) {
+          const flare = ascending ? 1.35 + Math.sin(time * 28) * 0.25 : 0.72 + Math.sin(time * 18) * 0.14;
+          worldData.balloonFlame.scale.set(flare * 0.85, flare, flare * 0.85);
+        }
+      }
+      if (worldData.balloonLight) {
+        worldData.balloonLight.intensity = player.balloonRide ? (ascending ? 3.2 : 1.4) : 0;
+      }
+    }
+
+    if (player.telescopeView && inLen > 0.25) {
+      player.telescopeView = false;
+      player.activity = '';
+    }
+
+    if (player.balloonRide && worldData.balloonGrp) {
+      player.x = worldData.balloonGrp.position.x;
+      player.z = worldData.balloonGrp.position.z;
+      player.y = worldData.balloonGrp.position.y + 0.75;
+      player.vx = 0; player.vy = 0; player.vz = 0;
+      player.grounded = false;
+      player.inWater = false;
+      player.hopPhase = 0;
+      player.lean = 0;
+    } else if (player.telescopeView) {
+      player.vx = 0; player.vz = 0;
+      player.hopPhase = 0; player.lean = 0;
+    } else if (player.riding) {
       const v = player.riding;
       const throttle = -inZ, steer = -inX, boost = sprinting ? 1.45 : 1.0;
       if (Math.abs(throttle) > 0.08) v.speed += throttle * 22 * boost * dt;

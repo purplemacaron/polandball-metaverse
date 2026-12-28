@@ -1228,6 +1228,7 @@ export function createUI({
   const cmGuessInput = document.getElementById('cm-guess-input');
   const cmGuessSend = document.getElementById('cm-guess-send');
   const cmScoresEl = document.getElementById('cm-scores');
+  const cmResetScoresBtn = document.getElementById('cm-reset-scores-btn');
 
   const CM_W = 560;
   const CM_H = 380;
@@ -1475,6 +1476,13 @@ export function createUI({
     e.stopPropagation();
     cmSpectating = !cmSpectating;
     renderCmUI();
+  });
+  cmResetScoresBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cmState.scores = {};
+    renderCmUI();
+    onSound?.(440, 0.12);
+    onCatchmindOp?.({ type: 'cm', action: 'resetScores', roundId: cmState.roundId });
   });
 
   function renderCmUI() {
@@ -1780,6 +1788,9 @@ export function createUI({
     } else if (op.action === 'guess') {
       if (op.roundId && cmState.roundId && op.roundId !== cmState.roundId) return;
       cmState.guesses = [...(cmState.guesses || []), { nick: op.nick || '플레이어', text: op.text || '' }].slice(-24);
+      renderCmUI();
+    } else if (op.action === 'resetScores') {
+      cmState.scores = {};
       renderCmUI();
     } else if (op.action === 'win') {
       if (op.roundId && cmState.roundId && op.roundId !== cmState.roundId) return;
