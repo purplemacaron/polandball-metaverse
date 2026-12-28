@@ -5,7 +5,8 @@
 import fs from 'node:fs/promises';
 
 const LOBBY_ID = 'geneva-lobby';
-const TTL_MS = 18000;
+const TTL_MS = 15000;
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes AFK -> treated as disconnected
 const MAX_CHAT = 30;
 const MAX_DOODLE_OPS = 1400;
 const MAX_PLAZA_OPS = 1800;
@@ -324,9 +325,17 @@ function buildWorldResponse(world, sinceDoodleSeq = 0, sincePlazaSeq = 0) {
   };
 }
 
+function isPlayerActive(p, now) {
+  if (!p || !p.id) return false;
+  if (now - (p.ts || 0) > TTL_MS) return false;
+  const lastActive = Number(p.lastActiveAt) || (p.ts || 0);
+  if (now - lastActive >= IDLE_TIMEOUT_MS) return false;
+  return true;
+}
+
 function pruneMemory(now) {
   for (const [id, p] of memLobby.players.entries()) {
-    if (now - p.ts > TTL_MS) memLobby.players.delete(id);
+    if (!isPlayerActive(p, now)) memLobby.players.delete(id);
   }
   if (memLobby.chat.length > MAX_CHAT) memLobby.chat = memLobby.chat.slice(-MAX_CHAT);
   pruneWorld(memLobby.world, now);
@@ -367,7 +376,7 @@ async function readLobbyState(now, sinceDoodleSeq = 0, sincePlazaSeq = 0) {
         for (let i = 0; i < rawPlayers.length; i += 2) {
           try {
             const p = JSON.parse(rawPlayers[i + 1]);
-            if (now - p.ts <= TTL_MS) players.push(p);
+            if (isPlayerActive(p, now)) players.push(p);
             else kvCmd(kv, ['HDEL', pKey, rawPlayers[i]]).catch(() => {});
           } catch {}
         }
@@ -485,6 +494,13 @@ export default async function handler(req, res) {
     const activity = cleanText(body.activity || '', 20);
     const ridingId = cleanText(body.ridingId || '', 24);
 
+    const idleMs = Math.max(0, Math.min(IDLE_TIMEOUT_MS + 60000, Number(body.idleMs) || 0));
+    if (idleMs >= IDLE_TIMEOUT_MS) {
+      await removePlayer(id);
+      const state = await readLobbyState(now, sinceDoodleSeq, sincePlazaSeq);
+      return res.status(200).json({ ok: true, idleDisconnected: true, ...state });
+    }
+
     const player = {
       id,
       nick,
@@ -497,7 +513,8 @@ export default async function handler(req, res) {
       prop,
       activity,
       ridingId,
-      ts: now
+      ts: now,
+      lastActiveAt: now - idleMs
     };
 
     let chatMsg = null;

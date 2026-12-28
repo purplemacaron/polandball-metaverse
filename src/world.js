@@ -1137,6 +1137,136 @@ export function buildWorld(scene) {
     x: TELESCOPE_POS.x, z: TELESCOPE_POS.z, r: 2.8
   });
 
+  // --- European Directional Building Signposts (건물 이름 이정표) ---
+  const spPostMat = new THREE.MeshStandardMaterial({ color: 0x242c38, metalness: 0.65, roughness: 0.35 });
+  const spGoldMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, metalness: 0.72, roughness: 0.28 });
+  const spPostGeo = new THREE.CylinderGeometry(0.065, 0.085, 3.35, 10);
+  const spBaseGeo = new THREE.CylinderGeometry(0.18, 0.24, 0.22, 10);
+  const spFinialGeo = new THREE.SphereGeometry(0.11, 10, 8);
+
+  function makeSignBladeTex(label, sub = '') {
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 128;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#1b2434';
+    c.fillRect(0, 0, 512, 128);
+    c.fillStyle = '#d52b1e';
+    c.fillRect(0, 0, 14, 128);
+    c.fillStyle = '#faf6ee';
+    c.font = sub ? '800 42px "Noto Sans KR", sans-serif' : '800 46px "Noto Sans KR", sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(label, 260, sub ? 48 : 66);
+    if (sub) {
+      c.fillStyle = '#cbd5e1';
+      c.font = '700 24px "Noto Sans KR", sans-serif';
+      c.fillText(sub, 260, 96);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function addDirectionalSignpost(x, z, arms) {
+    const grp = new THREE.Group();
+    grp.position.set(x, getGroundY(x, z), z);
+    const post = new THREE.Mesh(spPostGeo, spPostMat);
+    post.position.y = 1.68;
+    const base = new THREE.Mesh(spBaseGeo, spPostMat);
+    base.position.y = 0.11;
+    const finial = new THREE.Mesh(spFinialGeo, spGoldMat);
+    finial.position.y = 3.42;
+    grp.add(post, base, finial);
+
+    arms.forEach((arm, idx) => {
+      const bladeWrap = new THREE.Group();
+      const y = 3.05 - idx * 0.42;
+      bladeWrap.position.y = y;
+      const yaw = Math.atan2(arm.tx - x, arm.tz - z) - Math.PI * 0.5;
+      bladeWrap.rotation.y = yaw;
+
+      const tex = makeSignBladeTex(arm.label);
+      const faceMat = new THREE.MeshBasicMaterial({ map: tex });
+      const sideMat = spPostMat;
+      // Box pointing along +X (center at +0.92 from post)
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(1.72, 0.34, 0.06),
+        [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]
+      );
+      blade.position.x = 0.90;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.28, 4), spGoldMat);
+      tip.rotation.z = -Math.PI * 0.5;
+      tip.rotation.x = Math.PI * 0.25;
+      tip.position.x = 1.88;
+      bladeWrap.add(blade, tip);
+      grp.add(bladeWrap);
+    });
+
+    scene.add(grp);
+    addCol(x, z, 0.28, 0.28);
+  }
+
+  // 4 Key Crossroads Directional Signposts pointing directly toward each building
+  addDirectionalSignpost(-10.5, -13.5, [
+    { label: '합작 미술관', tx: 0, tz: -46 },
+    { label: '제네바 기록관', tx: -48, tz: -42 },
+    { label: '생피에르 아틀리에', tx: -50, tz: -2 }
+  ]);
+  addDirectionalSignpost(10.5, -13.5, [
+    { label: '합작 미술관', tx: 0, tz: -46 },
+    { label: '레만 작업실', tx: 48, tz: -42 },
+    { label: '빅토리아 홀', tx: 50, tz: -2 }
+  ]);
+  addDirectionalSignpost(-6.2, 18.2, [
+    { label: '카페 뒤 부르드푸르', tx: -48, tz: 40 },
+    { label: '미니 축구장', tx: -16, tz: 41 },
+    { label: '폴치마인드 홀', tx: 16, tz: 41 }
+  ]);
+  addDirectionalSignpost(6.2, 29.5, [
+    { label: '폴치마인드 홀', tx: 16, tz: 41 },
+    { label: '제네바 차고', tx: 48, tz: 40 },
+    { label: '제네바 호수', tx: 0, tz: 74 }
+  ]);
+
+  // Entrance Name Signposts beside each of the 8 enterable buildings
+  const entranceShortNames = {
+    museum: ['팔레 데 나시옹', '합작 미술관'],
+    chronicles: ['제네바 기록관', '채널 규정 · 실록'],
+    atelier: ['생피에르 아틀리에', '소품 피팅룸'],
+    studio: ['레만 작업실', '국기 퀴즈 · 낙서'],
+    stage: ['빅토리아 홀', '그랜드 피아노 · 무대'],
+    cafe: ['카페 뒤 부르드푸르', '기억력 게임 · 카페'],
+    garage: ['제네바 차고', '차량 · 레이스'],
+    polchmind: ['폴치마인드 홀', '그림 맞히기 스튜디오']
+  };
+  for (const sh of SHOPS) {
+    const pair = entranceShortNames[sh.id] || [sh.name, ''];
+    const [dx, dz] = sh.door;
+    let sx = dx, sz = dz, syaw = 0;
+    if (sh.doorSide === 'south') { sx = dx + sh.doorW * 0.5 + 1.35; sz = dz + 1.1; syaw = 0; }
+    else if (sh.doorSide === 'north') { sx = dx - sh.doorW * 0.5 - 1.35; sz = dz - 1.1; syaw = Math.PI; }
+    else if (sh.doorSide === 'east') { sx = dx + 1.1; sz = dz + sh.doorW * 0.5 + 1.35; syaw = Math.PI * 0.5; }
+    else if (sh.doorSide === 'west') { sx = dx - 1.1; sz = dz - sh.doorW * 0.5 - 1.35; syaw = -Math.PI * 0.5; }
+
+    const sGrp = new THREE.Group();
+    sGrp.position.set(sx, getGroundY(sx, sz), sz);
+    sGrp.rotation.y = syaw;
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 2.3, 8), spPostMat);
+    p1.position.set(-0.92, 1.15, 0);
+    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 2.3, 8), spPostMat);
+    p2.position.set(0.92, 1.15, 0);
+    const bTex = makeSignBladeTex(pair[0], pair[1]);
+    const bFace = new THREE.MeshBasicMaterial({ map: bTex });
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(2.12, 0.66, 0.08),
+      [spPostMat, spPostMat, spGoldMat, spPostMat, bFace, bFace]
+    );
+    board.position.y = 1.92;
+    sGrp.add(p1, p2, board);
+    scene.add(sGrp);
+    addCol(sx, sz, 0.95, 0.25);
+  }
+
   // --- NEW CONTENT 4: Live 3D Soccer Scoreboard beside SW Mini Soccer Pitch ---
   const sbCanvas = document.createElement('canvas');
   sbCanvas.width = 512;

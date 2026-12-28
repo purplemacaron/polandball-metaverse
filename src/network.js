@@ -83,8 +83,28 @@ function saveCachedWorldOps(doodleOps, plazaOps) {
 
 export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatusChange, onWorldOp, onWorldSnapshot }) {
   const roomId = LOBBY_ID;
+  const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes idle -> auto disconnect
+  const REMOTE_STALE_MS = 14000;
   const remotePlayers = new Map();
   const peerIdToPlayerId = new Map();
+  let lastActivityAt = Date.now();
+  let isIdleAway = false;
+  let lastTrackedX = null;
+  let lastTrackedZ = null;
+
+  function markUserActive() {
+    lastActivityAt = Date.now();
+    if (isIdleAway) {
+      isIdleAway = false;
+      byeSent = false;
+      emitUpdate();
+    }
+  }
+  if (typeof window !== 'undefined') {
+    for (const evName of ['pointerdown', 'keydown', 'touchstart', 'wheel']) {
+      window.addEventListener(evName, markUserActive, { passive: true });
+    }
+  }
   const seenChatIds = new Set();
   const seenOpIds = new Set();
   const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
@@ -188,7 +208,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
 
   function emitUpdate() {
     onRemoteUpdate?.(remotePlayers);
-    onStatusChange?.({ peerCount: remotePlayers.size + 1, mode: getStatusMode(), roomId });
+    onStatusChange?.({ peerCount: isIdleAway ? remotePlayers.size : remotePlayers.size + 1, mode: getStatusMode(), roomId });
   }
 
   function deliverChat(c) {
@@ -212,7 +232,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
 
   function upsertRemote(p, sourcePeerId = null) {
     if (!p || !p.id || p.id === profile.id) return;
-    const now = performance.now();
+    const now = Date.now();
     if (sourcePeerId) peerIdToPlayerId.set(sourcePeerId, p.id);
     const existing = remotePlayers.get(p.id);
     if (existing) {
@@ -343,9 +363,13 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
         });
       });
 
-      room.onPeerJoin?.(({ peerId }) => {
+      room.onPeerJoin?.((arg) => {
+        const peerId = typeof arg === 'string' ? arg : arg?.peerId;
+        if (!peerId) return;
         p2pReady = true;
-        try { posAction?.send(lastLocalPayload, { target: peerId })?.catch?.(() => {}); } catch {}
+        if (!isIdleAway) {
+          try { posAction?.send(lastLocalPayload, { target: peerId })?.catch?.(() => {}); } catch {}
+        }
         // Hydrate newly joined peer with our current canvas, plaza paint, vehicles, ball & jukebox!
         if (localDoodleOps.length > 0 || localPlazaOps.length > 0 || Object.keys(lastVehiclesState).length > 0 || lastBallState) {
           try {
@@ -362,11 +386,21 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
         emitUpdate();
       }, { replay: true });
 
-      room.onPeerLeave?.(({ peerId }) => {
+      room.onPeerLeave?.((arg) => {
+        const peerId = typeof arg === 'string' ? arg : arg?.peerId;
+        if (!peerId) return;
         const uid = peerIdToPlayerId.get(peerId);
         peerIdToPlayerId.delete(peerId);
         if (uid) removeRemoteById(uid);
-        else emitUpdate();
+        else {
+          for (const [id, r] of remotePlayers.entries()) {
+            if (r.peerId === peerId) {
+              remotePlayers.delete(id);
+              break;
+            }
+          }
+          emitUpdate();
+        }
       });
 
       try {
@@ -399,6 +433,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
   } catch {}
 
   function sendChat(text) {
+    markUserActive();
     const clean = String(text || '').trim().slice(0, 80);
     if (!clean) return null;
     const msgId = `${profile.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -418,6 +453,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
   }
 
   function emitWorldOp(rawOp) {
+    markUserActive();
     if (!rawOp || !rawOp.type) return;
     const opId = rawOp.opId || `${profile.id}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
     const op = { ...rawOp, opId, senderId: profile.id };
@@ -470,17 +506,47 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
         lastPosBeatMs = nowMs;
         try { posAction.send(payload)?.catch?.(() => {}); } catch {}
       }
-      try {
-        const livePeers = room.getPeers?.() || {};
-        for (const r of remotePlayers.values()) {
-          if (r.peerId && livePeers[r.peerId]) r.lastSeen = nowMs;
+    }
+
+    const nowEpoch = Date.now();
+    if (lastTrackedX === null || Math.hypot(payload.x - lastTrackedX, payload.z - lastTrackedZ) > 0.08) {
+      lastTrackedX = payload.x;
+      lastTrackedZ = payload.z;
+      lastActivityAt = nowEpoch;
+      if (isIdleAway) {
+        isIdleAway = false;
+        byeSent = false;
+      }
+    }
+
+    const idleMs = nowEpoch - lastActivityAt;
+    if (idleMs >= IDLE_TIMEOUT_MS) {
+      if (!isIdleAway) {
+        isIdleAway = true;
+        try { bc?.postMessage({ type: 'bye', id: profile.id }); } catch {}
+        if (apiEnabled) {
+          fetch('/api/presence', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: profile.id, bye: true })
+          }).catch(() => {});
         }
-      } catch {}
+        emitUpdate();
+      }
+      let idlePruned = false;
+      for (const [id, r] of remotePlayers.entries()) {
+        if (nowEpoch - r.lastSeen > REMOTE_STALE_MS) {
+          remotePlayers.delete(id);
+          idlePruned = true;
+        }
+      }
+      if (idlePruned) emitUpdate();
+      return;
     }
 
     let pruned = false;
     for (const [id, r] of remotePlayers.entries()) {
-      if (nowMs - r.lastSeen > 18000) {
+      if (nowEpoch - r.lastSeen > REMOTE_STALE_MS) {
         remotePlayers.delete(id);
         pruned = true;
       }
@@ -502,6 +568,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
     try {
       const reqBody = {
         ...payload,
+        idleMs: Math.max(0, Date.now() - lastActivityAt),
         sinceDoodleSeq: serverDoodleSeq,
         sincePlazaSeq: serverPlazaSeq
       };
@@ -540,17 +607,16 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
           }
         }
       }
-      const liveP2P = room?.getPeers?.() || {};
+      const pruneNow = Date.now();
       let dropped = false;
       for (const [id, r] of remotePlayers.entries()) {
-        const isLiveP2P = r.peerId && liveP2P[r.peerId];
-        if (!isLiveP2P && !serverIds.has(id) && nowMs - r.lastSeen > 5000) {
+        if (!serverIds.has(id) && pruneNow - r.lastSeen > 5500) {
           remotePlayers.delete(id);
           dropped = true;
         }
       }
       if (dropped) emitUpdate();
-      else onStatusChange?.({ peerCount: remotePlayers.size + 1, mode: getStatusMode(), roomId });
+      else onStatusChange?.({ peerCount: isIdleAway ? remotePlayers.size : remotePlayers.size + 1, mode: getStatusMode(), roomId });
 
       if (Array.isArray(data.chat)) {
         for (const c of data.chat) deliverChat(c);
@@ -630,10 +696,36 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
   window.addEventListener('pagehide', sendBye);
   window.addEventListener('beforeunload', sendBye);
 
+  // Keep presence alive while tab is briefly hidden, but auto-disconnect once 30 minutes idle
+  setInterval(() => {
+    if (!document.hidden || !apiEnabled) return;
+    const idleMs = Date.now() - lastActivityAt;
+    if (idleMs >= IDLE_TIMEOUT_MS) {
+      if (!isIdleAway) {
+        isIdleAway = true;
+        try { bc?.postMessage({ type: 'bye', id: profile.id }); } catch {}
+        fetch('/api/presence', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: profile.id, bye: true })
+        }).catch(() => {});
+        emitUpdate();
+      }
+      return;
+    }
+    if (!apiInFlight && lastLocalPayload) {
+      fetch('/api/presence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...lastLocalPayload, idleMs })
+      }).catch(() => {});
+    }
+  }, 6000);
+
   return {
     roomId,
     remotePlayers,
-    getPeerCount: () => remotePlayers.size + 1,
+    getPeerCount: () => (isIdleAway ? remotePlayers.size : remotePlayers.size + 1),
     getStatusMode,
     getInitialWorldOps: () => ({ doodleOps: localDoodleOps.slice(), plazaOps: localPlazaOps.slice() }),
     emitWorldOp,
