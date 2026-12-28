@@ -1150,7 +1150,7 @@ export function getSignTexture(title, subtitle = '') {
 
 // High-Resolution Museum Rules & Chronicles Standing Board (1024x720, clean flat museum typography)
 export function getBoardTexture(kind = 'rules') {
-  return makeTex(`board_v5_${kind}`, 1024, (ctx, W, H) => {
+  return makeTex(`board_v7_${kind}`, 1024, (ctx, W, H) => {
     ctx.fillStyle = '#faf8f3';
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#1e232e';
@@ -1160,24 +1160,24 @@ export function getBoardTexture(kind = 'rules') {
     ctx.font = `800 50px ${KO_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(kind === 'rules' ? '컨트리볼 채널 규정' : '컨트리볼 채널 실록', W * 0.5, 65);
+    ctx.fillText(kind === 'rules' ? '컨트리볼 채널 통합 규정' : '컨트리볼 채널 실록', W * 0.5, 65);
 
     const lines = kind === 'rules'
       ? [
-          '1. 원 툴·직선 툴 금지 (손그림 원칙)',
-          '2. 입·팔·다리·동공 묘사 금지',
-          '3. 폴란드 역국기 (빨강 위 / 흰색 아래)',
-          '4. 영국 실크헷·단안경 등 정석 소품',
-          '5. 친목·분란·저격 금지 및 창작 존중',
-          '[E] 키를 눌러 전체 규정 보기'
+          '1. 폴란드는 우주에 갈 수 없다 · 역국기 원칙',
+          '2. 모양 툴·국기 복붙·안티에일리어싱 금지',
+          '3. 입·팔·다리·홍채·컨트리휴먼·자작국 금지',
+          '4. 지자체·미승인국 허용 · 당구공 1·6·7·8번',
+          '5. 친목·닉언·신상 공개·국내 정치 떡밥 금지',
+          '[E] 전체 규정 자세히 보기'
         ]
       : [
-          '• 채널 개설 및 초대 주딱 SGSG',
-          '• 2022–2025 신년 세계지도 합작',
-          '• 명예의 전당 · 1주1국 창작 릴레이',
-          '• SHOW ME THE BALL 토너먼트',
-          '• 지자체 합작 및 채널 위키 편찬',
-          '[E] 키를 눌러 전체 연표 보기'
+          '• 2019.10 초대 주딱 SGSG 채널 개설',
+          '• 2021 위키 규정 v1 · 첫 유저 설문조사',
+          '• 2022 3대 구스타프 · 11월 11일 광고 전통',
+          '• 2024 Eleftheria 통합 규정 · 쇼미더볼 흥행',
+          '• 2025–2026 사도세자 체제 · 구독자 2,400+',
+          '[E] 전체 실록 자세히 보기'
         ];
 
     ctx.textAlign = 'left';

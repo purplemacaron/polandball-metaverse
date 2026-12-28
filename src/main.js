@@ -4,7 +4,7 @@ import { buildWorld, PLAZA_Y } from './world.js';
 import { createCountryball, EXPR_LIST, COUNTRY_LIST, COUNTRY_NAMES } from './polandball.js';
 import { createVehicles } from './vehicles.js';
 import { createActivities } from './activities.js';
-import { loadLocalProfile, saveLocalProfile, createNetwork } from './network.js';
+import { loadLocalProfile, saveLocalProfile, loadSavedPlayerPos, savePlayerPos, createNetwork } from './network.js';
 import { createMinimap } from './minimap.js';
 import { createUI } from './ui.js';
 
@@ -135,7 +135,11 @@ async function boot() {
 
   const worldData = buildWorld(scene);
   const vehicles = createVehicles(scene);
-  const activities = createActivities(scene, worldData);
+  let network = null;
+  const activities = createActivities(scene, worldData, {
+    onBallSync: (ball) => network?.sendWorldPatch({ ball }),
+    onJukeboxSync: (playing) => network?.sendWorldPatch({ jukebox: { playing } })
+  });
 
   // Local player avatar
   const profile = loadLocalProfile();
@@ -172,6 +176,18 @@ async function boot() {
     bubbleText: '',
     bubbleTimer: 0
   };
+  // Restore last saved position (world persistence across reloads)
+  const savedPos = loadSavedPlayerPos();
+  if (savedPos) {
+    const [sx, sz] = worldData.resolveMove(savedPos.x, savedPos.z, 0.9, false);
+    if (!worldData.isInWater(sx, sz)) {
+      player.x = sx; player.z = sz;
+      player.y = worldData.getGroundY(sx, sz);
+      player.yaw = savedPos.yaw;
+    }
+    if (EXPR_LIST.includes(savedPos.expr)) player.expr = savedPos.expr;
+  }
+  playerBall.setExpr(player.expr);
   playerBall.root.position.set(player.x, player.y, player.z);
   playerBall.root.rotation.y = player.yaw;
 
@@ -223,7 +239,7 @@ async function boot() {
   const remoteBalls = new Map();
   let ui = null;
 
-  const network = createNetwork({
+  network = createNetwork({
     profile,
     onChatMessage: (msg) => {
       ui?.addChatMessage(msg.country, msg.nick, msg.text);
@@ -253,8 +269,43 @@ async function boot() {
     },
     onStatusChange: ({ peerCount, mode }) => {
       ui?.setPeerCount(peerCount, mode);
-    }
+    },
+    onStroke: (st) => {
+      if (st.target === 'plaza') {
+        worldData.applyPlazaStroke(st);
+        if (st.op === 'erase' && Math.random() < 0.35) {
+          const wx = (st.x1 ?? st.x0) / worldData.plazaPaintCanvas.width * 41.2 - 20.6;
+          const wz = (st.y1 ?? st.y0) / worldData.plazaPaintCanvas.height * 35.2 - 18.6;
+          activities.spawnParticle(wx, PLAZA_Y + 0.2, wz, 'water', 2, 0.9);
+        }
+      } else {
+        worldData.applyGalleryStroke(st);
+        ui?.refreshDoodlePad?.();
+      }
+    },
+    onWorldPatch: (p) => {
+      if (p.vehicles) vehicles.applyRemoteVehicles(p.vehicles, player.riding, false);
+      if (p.ball) activities.applyBallState(p.ball);
+      if (p.jukebox) {
+        activities.setJukeboxState(Boolean(p.jukebox.playing), true);
+        ui?.setJukeboxUI?.(Boolean(p.jukebox.playing));
+      }
+    },
+    onWorldEvent: (ev) => activities.playRemoteEvent(ev)
   });
+
+  function sendVehiclePatch(v, driverId = '') {
+    network.sendWorldPatch({ vehicles: { [v.id]: vehicles.serializeVehicle(v, driverId) } });
+  }
+
+  function releaseRidingVehicle(v) {
+    if (!v) return;
+    v.speed = 0;
+    v.hopY = 0; v.hopVy = 0;
+    if (v.auto) vehicles.snapBusToRing(v);
+    v.driverId = '';
+    sendVehiclePatch(v, '');
+  }
 
   // Camera state
   let camYaw = 0.08;
@@ -333,6 +384,7 @@ async function boot() {
     if (act.kind === 'exitVehicle') {
       const v = player.riding;
       player.riding = null;
+      releaseRidingVehicle(v);
       const sideX = Math.cos(v.yaw) * (v.colR + 1.45);
       const sideZ = -Math.sin(v.yaw) * (v.colR + 1.45);
       const [rx, rz] = worldData.resolveMove(v.x + sideX, v.z + sideZ, 0.88);
@@ -362,6 +414,7 @@ async function boot() {
       activities.startRace(player);
     } else if (act.kind === 'flowerClock') {
       activities.chimeFlowerClock(player);
+      network.sendWorldEvent('clock', player.x, player.y, player.z);
     } else if (act.kind === 'art') {
       ui.openArtViewer(act.artId);
     } else if (act.kind === 'lore') {
@@ -374,10 +427,15 @@ async function boot() {
       activities.spawnParticle(player.x, player.y + 1.7, player.z, 'sparkle', 7, 1.5);
     } else if (act.kind === 'trophy') {
       activities.celebrateTrophy(player);
+      network.sendWorldEvent('trophy', player.x, player.y, player.z);
     } else if (act.kind === 'stage') {
       activities.celebrateStage(player);
+      network.sendWorldEvent('stage', player.x, player.y, player.z);
     } else if (act.kind === 'garage') {
-      activities.tuneGarage(player, () => vehicles.resetParkedVehicles(player.riding));
+      activities.tuneGarage(player, () => {
+        const patch = vehicles.resetParkedVehicles(player.riding);
+        if (Object.keys(patch).length) network.sendWorldPatch({ vehicles: patch });
+      });
     } else if (act.kind === 'coffee') {
       activities.orderCafeTreat(player);
     } else if (act.kind === 'sit' || act.kind === 'seat') {
@@ -396,12 +454,24 @@ async function boot() {
       player.activity = playing ? 'music' : '';
     } else if (act.kind === 'fountain') {
       activities.tossFountainSparkle();
+      network.sendWorldEvent('fountain', 0, PLAZA_Y, -1.0);
     } else if (act.kind === 'board') {
+      const bv = act.vehicle;
+      const taken = Array.from(network.remotePlayers.values()).some((r) => r.ridingId === bv.id);
+      if (taken) {
+        activities.spawnParticle(bv.x, bv.y + 1.6, bv.z, 'note', 2, 1.0);
+        activities.playTone(220, 0.14, 'sawtooth', 0.05);
+        return;
+      }
       activities.standUp();
       activities.setPianoOpen(false);
-      player.riding = act.vehicle;
-      player.activity = act.vehicle.type;
-      activities.spawnParticle(act.vehicle.x, act.vehicle.y + 1.2, act.vehicle.z, 'dust', 3, 1.0);
+      player.riding = bv;
+      player.activity = bv.type;
+      bv.speed = 0;
+      bv.driverId = player.id;
+      if (bv.auto) bv.customParked = true;
+      sendVehiclePatch(bv, player.id);
+      activities.spawnParticle(bv.x, bv.y + 1.2, bv.z, 'dust', 3, 1.0);
     }
   }
 
@@ -411,7 +481,7 @@ async function boot() {
     activities.setPianoOpen(false);
     ui.closeNpcDialogue();
     ui.closeModals();
-    player.riding = null;
+    if (player.riding) { const pv = player.riding; player.riding = null; releaseRidingVehicle(pv); }
     player.x = rx; player.z = rz;
     player.inWater = worldData.isInWater(rx, rz);
     player.y = player.inWater ? 0.06 : worldData.getGroundY(rx, rz);
@@ -468,6 +538,7 @@ async function boot() {
   function handleSandbox(kind) {
     if (kind === 'fireworks') {
       activities.launchFireworks(player);
+      network.sendWorldEvent('fireworks', player.x, player.y, player.z);
       player.activity = 'party';
     } else if (kind === 'ball') {
       activities.summonSoccerBall(player);
@@ -495,11 +566,15 @@ async function boot() {
     } else if (kind === 'summonCar') {
       const v = vehicles.summonVehicle(player, worldData);
       if (v) {
+        sendVehiclePatch(v, '');
         activities.spawnParticle(v.x, v.y + 1.2, v.z, 'sparkle', 8, 1.5);
         activities.playTone(440, 0.16, 'triangle', 0.09);
       }
     }
   }
+
+  let paintPointerId = null;
+  let lastPaintPt = null;
 
   const minimap = createMinimap({
     canvas: document.getElementById('minimap'),
@@ -510,7 +585,6 @@ async function boot() {
 
   ui = createUI({
     profile,
-    roomId: network.roomId,
     worldData,
     onExprChange: (expr) => {
       player.expr = expr;
@@ -542,9 +616,29 @@ async function boot() {
     onPianoNote: (idx) => activities.playPianoNote(idx, player),
     onCancelRace: () => activities.cancelRace(),
     onSandboxAction: (kind) => handleSandbox(kind),
+    onGalleryStroke: (st) => network.sendStroke({ ...st, target: 'gallery' }),
+    onPlazaToolChange: () => { paintPointerId = null; lastPaintPt = null; },
+    onPlazaClear: () => {
+      const st = { target: 'plaza', op: 'clear' };
+      worldData.applyPlazaStroke(st);
+      network.sendStroke(st);
+      activities.spawnParticle(0, PLAZA_Y + 0.4, -1.0, 'water', 14, 1.4);
+      activities.playTone(330, 0.3, 'sine', 0.06);
+    },
     onSound: (freq, dur) => activities.playTone(freq, dur, 'triangle', 0.09)
   });
 
+  // Hydrate persisted lobby world (strokes, vehicles, ball, jukebox) for reloads / late joiners
+  {
+    const saved = network.getSavedWorld();
+    for (const st of saved.galleryStrokes) worldData.applyGalleryStroke(st);
+    for (const st of saved.plazaStrokes) worldData.applyPlazaStroke(st);
+    ui.refreshDoodlePad?.();
+    if (saved.world?.vehicles) vehicles.applyRemoteVehicles(saved.world.vehicles, null, true);
+    if (saved.world?.ball) activities.applyBallState(saved.world.ball);
+    if (saved.world?.jukebox?.playing) activities.setJukeboxState(true, true);
+  }
+  ui.setExprUI(player.expr);
   ui.setBgmMutedUI(activities.isBgmMuted());
   ui.setPeerCount(network.getPeerCount(), network.getStatusMode());
   ui.initPianoBar(activities.PIANO_NOTES);
@@ -576,7 +670,12 @@ async function boot() {
       ui.closeHub();
       ui.closeNpcDialogue();
       ui.closeModals();
+      ui.setPlazaMode('off');
       activities.setPianoOpen(false);
+      return;
+    }
+    if (e.code === 'KeyP' && !ui.isModalOpen()) {
+      ui.setPlazaMode(ui.getPlazaTool().mode === 'off' ? 'paint' : 'off');
       return;
     }
     if (e.code === 'KeyM') {
@@ -635,7 +734,54 @@ async function boot() {
   let lastPinchDist = 0;
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  let lastWaterFx = 0;
+
+  function paintAtPointer(e, first) {
+    const tool = ui.getPlazaTool();
+    if (tool.mode === 'off') return;
+    const rect = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const hit = raycaster.intersectObject(worldData.plazaPaintMesh, false)[0];
+    if (!hit) { lastPaintPt = null; return; }
+    const { x: wx, z: wz } = hit.point;
+    if (!worldData.isOnPlaza(wx, wz)) { lastPaintPt = null; return; }
+    const [cx, cy] = worldData.worldToPlazaCanvas(wx, wz);
+    const prev = first ? null : lastPaintPt;
+    if (prev && Math.hypot(cx - prev[0], cy - prev[1]) < 5) return;
+    const water = tool.mode === 'water';
+    const st = {
+      target: 'plaza',
+      op: water ? 'erase' : 'draw',
+      x0: +(prev ? prev[0] : cx).toFixed(1),
+      y0: +(prev ? prev[1] : cy).toFixed(1),
+      x1: +cx.toFixed(1),
+      y1: +cy.toFixed(1),
+      color: tool.color,
+      size: water ? Math.round(tool.size * 1.7) : tool.size
+    };
+    worldData.applyPlazaStroke(st);
+    network.sendStroke(st);
+    lastPaintPt = [cx, cy];
+    if (water && time - lastWaterFx > 0.07) {
+      lastWaterFx = time;
+      activities.spawnParticle(wx, PLAZA_Y + 0.25, wz, 'water', 3, 1.0);
+      if (Math.random() < 0.12) activities.playTone(520 + Math.random() * 260, 0.07, 'sine', 0.035);
+    } else if (!water && Math.random() < 0.06) {
+      activities.playTone(300 + Math.random() * 120, 0.05, 'triangle', 0.025);
+    }
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
+    if (ui.getPlazaTool().mode !== 'off' && e.button === 0 && paintPointerId === null) {
+      paintPointerId = e.pointerId;
+      lastPaintPt = null;
+      try { canvas.setPointerCapture(e.pointerId); } catch {}
+      paintAtPointer(e, true);
+      return;
+    }
     // Allow left, middle, right mouse buttons AND touch/pen anywhere on canvas
     camPointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
     try { canvas.setPointerCapture(e.pointerId); } catch {}
@@ -645,6 +791,7 @@ async function boot() {
     }
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId === paintPointerId) { paintAtPointer(e, false); return; }
     const prev = camPointers.get(e.pointerId);
     if (!prev) return;
     if (camPointers.size === 1) {
@@ -667,6 +814,7 @@ async function boot() {
     }
   });
   const endCamPtr = (e) => {
+    if (e.pointerId === paintPointerId) { paintPointerId = null; lastPaintPt = null; return; }
     camPointers.delete(e.pointerId);
     if (camPointers.size < 2) lastPinchDist = 0;
   };
@@ -727,6 +875,11 @@ async function boot() {
   let prevMs = performance.now();
   let time = 0;
   let lastNetMs = 0;
+  let lastVehMs = 0;
+  let lastPosSaveMs = 0;
+  window.addEventListener('pagehide', () => {
+    if (!player.riding) savePlayerPos(player.x, player.z, player.yaw, player.expr);
+  });
   const overlayPlayers = [];
 
   // Automated verification hooks
@@ -757,6 +910,7 @@ async function boot() {
       peerCount: network.getPeerCount(),
       netMode: network.getStatusMode(),
       roomId: network.roomId,
+      vehicles: vehicles.list.map((v) => ({ id: v.id, x: +v.x.toFixed(2), z: +v.z.toFixed(2), driverId: v.driverId })),
       race: activities.getRaceState()
     }),
     setCountry: (code) => {
@@ -768,7 +922,10 @@ async function boot() {
       const v = vehicles.list.find((c) => c.id === id);
       if (!v) return false;
       player.riding = v;
+      v.speed = 0; v.driverId = player.id;
+      if (v.auto) v.customParked = true;
       player.x = v.x; player.y = v.y + v.seatY; player.z = v.z; player.yaw = v.yaw;
+      sendVehiclePatch(v, player.id);
       return true;
     },
     openHub: (tab) => ui.openHub(tab),
@@ -798,6 +955,25 @@ async function boot() {
       return msg;
     },
     getRemoteCount: () => network.remotePlayers.size,
+    paintPlaza: (wx, wz, color = '#d52b1e', size = 30, water = false) => {
+      const [cx, cy] = worldData.worldToPlazaCanvas(wx, wz);
+      const st = { target: 'plaza', op: water ? 'erase' : 'draw', x0: cx, y0: cy, x1: cx + 40, y1: cy, color, size };
+      worldData.applyPlazaStroke(st);
+      network.sendStroke(st);
+      return [cx, cy];
+    },
+    plazaPixelAlpha: (wx, wz) => {
+      const [cx, cy] = worldData.worldToPlazaCanvas(wx, wz);
+      return worldData.plazaPaintCanvas.getContext('2d').getImageData(Math.round(cx), Math.round(cy), 1, 1).data[3];
+    },
+    galleryPixel: (x, y) => Array.from(worldData.doodleCanvas.getContext('2d').getImageData(x, y, 1, 1).data),
+    sendGalleryStroke: (x0, y0, x1, y1, color = '#d52b1e', size = 12) => {
+      const st = { target: 'gallery', op: 'draw', x0, y0, x1, y1, color, size };
+      worldData.applyGalleryStroke(st);
+      network.sendStroke(st);
+    },
+    getSavedWorld: () => network.getSavedWorld(),
+    setPlazaMode: (m) => ui.setPlazaMode(m),
     closeModals: () => { ui.closeNpcDialogue(); ui.closeModals(); },
     getNPCs: () => npcs.map((n) => ({ country: n.country, name: n.name, x: n.x, z: n.z, wp: wps[n.curWp]?.id, stuckTime: n.stuckTime })),
     auditGraph: () => {
@@ -1122,6 +1298,14 @@ async function boot() {
       if (r.bubbleTimer > 0) r.bubbleTimer = Math.max(0, r.bubbleTimer - dt);
     }
 
+    if (player.riding && nowMs - lastVehMs >= 130) {
+      lastVehMs = nowMs;
+      sendVehiclePatch(player.riding, player.id);
+    }
+    if (nowMs - lastPosSaveMs >= 2000) {
+      lastPosSaveMs = nowMs;
+      if (!player.riding) savePlayerPos(player.x, player.z, player.yaw, player.expr);
+    }
     if (nowMs - lastNetMs >= 85) {
       lastNetMs = nowMs;
       network.sync({
@@ -1131,7 +1315,7 @@ async function boot() {
       }, nowMs);
     }
 
-    vehicles.update(dt, player.riding, player);
+    vehicles.update(dt, player.riding, network.remotePlayers, worldData);
     activities.update(dt, player);
     const actState = activities.getState();
     const raceState = activities.getRaceState();

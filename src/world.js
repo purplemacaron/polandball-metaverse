@@ -384,32 +384,51 @@ export function buildWorld(scene) {
     clouds.push({ mesh: cl, speed: 0.5 + (i % 3) * 0.2 });
   }
 
-  // --- Shared Doodle Easel Canvas ---
+  // --- Shared Museum Collaborative Gallery Canvas (768x540, synced live across the Global Lobby!) ---
   const doodleCanvas = document.createElement('canvas');
-  doodleCanvas.width = 512;
-  doodleCanvas.height = 384;
+  doodleCanvas.width = 768;
+  doodleCanvas.height = 540;
   const dCtx = doodleCanvas.getContext('2d');
   const drawDefaultDoodle = () => {
     dCtx.fillStyle = '#faf7f0';
-    dCtx.fillRect(0, 0, 512, 384);
+    dCtx.fillRect(0, 0, 768, 540);
+    // Subtle clean starter Polandball doodle (zero baked UI text)
     dCtx.save();
-    dCtx.translate(256, 192);
-    dCtx.beginPath(); dCtx.arc(0, 0, 92, 0, Math.PI * 2); dCtx.fillStyle = '#ffffff'; dCtx.fill();
-    dCtx.beginPath(); dCtx.arc(0, 0, 92, Math.PI, 0, false); dCtx.closePath(); dCtx.fillStyle = '#d52b1e'; dCtx.fill();
+    dCtx.translate(384, 270);
+    dCtx.beginPath(); dCtx.arc(0, 0, 118, 0, Math.PI * 2); dCtx.fillStyle = '#ffffff'; dCtx.fill();
+    dCtx.beginPath(); dCtx.arc(0, 0, 118, Math.PI, 0, false); dCtx.closePath(); dCtx.fillStyle = '#d52b1e'; dCtx.fill();
     dCtx.fillStyle = '#ffffff';
-    for (const ex of [-28, 28]) {
-      dCtx.beginPath(); dCtx.ellipse(ex, -8, 16, 20, 0, 0, Math.PI * 2); dCtx.fill();
-      dCtx.lineWidth = 4; dCtx.strokeStyle = '#18181b'; dCtx.stroke();
+    for (const ex of [-34, 34]) {
+      dCtx.beginPath(); dCtx.ellipse(ex, -10, 20, 25, 0, 0, Math.PI * 2); dCtx.fill();
+      dCtx.lineWidth = 5; dCtx.strokeStyle = '#18181b'; dCtx.stroke();
     }
     dCtx.restore();
-    dCtx.fillStyle = '#242934';
-    dCtx.font = 'bold 26px "Noto Sans KR", "Noto Sans CJK KR", sans-serif';
-    dCtx.textAlign = 'center';
-    dCtx.fillText('자유 손그림 보드 (E)', 256, 344);
   };
   drawDefaultDoodle();
   const doodleTex = new THREE.CanvasTexture(doodleCanvas);
   doodleTex.colorSpace = THREE.SRGBColorSpace;
+  doodleTex.anisotropy = 8;
+
+  function applyGalleryStroke(st) {
+    if (!st) return;
+    if (st.op === 'clear') {
+      dCtx.fillStyle = '#faf7f0';
+      dCtx.fillRect(0, 0, doodleCanvas.width, doodleCanvas.height);
+      doodleTex.needsUpdate = true;
+      return;
+    }
+    dCtx.save();
+    dCtx.strokeStyle = st.op === 'erase' ? '#faf7f0' : (st.color || '#18181b');
+    dCtx.lineWidth = Math.max(2, Math.min(64, Number(st.size) || 10));
+    dCtx.lineCap = 'round';
+    dCtx.lineJoin = 'round';
+    dCtx.beginPath();
+    dCtx.moveTo(st.x0, st.y0);
+    dCtx.lineTo(st.x1, st.y1);
+    dCtx.stroke();
+    dCtx.restore();
+    doodleTex.needsUpdate = true;
+  }
 
   // --- Base Sunlit Painterly Alpine Meadow ---
   const grassGeo = new THREE.CircleGeometry(210, 72);
@@ -473,6 +492,88 @@ export function buildWorld(scene) {
   plazaMesh.position.set(0, PLAZA_Y - 0.08, -1.0);
   plazaMesh.receiveShadow = true;
   scene.add(plazaMesh);
+
+  // Interactive Plaza Floor Paint & Water-Wash Layer (1024x896 transparent overlay right over the cobblestones!)
+  const PLAZA_PAINT_W = 41.2;
+  const PLAZA_PAINT_D = 35.2;
+  const PLAZA_PAINT_CZ = -1.0;
+  const plazaPaintCanvas = document.createElement('canvas');
+  plazaPaintCanvas.width = 1024;
+  plazaPaintCanvas.height = 896;
+  const pCtx = plazaPaintCanvas.getContext('2d');
+  pCtx.clearRect(0, 0, plazaPaintCanvas.width, plazaPaintCanvas.height);
+  const plazaPaintTex = new THREE.CanvasTexture(plazaPaintCanvas);
+  plazaPaintTex.colorSpace = THREE.SRGBColorSpace;
+  plazaPaintTex.anisotropy = 8;
+  const plazaPaintMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(PLAZA_PAINT_W, PLAZA_PAINT_D),
+    new THREE.MeshBasicMaterial({
+      map: plazaPaintTex,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    })
+  );
+  plazaPaintMesh.rotation.x = -Math.PI * 0.5;
+  plazaPaintMesh.position.set(0, PLAZA_Y + 0.024, PLAZA_PAINT_CZ);
+  scene.add(plazaPaintMesh);
+
+  function isOnPlaza(wx, wz) {
+    return (
+      wx >= -PLAZA_PAINT_W * 0.5 &&
+      wx <= PLAZA_PAINT_W * 0.5 &&
+      wz >= PLAZA_PAINT_CZ - PLAZA_PAINT_D * 0.5 &&
+      wz <= PLAZA_PAINT_CZ + PLAZA_PAINT_D * 0.5
+    );
+  }
+
+  function worldToPlazaCanvas(wx, wz) {
+    const u = (wx + PLAZA_PAINT_W * 0.5) / PLAZA_PAINT_W;
+    const v = (wz - (PLAZA_PAINT_CZ - PLAZA_PAINT_D * 0.5)) / PLAZA_PAINT_D;
+    return [
+      Math.max(0, Math.min(plazaPaintCanvas.width, u * plazaPaintCanvas.width)),
+      Math.max(0, Math.min(plazaPaintCanvas.height, v * plazaPaintCanvas.height))
+    ];
+  }
+
+  function applyPlazaStroke(st) {
+    if (!st) return;
+    if (st.op === 'clear') {
+      pCtx.clearRect(0, 0, plazaPaintCanvas.width, plazaPaintCanvas.height);
+      plazaPaintTex.needsUpdate = true;
+      return;
+    }
+    pCtx.save();
+    if (st.op === 'erase') {
+      pCtx.globalCompositeOperation = 'destination-out';
+      pCtx.strokeStyle = 'rgba(0,0,0,1)';
+      pCtx.fillStyle = 'rgba(0,0,0,1)';
+    } else {
+      pCtx.globalCompositeOperation = 'source-over';
+      pCtx.globalAlpha = 0.88;
+      pCtx.strokeStyle = st.color || '#d52b1e';
+      pCtx.fillStyle = st.color || '#d52b1e';
+    }
+    const sz = Math.max(4, Math.min(120, Number(st.size) || 20));
+    pCtx.lineWidth = sz;
+    pCtx.lineCap = 'round';
+    pCtx.lineJoin = 'round';
+    const dist = Math.hypot((st.x1 ?? st.x0) - st.x0, (st.y1 ?? st.y0) - st.y0);
+    if (dist < 1.5) {
+      pCtx.beginPath();
+      pCtx.arc(st.x0, st.y0, sz * 0.5, 0, Math.PI * 2);
+      pCtx.fill();
+    } else {
+      pCtx.beginPath();
+      pCtx.moveTo(st.x0, st.y0);
+      pCtx.lineTo(st.x1, st.y1);
+      pCtx.stroke();
+    }
+    pCtx.restore();
+    plazaPaintTex.needsUpdate = true;
+  }
 
   const curbMat = new THREE.MeshStandardMaterial({
     map: getStoneTex('ashlar', 14, 1),
@@ -1299,6 +1400,40 @@ export function buildWorld(scene) {
     z: museumCfg.cz + 3.8,
     r: 3.2
   });
+  // Giant Shared Collaborative Gallery Canvas on Museum East Wall (synced live across the Global Lobby!)
+  const galGrp = new THREE.Group();
+  galGrp.position.set(13.28, 3.05, 0.2);
+  galGrp.rotation.y = -Math.PI * 0.5;
+  const galFrame = new THREE.Mesh(new THREE.BoxGeometry(6.16, 4.44, 0.22), frameMat);
+  galFrame.castShadow = true;
+  galGrp.add(galFrame);
+  const galGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(5.96, 4.24, 0.24), goldMat);
+  galGrp.add(galGoldTrim);
+  const galArtMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.76, 4.05), new THREE.MeshBasicMaterial({ map: doodleTex }));
+  galArtMesh.position.z = 0.13;
+  galGrp.add(galArtMesh);
+  const galShelf = new THREE.Mesh(
+    new THREE.BoxGeometry(5.6, 0.18, 0.55),
+    new THREE.MeshStandardMaterial({ map: getWoodTex('oak', 2, 1), roughness: 0.55 })
+  );
+  galShelf.position.set(0, -2.35, 0.28);
+  galGrp.add(galShelf);
+  for (const [cx, col] of [[-1.6, 0xd52b1e], [-0.8, 0x2563eb], [0.0, 0xfacc15], [0.8, 0x16a34a], [1.6, 0x18181b]]) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.28, 12), new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 }));
+    pot.position.set(cx, -2.14, 0.30);
+    galGrp.add(pot);
+  }
+  museumGrp.add(galGrp);
+  interactions.push({
+    id: 'museum_canvas',
+    kind: 'doodle',
+    label: '미술관 공유 그림판 (E)',
+    icon: 'doodle',
+    x: museumCfg.cx + 10.6,
+    z: museumCfg.cz + 0.2,
+    r: 4.4
+  });
+
   for (const px of [-12.2, 12.2]) {
     const pp = buildPottedPlant();
     pp.position.set(px, 0.14, 6.0);
@@ -2009,6 +2144,13 @@ export function buildWorld(scene) {
     doodleCanvas,
     doodleTex,
     drawDefaultDoodle,
+    applyGalleryStroke,
+    plazaPaintMesh,
+    plazaPaintCanvas,
+    plazaPaintTex,
+    isOnPlaza,
+    worldToPlazaCanvas,
+    applyPlazaStroke,
     getGroundY,
     bridgeHeight,
     clampCameraPos,

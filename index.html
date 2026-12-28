@@ -1,12 +1,11 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>제네바 메타버스 · Geneva World</title>
+  <title>제네바 컨트리볼 광장</title>
   <link rel="icon" type="image/webp" href="/favicon.webp" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
-  <link rel="apple-touch-icon" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/favicon.webp" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;800&display=swap" rel="stylesheet" />
@@ -18,22 +17,26 @@
   <div id="name-layer"></div>
   <div id="bubble-layer"></div>
 
-  <!-- Top-Left: Active Time-Attack Race HUD (hidden when idle) -->
+  <!-- Top-Left: Active Checkpoint Race Timer Pill (Icon-First, Borderless) -->
   <div id="race-hud" class="hidden game-glass safe-tl">
-    <span id="race-status">체크포인트 0/7</span>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>
+    </svg>
+    <span id="race-status">0/7</span>
     <strong id="race-timer">0.0s</strong>
-    <button id="btn-race-cancel" type="button" class="modal-icon-btn" aria-label="레이스 중단">×</button>
+    <button id="btn-race-cancel" type="button" class="modal-icon-btn" aria-label="종료">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
   </div>
 
-  <!-- Top-Right: Clean Circular Minimap + Compass + BGM Toggle -->
-  <div class="minimap-wrap game-glass safe-tr">
-    <canvas id="minimap" width="420" height="420"></canvas>
-    <svg id="compass-needle" width="12" height="16" viewBox="0 0 14 18" aria-hidden="true">
-      <polygon points="7,0 11,9 7,7.5 3,9" fill="#d52b1e"/>
-      <polygon points="7,18 11,9 7,10.5 3,9" fill="#f8fafc"/>
+  <!-- Top-Right: Circular Text-Free Minimap + BGM Toggle Icon -->
+  <div class="minimap-wrap safe-tr game-glass">
+    <canvas id="minimap" width="280" height="280"></canvas>
+    <svg id="compass-needle" width="12" height="12" viewBox="0 0 12 12">
+      <polygon points="6,1 9,9 6,7 3,9" fill="#d52b1e"/>
     </svg>
-    <button id="btn-bgm" type="button" aria-label="배경음악 켜기/끄기 (M)" title="배경음악 (M)" class="game-glass game-btn">
-      <svg id="icon-bgm" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <button id="btn-bgm" type="button" aria-label="배경음악" title="배경음악 (M)" class="game-glass game-btn">
+      <svg id="icon-bgm" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
         <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
         <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
@@ -41,23 +44,61 @@
     </button>
   </div>
 
-  <!-- Bottom-Center: Interactive Grand Piano Octave Strip (hidden unless playing piano) -->
+  <!-- Bottom-Center: Interactive Piano Octave Bar -->
   <div id="piano-bar" class="hidden game-glass safe-b"></div>
 
-  <!-- Bottom-Center: Minimalist NPC Dialogue Bar (Pure Country Names, ZERO ~공/~볼!) -->
+  <!-- Bottom-Center: Floating Borderless Plaza Paint & Water Wash Toolbar (Icon-First!) -->
+  <div id="plaza-paint-bar" class="hidden game-glass safe-b" role="toolbar" aria-label="광장 페인트 도구">
+    <button id="btn-plaza-paint" type="button" class="tool-icon-btn active" title="광장 페인트">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/>
+        <path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/>
+      </svg>
+    </button>
+    <button id="btn-plaza-water" type="button" class="tool-icon-btn" title="물로 지우기">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+      </svg>
+    </button>
+    <span class="bar-sep"></span>
+    <div id="plaza-colors" class="plaza-colors"></div>
+    <span class="bar-sep"></span>
+    <div id="plaza-sizes" class="plaza-sizes">
+      <button type="button" data-size="16" class="size-dot-btn" title="작게"><span style="width:6px;height:6px"></span></button>
+      <button type="button" data-size="30" class="size-dot-btn active" title="보통"><span style="width:10px;height:10px"></span></button>
+      <button type="button" data-size="52" class="size-dot-btn" title="크게"><span style="width:15px;height:15px"></span></button>
+    </div>
+    <span class="bar-sep"></span>
+    <button id="btn-plaza-wash-all" type="button" class="tool-icon-btn" title="광장 전체 물청소">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+        <path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+        <path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+      </svg>
+    </button>
+    <button id="btn-plaza-close" type="button" class="tool-icon-btn" title="닫기">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  <!-- Bottom-Center: Minimalist Borderless NPC Dialogue Bar -->
   <div id="npc-dialogue" class="hidden game-glass safe-b" role="dialog" aria-label="대화">
     <div class="npc-dlg-head">
       <span id="npc-dlg-flag"></span>
       <strong id="npc-dlg-name">스위스</strong>
-      <button id="npc-dlg-close" type="button" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+      <button id="npc-dlg-close" type="button" class="modal-icon-btn" aria-label="닫기">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
     <p id="npc-dlg-text"></p>
     <div class="npc-dlg-foot">
-      <button id="npc-dlg-next" type="button" class="modal-chip-btn npc-next-btn">다음 대화 (E)</button>
+      <button id="npc-dlg-next" type="button" class="modal-chip-btn npc-next-btn" aria-label="다음 대화">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+      </button>
     </div>
   </div>
 
-  <!-- Bottom-Right: Single Unified Minimal Hub (pointer-events:none on wrapper so right-side camera drag NEVER blocks!) -->
+  <!-- Bottom-Right: Single Unified Borderless Icon Hub -->
   <div class="hub-root safe-br">
     <div id="hub-drawer" class="closed game-glass">
       <div class="hub-tabs">
@@ -78,15 +119,39 @@
         </button>
       </div>
 
-      <!-- Tab 1: Pure Eye-Only Expressions (4x2) + Compact Sandbox Freedom Actions -->
+      <!-- Tab 1: Pure Eye-Only Expressions (4x2) + Borderless SVG Sandbox Icons -->
       <div id="pane-emote">
         <div id="emote-grid"></div>
         <div id="sandbox-strip" class="sandbox-strip">
-          <button type="button" data-sandbox="fireworks" class="sandbox-btn game-btn" title="폭죽 터뜨리기">🎉</button>
-          <button type="button" data-sandbox="ball" class="sandbox-btn game-btn" title="축구공 소환">⚽</button>
-          <button type="button" data-sandbox="dance" class="sandbox-btn game-btn" title="빙글빙글 댄스">💃</button>
-          <button type="button" data-sandbox="sitHere" class="sandbox-btn game-btn" title="아무 데나 앉기">🪑</button>
-          <button type="button" data-sandbox="summonCar" class="sandbox-btn game-btn" title="스포츠카 호출">🚗</button>
+          <button type="button" data-sandbox="fireworks" class="sandbox-btn game-btn" title="폭죽">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/>
+              <path d="M19 3v4M17 5h4M5 17v4M3 19h4"/>
+            </svg>
+          </button>
+          <button type="button" data-sandbox="ball" class="sandbox-btn game-btn" title="축구공 소환">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/>
+              <polygon points="12 7.5 15.8 10.2 14.3 14.7 9.7 14.7 8.2 10.2"/>
+            </svg>
+          </button>
+          <button type="button" data-sandbox="dance" class="sandbox-btn game-btn" title="댄스">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+            </svg>
+          </button>
+          <button type="button" data-sandbox="sitHere" class="sandbox-btn game-btn" title="앉기">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 10V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5"/><path d="M4 13h16v4H4z"/><path d="M6 17v4M18 17v4"/>
+            </svg>
+          </button>
+          <button type="button" data-sandbox="summonCar" class="sandbox-btn game-btn" title="차량 호출">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 17h2l.6-2.4A2 2 0 0 0 19.7 12H4.3a2 2 0 0 0-1.9 2.6L3 17h2"/>
+              <path d="M5 12l1.8-4.5A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.5L19 12"/>
+              <circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/>
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -94,7 +159,7 @@
       <div id="pane-chat" class="hidden">
         <div id="chat-log"></div>
         <div class="chat-input-wrap">
-          <input id="chat-input" type="text" maxlength="80" autocomplete="off" placeholder="메시지 입력..." />
+          <input id="chat-input" type="text" maxlength="80" autocomplete="off" placeholder="채팅..." />
           <button id="btn-chat-send" type="button" aria-label="보내기">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
               <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
@@ -103,34 +168,29 @@
         </div>
       </div>
 
-      <!-- Tab 3: Minimal Settings ONLY (Nickname, Room, View, Map Zoom, Share — Costumes/Countries changed ONLY in Saint-Pierre Atelier!) -->
+      <!-- Tab 3: Minimal Settings ONLY — Single Global Lobby (NO rooms, NO costumes/countries!) -->
       <div id="pane-profile" class="hidden">
         <div class="profile-nick-wrap">
           <span id="profile-flag-preview"></span>
           <input id="nick-input" type="text" maxlength="18" autocomplete="off" placeholder="닉네임" />
-          <button id="btn-nick-save" type="button" aria-label="닉네임 저장">
+          <button id="btn-nick-save" type="button" aria-label="저장">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="20 6 9 17 4 12"/>
             </svg>
           </button>
         </div>
-        <div class="profile-room-wrap">
-          <span class="room-tag">방</span>
-          <input id="room-input" type="text" maxlength="24" autocomplete="off" placeholder="방 이름 (영문/숫자)" />
-          <button id="btn-room-join" type="button" class="room-go-btn">이동</button>
-        </div>
         <div class="world-btn-row">
-          <button id="btn-cam-view" type="button" aria-label="전체 시점" title="시점 전환 (V)" class="world-icon-btn game-btn">
+          <button id="btn-cam-view" type="button" aria-label="시점 전환" title="시점 전환 (V)" class="world-icon-btn game-btn">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/>
             </svg>
           </button>
-          <button id="btn-map-zoom" type="button" aria-label="미니맵 확대" title="미니맵 확대/축소" class="world-icon-btn game-btn">
+          <button id="btn-map-zoom" type="button" aria-label="미니맵 확대" title="미니맵 확대" class="world-icon-btn game-btn">
             <svg id="icon-map-zoom" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6M8 11h6"/>
             </svg>
           </button>
-          <button id="btn-share-room" type="button" aria-label="방 링크 복사" title="초대 링크 복사" class="world-icon-btn game-btn">
+          <button id="btn-share-room" type="button" aria-label="링크 복사" title="로비 링크 복사" class="world-icon-btn game-btn">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
               <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
@@ -138,8 +198,19 @@
           </button>
         </div>
         <div class="profile-meta-row">
-          <span id="peer-count-label">접속 중 1명</span>
-          <span class="profile-hint">외형·소품은 생피에르 아틀리에에서 변경</span>
+          <span class="peer-pill">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <span id="peer-count-label">1</span>
+          </span>
+          <span id="sync-badge" class="sync-pill" title="로비 월드 동기화">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 16.2A4.5 4.5 0 0 0 17.5 8h-1.8A7 7 0 1 0 4 14.9"/><path d="m9 15 2 2 4-4"/>
+            </svg>
+            <span id="sync-status-label">로비</span>
+          </span>
         </div>
       </div>
     </div>
@@ -147,6 +218,13 @@
     <button id="btn-action" type="button" aria-label="상호작용 (E)" class="hidden game-glass game-btn"></button>
 
     <div class="thumb-row">
+      <button id="btn-paint-tool" type="button" aria-label="광장 페인트" title="광장 페인트 / 물청소 (P)" class="game-glass game-btn">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/>
+          <path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/>
+        </svg>
+        <span id="paint-dot-indicator" class="paint-dot hidden"></span>
+      </button>
       <button id="btn-touch-jump" type="button" aria-label="점프" class="game-glass game-btn">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>
@@ -164,7 +242,6 @@
   <!-- Bottom-Left Mobile Touch-Only Analog Virtual Joystick -->
   <div id="touch-controls" class="safe-bl">
     <div id="joy-pad" class="game-glass">
-      <div id="joy-ring"></div>
       <div id="joy-knob"></div>
     </div>
   </div>
@@ -179,11 +256,19 @@
           <button type="button" data-art="2025" class="modal-tab active">2025</button>
         </div>
         <div class="art-zoom-controls">
-          <button type="button" id="art-zoom-out" class="modal-icon-btn" aria-label="축소">−</button>
+          <button type="button" id="art-zoom-out" class="modal-icon-btn" aria-label="축소">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/></svg>
+          </button>
           <span id="art-zoom-pct" class="art-zoom-pct">100%</span>
-          <button type="button" id="art-zoom-in" class="modal-icon-btn" aria-label="확대">+</button>
-          <button type="button" id="art-zoom-reset" class="modal-chip-btn" aria-label="화면 맞춤">맞춤</button>
-          <button type="button" id="art-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+          <button type="button" id="art-zoom-in" class="modal-icon-btn" aria-label="확대">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg>
+          </button>
+          <button type="button" id="art-zoom-reset" class="modal-icon-btn" aria-label="화면 맞춤" title="화면 맞춤">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </button>
+          <button type="button" id="art-close" class="modal-icon-btn" aria-label="닫기">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
       </div>
       <div class="art-stage" id="art-stage">
@@ -196,7 +281,7 @@
     </div>
   </div>
 
-  <!-- Modal 2: Geneva Archives Rules & Chronicles -->
+  <!-- Modal 2: Geneva Archives Exact Rules & Chronicles -->
   <div id="lore-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="규정 및 실록">
     <div class="modal-card lore-card game-glass">
       <div class="modal-head">
@@ -204,40 +289,65 @@
           <button type="button" id="lore-tab-rules" class="modal-tab active">채널 규정</button>
           <button type="button" id="lore-tab-chronicles" class="modal-tab">채널 실록</button>
         </div>
-        <button type="button" id="lore-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+        <button type="button" id="lore-close" class="modal-icon-btn" aria-label="닫기">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div id="lore-body" class="lore-body"></div>
     </div>
   </div>
 
-  <!-- Modal 3: Live 3D Studio Doodle Pad -->
-  <div id="doodle-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="손그림 낙서 보드">
+  <!-- Modal 3: Museum Shared Collaborative Canvas (768x540, Live Lobby Sync!) -->
+  <div id="doodle-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="미술관 공유 그림판">
     <div class="modal-card doodle-card game-glass">
       <div class="modal-head">
-        <span class="modal-title">손그림 낙서 보드</span>
-        <button type="button" id="doodle-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+        <span class="modal-title-icon">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.8"/><path d="m21 15-5-5L5 21"/>
+          </svg>
+          <span>미술관 공유 캔버스</span>
+        </span>
+        <div class="doodle-head-actions">
+          <button type="button" id="doodle-brush" class="modal-icon-btn active" title="브러시" aria-label="브러시">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
+          <button type="button" id="doodle-eraser" class="modal-icon-btn" title="지우개" aria-label="지우개">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+          </button>
+          <button type="button" id="doodle-download" class="modal-icon-btn" title="PNG 저장" aria-label="PNG 저장">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </button>
+          <button type="button" id="doodle-clear" class="modal-icon-btn" title="전체 지우기" aria-label="전체 지우기">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          </button>
+          <button type="button" id="doodle-close" class="modal-icon-btn" aria-label="닫기">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
       </div>
       <div class="doodle-toolbar">
         <div id="doodle-colors" class="doodle-colors"></div>
-        <input id="doodle-size" type="range" min="3" max="26" value="8" aria-label="브러시 크기" />
-        <button type="button" id="doodle-clear" class="modal-chip-btn">초기화</button>
+        <input id="doodle-size" type="range" min="3" max="34" value="10" aria-label="브러시 크기" />
       </div>
       <div class="doodle-canvas-wrap">
-        <canvas id="doodle-pad" width="512" height="384"></canvas>
+        <canvas id="doodle-pad" width="768" height="540"></canvas>
       </div>
     </div>
   </div>
 
-  <!-- Modal 4: Saint-Pierre Atelier Country & Costume Fitting Room (ONLY accessible inside the Atelier building!) -->
+  <!-- Modal 4: Saint-Pierre Atelier Country & Costume Fitting Room -->
   <div id="atelier-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="생피에르 아틀리에 피팅룸">
     <div class="modal-card atelier-card game-glass">
       <div class="modal-head">
-        <span class="modal-title">생피에르 아틀리에 · 국가 및 소품 변경</span>
-        <button type="button" id="atelier-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+        <span class="modal-title-icon">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16M7 17V9a5 5 0 0 1 10 0v8"/></svg>
+          <span>생피에르 아틀리에</span>
+        </span>
+        <button type="button" id="atelier-close" class="modal-icon-btn" aria-label="닫기">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <div class="atelier-section-label">국가 선택 (16개국)</div>
       <div id="atelier-country-grid" class="atelier-country-grid"></div>
-      <div class="atelier-section-label">소품 착용</div>
       <div id="atelier-prop-grid" class="atelier-prop-grid"></div>
     </div>
   </div>
@@ -246,15 +356,20 @@
   <div id="quiz-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="세계 국기 퀴즈">
     <div class="modal-card mini-card game-glass">
       <div class="modal-head">
-        <span class="modal-title">세계 국기 퀴즈</span>
+        <span class="modal-title-icon">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M2 12h20M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          <span>국기 퀴즈</span>
+        </span>
         <div class="mini-stats">
           <span id="quiz-progress">1 / 10</span>
-          <span id="quiz-score">점수 0</span>
-          <button type="button" id="quiz-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+          <span id="quiz-score">0</span>
+          <button type="button" id="quiz-close" class="modal-icon-btn" aria-label="닫기">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
       </div>
       <div id="quiz-flag-box" class="quiz-flag-box"></div>
-      <div id="quiz-feedback" class="quiz-feedback">이 국기의 국가 이름을 선택하세요</div>
+      <div id="quiz-feedback" class="quiz-feedback"></div>
       <div id="quiz-options" class="quiz-options"></div>
     </div>
   </div>
@@ -263,12 +378,19 @@
   <div id="memory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="국기 카드 짝맞추기">
     <div class="modal-card mini-card game-glass">
       <div class="modal-head">
-        <span class="modal-title">국기 카드 짝맞추기</span>
+        <span class="modal-title-icon">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="16" rx="2"/><path d="M7 2h12a2 2 0 0 1 2 2v14"/></svg>
+          <span>짝맞추기</span>
+        </span>
         <div class="mini-stats">
-          <span id="mem-moves">시도 0</span>
-          <span id="mem-best">최고 -</span>
-          <button type="button" id="mem-restart" class="modal-chip-btn">다시하기</button>
-          <button type="button" id="memory-close" class="modal-icon-btn modal-close-btn" aria-label="닫기">×</button>
+          <span id="mem-moves">0</span>
+          <span id="mem-best">-</span>
+          <button type="button" id="mem-restart" class="modal-icon-btn" aria-label="다시하기" title="다시하기">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+          <button type="button" id="memory-close" class="modal-icon-btn" aria-label="닫기">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
       </div>
       <div id="memory-grid" class="memory-grid"></div>

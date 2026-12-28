@@ -3,7 +3,6 @@ import { FLAG_DOT } from './polandball.js';
 const MM_X0 = -96, MM_X1 = 96, MM_Z0 = -86, MM_Z1 = 100;
 const MM_W = MM_X1 - MM_X0;
 const MM_H = MM_Z1 - MM_Z0;
-const KO_FONT = '"Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", sans-serif';
 
 export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
   const ctx = canvas.getContext('2d');
@@ -71,7 +70,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.arc(W * 0.5, H * 0.5, R - 2, 0, Math.PI * 2);
     ctx.clip();
 
-    // Clean flat alpine cartography (ZERO gradients, ZERO rainbow soup!)
+    // Clean flat alpine cartography (ZERO text, ZERO gradients, ZERO borders!)
     ctx.fillStyle = '#3b4a42';
     ctx.fillRect(0, 0, W, H);
 
@@ -80,7 +79,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.arc(tx(0), ty(4), worldData.WORLD_BOUND_R * tr.scale, 0, Math.PI * 2);
     ctx.fill();
 
-    // Stone Plazas, Walkways & Continuous European Cobblestone Promenades (NO black asphalt!)
+    // Stone Plazas, Walkways & Continuous European Cobblestone Promenades
     for (const rd of worldData.CITY_ROADS) {
       const hw = (rd.dir === 'EW' ? rd.len : rd.wid) * 0.5;
       const hh = (rd.dir === 'EW' ? rd.wid : rd.len) * 0.5;
@@ -107,18 +106,7 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
     ctx.fillStyle = '#d52b1e';
     ctx.beginPath(); ctx.arc(tx(-16.0), ty(67.5), Math.max(4.0, 3.4 * tr.scale), 0, Math.PI * 2); ctx.fill();
 
-    // All 7 Geneva buildings in unified warm ivory (NO harsh outlines, NO rainbow colors!)
-    const shortLabels = {
-      museum: '미술관',
-      chronicles: '기록관',
-      atelier: '아틀리에',
-      studio: '작업실',
-      stage: '홀',
-      cafe: '카페',
-      garage: '차고'
-    };
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    // All 7 Geneva buildings — clean architectural silhouettes ONLY (ZERO text!)
     for (const sh of worldData.SHOPS) {
       const bx = tx(sh.x0), by = ty(sh.z0);
       const bw = (sh.x1 - sh.x0) * tr.scale;
@@ -127,15 +115,16 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
       ctx.fillRect(bx + 2, by + 2, bw, bh);
       ctx.fillStyle = '#f4efe6';
       ctx.fillRect(bx, by, bw, bh);
+      // Subtle inset roof tint
+      ctx.fillStyle = sh.roofHex || '#475569';
+      ctx.globalAlpha = 0.22;
+      ctx.fillRect(bx + 3, by + 3, Math.max(2, bw - 6), Math.max(2, bh - 6));
+      ctx.globalAlpha = 1;
 
       ctx.fillStyle = '#d52b1e';
       ctx.beginPath();
       ctx.arc(tx(sh.door[0]), ty(sh.door[1]), 3.2, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.fillStyle = '#1b1f29';
-      ctx.font = `700 ${Math.max(11, Math.round(4.1 * tr.scale))}px ${KO_FONT}`;
-      ctx.fillText(shortLabels[sh.id] || '', tx(sh.cx), ty(sh.cz));
     }
 
     // Central Fountain & Overlook Gazebo
@@ -164,13 +153,15 @@ export function createMinimap({ canvas, compassEl, worldData, onWarp }) {
       ctx.fill();
     }
 
-    // Vehicles
+    // Vehicles (Bus highlighted in crisp Swiss crimson so everyone spots it on the map!)
     for (const v of vehicles) {
       ctx.save();
       ctx.translate(tx(v.x), ty(v.z));
       ctx.rotate(-v.yaw + Math.PI);
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(-v.r * 0.48 * tr.scale, -v.r * 0.9 * tr.scale, v.r * 0.96 * tr.scale, v.r * 1.8 * tr.scale);
+      ctx.fillStyle = v.type === 'bus' ? '#d52b1e' : '#334155';
+      const w = Math.max(4.5, v.r * 0.52 * tr.scale);
+      const h = Math.max(8.0, v.r * 0.96 * tr.scale);
+      ctx.fillRect(-w * 0.5, -h * 0.5, w, h);
       ctx.restore();
     }
 
