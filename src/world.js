@@ -2419,18 +2419,20 @@ export function buildWorld(scene) {
     }
   }
 
+  let lastClockSec = -1;
   function update(dt, playerPos, elapsed, jukeboxPlaying = false) {
     // Shimmering animated Lake Geneva water flow
     lakeWaterTex.offset.x = (elapsed * 0.035) % 1;
     lakeWaterTex.offset.y = Math.sin(elapsed * 0.4) * 0.04;
 
-    // 1) Cutaway 2nd-story & roof smoothly when inside ANY building
+    // 1) Cutaway 2nd-story & roof smoothly when inside ANY building (skip unchanged roofs)
     for (const rg of roofGroups) {
       const sh = rg.shop;
       const inside =
         playerPos.x > sh.x0 + 0.1 && playerPos.x < sh.x1 - 0.1 &&
         playerPos.z > sh.z0 + 0.1 && playerPos.z < sh.z1 - 0.1;
       const target = inside ? 0.0 : 1.0;
+      if (rg.alpha === target) continue;
       rg.alpha += (target - rg.alpha) * Math.min(1, dt * 16.0);
       if (Math.abs(rg.alpha - target) < 0.015) rg.alpha = target;
       rg.grp.visible = rg.alpha > 0.02;
@@ -2462,8 +2464,10 @@ export function buildWorld(scene) {
       d.mesh.position.set(Math.cos(d.ang + elapsed * 0.4) * spread, Math.max(0.4, y), Math.sin(d.ang + elapsed * 0.4) * spread);
     }
 
-    // 5) Real-time Flower Clock hands
-    if (clockHourHand && clockMinHand) {
+    // 5) Real-time Flower Clock hands (update 1x/sec instead of allocating Date every frame)
+    const clockSec = Math.floor(elapsed);
+    if (clockHourHand && clockMinHand && clockSec !== lastClockSec) {
+      lastClockSec = clockSec;
       const now = new Date();
       const mins = now.getMinutes() + now.getSeconds() / 60;
       const hrs = (now.getHours() % 12) + mins / 60;

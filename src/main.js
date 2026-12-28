@@ -85,13 +85,13 @@ async function boot() {
   if (isMobile) document.body.classList.add('touch-mode');
   window.addEventListener('touchstart', () => document.body.classList.add('touch-mode'), { once: true, passive: true });
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x8bc4ef);
@@ -112,14 +112,14 @@ async function boot() {
   const sun = new THREE.DirectionalLight(0xfff1d4, 1.76);
   sun.position.set(82, 92, 74);
   sun.castShadow = true;
-  const shadowRes = isMobile ? 1024 : 2048;
+  const shadowRes = isMobile ? 1024 : 1536;
   sun.shadow.mapSize.set(shadowRes, shadowRes);
   sun.shadow.camera.near = 15;
   sun.shadow.camera.far = 320;
-  sun.shadow.camera.left = -102;
-  sun.shadow.camera.right = 102;
-  sun.shadow.camera.top = 102;
-  sun.shadow.camera.bottom = -102;
+  sun.shadow.camera.left = -92;
+  sun.shadow.camera.right = 92;
+  sun.shadow.camera.top = 92;
+  sun.shadow.camera.bottom = -92;
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
@@ -346,6 +346,12 @@ async function boot() {
   let overviewMode = false;
   const camTarget = new THREE.Vector3(player.x, player.y + 2.0, player.z);
   const camPos = new THREE.Vector3(1.2, 5.2, 20.2);
+  const _camTargetDest = new THREE.Vector3();
+  const _camDesired = new THREE.Vector3();
+  const _teleEye = new THREE.Vector3();
+  const _teleLook = new THREE.Vector3();
+  let lastMinimapMs = 0;
+  let lastModalRenderMs = 0;
 
   function findNearbyAction() {
     if (player.telescopeView) return { kind: 'exitTelescope', icon: 'exit', label: '망원경 닫기 (E)' };
@@ -1237,6 +1243,15 @@ async function boot() {
 
   function animate(nowMs) {
     requestAnimationFrame(animate);
+    if (document.hidden) {
+      prevMs = nowMs;
+      return;
+    }
+    const modalOpen = ui.isModalOpen();
+    if (modalOpen && (nowMs - lastModalRenderMs < 85)) {
+      return;
+    }
+    if (modalOpen) lastModalRenderMs = nowMs;
     const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevMs) * 0.001));
     prevMs = nowMs;
     time += dt;
@@ -1536,23 +1551,26 @@ async function boot() {
           : targetCamDist;
     camDist += (effDist - camDist) * Math.min(1, dt * 6);
     const lookY = player.y + (insideShop ? 1.55 : player.riding ? 1.65 : 2.0);
-    camTarget.lerp(new THREE.Vector3(player.x, lookY, player.z), Math.min(1, dt * 9));
+    _camTargetDest.set(player.x, lookY, player.z);
+    camTarget.lerp(_camTargetDest, Math.min(1, dt * 9));
     const maxP = insideShop ? Math.max(camPitch, 0.34) : camPitch;
-    const desired = new THREE.Vector3(
-      camTarget.x + Math.sin(camYaw) * Math.cos(maxP) * camDist,
-      Math.max(worldData.getGroundY(camTarget.x + Math.sin(camYaw) * camDist, camTarget.z + Math.cos(camYaw) * camDist) + 1.2, camTarget.y + Math.sin(maxP) * camDist),
-      camTarget.z + Math.cos(camYaw) * Math.cos(maxP) * camDist
+    const sinYaw = Math.sin(camYaw), cosYaw = Math.cos(camYaw);
+    const cosP = Math.cos(maxP), sinP = Math.sin(maxP);
+    _camDesired.set(
+      camTarget.x + sinYaw * cosP * camDist,
+      Math.max(worldData.getGroundY(camTarget.x + sinYaw * camDist, camTarget.z + cosYaw * camDist) + 1.2, camTarget.y + sinP * camDist),
+      camTarget.z + cosYaw * cosP * camDist
     );
     if (player.telescopeView && worldData.TELESCOPE_POS) {
       const tp = worldData.TELESCOPE_POS;
-      const teleEye = new THREE.Vector3(tp.x, 2.35, tp.z - 0.8);
-      const teleLook = new THREE.Vector3(Math.sin(time * 0.14) * 18, 9.5, -88);
-      camPos.lerp(teleEye, Math.min(1, dt * 6));
-      camTarget.lerp(teleLook, Math.min(1, dt * 6));
+      _teleEye.set(tp.x, 2.35, tp.z - 0.8);
+      _teleLook.set(Math.sin(time * 0.14) * 18, 9.5, -88);
+      camPos.lerp(_teleEye, Math.min(1, dt * 6));
+      camTarget.lerp(_teleLook, Math.min(1, dt * 6));
       camera.position.copy(camPos);
       camera.lookAt(camTarget);
     } else {
-      const safePos = (overviewMode || player.balloonRide) ? desired : worldData.clampCameraPos(camTarget, desired);
+      const safePos = (overviewMode || player.balloonRide) ? _camDesired : worldData.clampCameraPos(camTarget, _camDesired);
       camPos.lerp(safePos, Math.min(1, dt * 10));
       camera.position.copy(camPos);
       camera.lookAt(camTarget);
@@ -1581,10 +1599,13 @@ async function boot() {
     }
     ui.updateOverlays(overlayPlayers, camera, window.innerWidth, window.innerHeight);
 
-    minimap.draw({
-      player, camYaw, npcs, remotePlayers: network.remotePlayers,
-      vehicles: vehicles.list, time, dt, raceTarget: raceState.target
-    });
+    if (!modalOpen && (nowMs - lastMinimapMs >= 50)) {
+      lastMinimapMs = nowMs;
+      minimap.draw({
+        player, camYaw, npcs, remotePlayers: network.remotePlayers,
+        vehicles: vehicles.list, time, dt, raceTarget: raceState.target
+      });
+    }
   }
 
   requestAnimationFrame(animate);

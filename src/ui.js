@@ -1336,12 +1336,28 @@ export function createUI({
   }
   clearCmCanvas();
 
-  function mirrorCmToHallScreen() {
+  let cmMirrorTimer = null;
+  let lastCmMirrorMs = 0;
+  function flushCmToHallScreen() {
     if (!worldData?.pmScreenCanvas || !worldData?.pmScreenTex || !cmCanvas) return;
+    lastCmMirrorMs = performance.now();
     const sc = worldData.pmScreenCanvas.getContext('2d');
     sc.clearRect(0, 0, CM_W, CM_H);
     sc.drawImage(cmCanvas, 0, 0, CM_W, CM_H);
     worldData.pmScreenTex.needsUpdate = true;
+  }
+  function mirrorCmToHallScreen() {
+    if (!worldData?.pmScreenCanvas || !worldData?.pmScreenTex || !cmCanvas) return;
+    const now = performance.now();
+    if (now - lastCmMirrorMs >= 180) {
+      if (cmMirrorTimer) { clearTimeout(cmMirrorTimer); cmMirrorTimer = null; }
+      flushCmToHallScreen();
+    } else if (!cmMirrorTimer) {
+      cmMirrorTimer = setTimeout(() => {
+        cmMirrorTimer = null;
+        flushCmToHallScreen();
+      }, 180);
+    }
   }
 
   function drawCmOpOnCtx(ctx, op) {
@@ -1551,17 +1567,25 @@ export function createUI({
 
     if (cmGuessLog) {
       const gs = (t.guesses || []).slice(-12);
-      cmGuessLog.innerHTML = gs.length
+      const nextGuessHtml = gs.length
         ? gs.map((g) => `<div class="cm-guess-row"><strong>${g.nick}</strong><span>${g.text}</span></div>`).join('')
         : `<div class="muted-stat" style="font-size:11.5px;padding:4px 2px">아직 추측이 없습니다</div>`;
-      cmGuessLog.scrollTop = cmGuessLog.scrollHeight;
+      if (cmGuessLog.dataset.lastHtml !== nextGuessHtml) {
+        cmGuessLog.dataset.lastHtml = nextGuessHtml;
+        cmGuessLog.innerHTML = nextGuessHtml;
+        cmGuessLog.scrollTop = cmGuessLog.scrollHeight;
+      }
     }
 
     if (cmScoresEl) {
       const entries = Object.entries(t.scores || {}).sort((a, b) => b[1] - a[1]).slice(0, 8);
-      cmScoresEl.innerHTML = entries.length
+      const nextScoreHtml = entries.length
         ? entries.map(([nick, sc], idx) => `<span class="cm-score-chip">${idx + 1}. ${nick} ${sc}점</span>`).join('')
         : `<span class="muted-stat" style="font-size:11.5px">첫 정답자에게 +10점</span>`;
+      if (cmScoresEl.dataset.lastHtml !== nextScoreHtml) {
+        cmScoresEl.dataset.lastHtml = nextScoreHtml;
+        cmScoresEl.innerHTML = nextScoreHtml;
+      }
     }
   }
 
