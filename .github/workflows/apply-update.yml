@@ -20,3 +20,4 @@ jobs:
           git add -A
           git commit -m "Optimize rendering, shadow map, modal GPU throttling, texture uploads, GC, and Vite vendor chunk splitting"
           git push origin main
+# trigger
