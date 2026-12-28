@@ -173,6 +173,8 @@ async function boot() {
     geyserCd: 0,
     trampCd: 0,
     balloonRide: false,
+    balloonAlt: 14.0,
+    telescopeView: false,
     splashCd: 0,
     hopPhase: 0,
     squash: 0,
@@ -346,6 +348,7 @@ async function boot() {
   const camPos = new THREE.Vector3(1.2, 5.2, 20.2);
 
   function findNearbyAction() {
+    if (player.telescopeView) return { kind: 'exitTelescope', icon: 'exit', label: '망원경 닫기 (E)' };
     if (player.balloonRide) return { kind: 'exitBalloon', icon: 'exit', label: '열기구 내리기 (E)' };
     if (player.riding) return { kind: 'exitVehicle', icon: 'exit', label: '내리기 (E)' };
     if (activities.getState().sittingSpot) return { kind: 'standUp', icon: 'exit', label: '일어나기 (E)' };
@@ -354,7 +357,9 @@ async function boot() {
     let bestInt = null;
     let bestIntD = Infinity;
     for (const it of worldData.interactions) {
-      const d = Math.hypot(player.x - it.x, player.z - it.z);
+      const ix = it.kind === 'balloon' && worldData.balloonGrp ? worldData.balloonGrp.position.x : it.x;
+      const iz = it.kind === 'balloon' && worldData.balloonGrp ? worldData.balloonGrp.position.z : it.z;
+      const d = Math.hypot(player.x - ix, player.z - iz);
       if (d < it.r && d < bestIntD) {
         bestInt = it;
         bestIntD = d;
@@ -415,6 +420,7 @@ async function boot() {
       const v = player.riding;
       player.riding = null;
     player.balloonRide = false;
+    player.telescopeView = false;
       const sideX = Math.cos(v.yaw) * (v.colR + 1.45);
       const sideZ = -Math.sin(v.yaw) * (v.colR + 1.45);
       const [rx, rz] = worldData.resolveMove(v.x + sideX, v.z + sideZ, 0.88);
@@ -441,22 +447,51 @@ async function boot() {
       activities.spawnParticle(act.npc.x, act.npc.y + 1.7, act.npc.z, 'sparkle', 4, 1.3);
     } else if (act.kind === 'atelierFitting') {
       ui.openAtelierModal();
+    } else if (act.kind === 'exitTelescope') {
+      player.telescopeView = false;
+      player.activity = '';
+    } else if (act.kind === 'telescope') {
+      activities.standUp();
+      activities.setPianoOpen(false);
+      player.telescopeView = true;
+      player.activity = 'telescope';
+      activities.playTone(659.25, 0.12, 'sine', 0.08);
+      ui.showToast('제네바 호수 · 젯도 분수 전망 모드 (E 또는 이동으로 종료)');
+    } else if (act.kind === 'trampoline') {
+      player.vy = 22.0;
+      player.grounded = false;
+      player.jumpsLeft = 1;
+      player.trampCd = 0.7;
+      player.squash = -0.32;
+      activities.spawnParticle(worldData.TRAMPOLINE_POS.x, 1.0, worldData.TRAMPOLINE_POS.z, 'sparkle', 12, 2.2);
+      activities.playTone(330, 0.14, 'triangle', 0.10);
+      setTimeout(() => activities.playTone(660, 0.20, 'triangle', 0.10), 60);
     } else if (act.kind === 'exitBalloon') {
       player.balloonRide = false;
       player.activity = '';
-      player.x = worldData.BALLOON_POS.x - 3.0;
-      player.z = worldData.BALLOON_POS.z;
-      player.y = worldData.getGroundY(player.x, player.z);
+      const bx = worldData.balloonGrp ? worldData.balloonGrp.position.x : worldData.BALLOON_POS.x;
+      const bz = worldData.balloonGrp ? worldData.balloonGrp.position.z : worldData.BALLOON_POS.z;
+      const [rx, rz] = worldData.resolveMove(bx - 2.6, bz, 0.9, true);
+      player.x = rx;
+      player.z = rz;
+      player.y = worldData.getGroundY(rx, rz);
       player.vy = 0;
+      player.grounded = true;
     } else if (act.kind === 'balloon') {
       activities.standUp();
       activities.setPianoOpen(false);
       player.riding = null;
-    player.balloonRide = false;
+      player.telescopeView = false;
       player.balloonRide = true;
+      player.balloonAlt = Math.max(13.5, (worldData.balloonGrp?.position.y || 0.06) + 12.0);
       player.activity = 'balloon';
       activities.playTone(523.25, 0.16, 'sine', 0.09);
-      activities.spawnParticle(worldData.BALLOON_POS.x, worldData.balloonGrp.position.y + 1.5, worldData.BALLOON_POS.z, 'sparkle', 8, 1.6);
+      setTimeout(() => activities.playTone(659.25, 0.18, 'sine', 0.09), 90);
+      const bx = worldData.balloonGrp ? worldData.balloonGrp.position.x : worldData.BALLOON_POS.x;
+      const by = worldData.balloonGrp ? worldData.balloonGrp.position.y : 0.06;
+      const bz = worldData.balloonGrp ? worldData.balloonGrp.position.z : worldData.BALLOON_POS.z;
+      activities.spawnParticle(bx, by + 3.5, bz, 'sparkle', 10, 1.8);
+      ui.showToast('열기구 탑승! WASD 비행 · Space 상승 · Shift 하강 · E 하차');
     } else if (act.kind === 'capitalQuiz') {
       ui.openCapitalQuizModal();
     } else if (act.kind === 'catchmind') {
@@ -548,20 +583,70 @@ async function boot() {
   }
 
   function doJump() {
-    // Smooth Hot-Air Balloon elevation
-    const targetBalloonY = player.balloonRide
-      ? worldData.BALLOON_POS.topY + Math.sin(time * 0.9) * 0.65
-      : worldData.BALLOON_POS.baseY + Math.sin(time * 1.4) * 0.14;
-    worldData.balloonGrp.position.y += (targetBalloonY - worldData.balloonGrp.position.y) * Math.min(1, dt * 1.6);
-
     if (player.balloonRide) {
-      player.x = worldData.BALLOON_POS.x;
-      player.z = worldData.BALLOON_POS.z;
-      player.y = worldData.balloonGrp.position.y + 0.55;
-      player.yaw += (-inX) * 2.2 * dt;
+      player.balloonAlt = Math.min(32, (player.balloonAlt || 14) + 3.2);
+      activities.playTone(392, 0.12, 'triangle', 0.08);
+      if (worldData.balloonGrp) {
+        activities.spawnParticle(worldData.balloonGrp.position.x, worldData.balloonGrp.position.y + 4.0, worldData.balloonGrp.position.z, 'sparkle', 5, 1.4);
+      }
+      return;
+    }
+    // Live Hot-Air Balloon physics, flight steering & burner flame
+    if (worldData.balloonGrp) {
+      const bg = worldData.balloonGrp;
+      const ascending = player.balloonRide && (keys.has('Space') || bg.position.y < player.balloonAlt - 0.6);
+      const descending = player.balloonRide && sprinting;
+      if (player.balloonRide) {
+        if (keys.has('Space')) player.balloonAlt = Math.min(32.0, player.balloonAlt + 9.5 * dt);
+        if (descending) player.balloonAlt = Math.max(worldData.BALLOON_POS.baseY, player.balloonAlt - 9.5 * dt);
+        const fX = -Math.sin(camYaw), fZ = -Math.cos(camYaw);
+        const rX = Math.cos(camYaw), rZ = -Math.sin(camYaw);
+        const bMoveX = fX * (-inZ) + rX * inX;
+        const bMoveZ = fZ * (-inZ) + rZ * inX;
+        if (Math.hypot(bMoveX, bMoveZ) > 0.08) {
+          const blen = Math.hypot(bMoveX, bMoveZ);
+          bg.position.x = Math.max(-72, Math.min(72, bg.position.x + (bMoveX / blen) * 11.5 * dt));
+          bg.position.z = Math.max(-72, Math.min(72, bg.position.z + (bMoveZ / blen) * 11.5 * dt));
+          player.yaw += shortestAngleDiff(player.yaw, Math.atan2(bMoveX, bMoveZ)) * Math.min(1, dt * 6);
+        }
+        const targetY = player.balloonAlt + Math.sin(time * 1.1) * 0.45;
+        bg.position.y += (targetY - bg.position.y) * Math.min(1, dt * 2.4);
+      } else {
+        // Gently return unoccupied balloon to mooring dock
+        bg.position.x += (worldData.BALLOON_POS.x - bg.position.x) * Math.min(1, dt * 0.85);
+        bg.position.z += (worldData.BALLOON_POS.z - bg.position.z) * Math.min(1, dt * 0.85);
+        const dockY = worldData.BALLOON_POS.baseY + Math.sin(time * 1.4) * 0.14;
+        bg.position.y += (dockY - bg.position.y) * Math.min(1, dt * 1.6);
+      }
+      if (worldData.balloonFlame) {
+        worldData.balloonFlame.visible = player.balloonRide;
+        if (player.balloonRide) {
+          const flare = ascending ? 1.35 + Math.sin(time * 28) * 0.25 : 0.72 + Math.sin(time * 18) * 0.14;
+          worldData.balloonFlame.scale.set(flare * 0.85, flare, flare * 0.85);
+        }
+      }
+      if (worldData.balloonLight) {
+        worldData.balloonLight.intensity = player.balloonRide ? (ascending ? 3.2 : 1.4) : 0;
+      }
+    }
+
+    if (player.telescopeView && inLen > 0.25) {
+      player.telescopeView = false;
+      player.activity = '';
+    }
+
+    if (player.balloonRide && worldData.balloonGrp) {
+      player.x = worldData.balloonGrp.position.x;
+      player.z = worldData.balloonGrp.position.z;
+      player.y = worldData.balloonGrp.position.y + 0.75;
+      player.vx = 0; player.vy = 0; player.vz = 0;
+      player.grounded = false;
       player.inWater = false;
       player.hopPhase = 0;
       player.lean = 0;
+    } else if (player.telescopeView) {
+      player.vx = 0; player.vz = 0;
+      player.hopPhase = 0; player.lean = 0;
     } else if (player.riding) {
       activities.triggerHorn(player);
       const v = player.riding;
@@ -1458,10 +1543,20 @@ async function boot() {
       Math.max(worldData.getGroundY(camTarget.x + Math.sin(camYaw) * camDist, camTarget.z + Math.cos(camYaw) * camDist) + 1.2, camTarget.y + Math.sin(maxP) * camDist),
       camTarget.z + Math.cos(camYaw) * Math.cos(maxP) * camDist
     );
-    const safePos = overviewMode ? desired : worldData.clampCameraPos(camTarget, desired);
-    camPos.lerp(safePos, Math.min(1, dt * 10));
-    camera.position.copy(camPos);
-    camera.lookAt(camTarget);
+    if (player.telescopeView && worldData.TELESCOPE_POS) {
+      const tp = worldData.TELESCOPE_POS;
+      const teleEye = new THREE.Vector3(tp.x, 2.35, tp.z - 0.8);
+      const teleLook = new THREE.Vector3(Math.sin(time * 0.14) * 18, 9.5, -88);
+      camPos.lerp(teleEye, Math.min(1, dt * 6));
+      camTarget.lerp(teleLook, Math.min(1, dt * 6));
+      camera.position.copy(camPos);
+      camera.lookAt(camTarget);
+    } else {
+      const safePos = (overviewMode || player.balloonRide) ? desired : worldData.clampCameraPos(camTarget, desired);
+      camPos.lerp(safePos, Math.min(1, dt * 10));
+      camera.position.copy(camPos);
+      camera.lookAt(camTarget);
+    }
 
     worldData.update(dt, player, time, actState.jukeboxPlaying);
     ui.updateAction(findNearbyAction());

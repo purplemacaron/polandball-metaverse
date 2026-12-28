@@ -864,48 +864,6 @@ export function buildWorld(scene) {
     x: 0, z: -1.0, r: 5.2
   });
 
-  // --- CatchMind Live Draw & Guess Easel Stand on NE Plaza ---
-  const cmGrp = new THREE.Group();
-  cmGrp.position.set(12.2, PLAZA_Y, -12.2);
-  cmGrp.rotation.y = -Math.PI * 0.25;
-  const cmWood = new THREE.MeshStandardMaterial({ map: getWoodTex('oak', 1, 2), roughness: 0.7 });
-  for (const sx of [-0.95, 0.95]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.8, 0.12), cmWood);
-    leg.position.set(sx, 1.4, 0);
-    leg.castShadow = true;
-    cmGrp.add(leg);
-  }
-  const cmBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(2.5, 1.85, 0.12),
-    new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.45 })
-  );
-  cmBoard.position.set(0, 2.25, 0.04);
-  cmBoard.castShadow = true;
-  cmGrp.add(cmBoard);
-  const cmFaceCv = document.createElement('canvas');
-  cmFaceCv.width = 512; cmFaceCv.height = 384;
-  const cf = cmFaceCv.getContext('2d');
-  cf.fillStyle = '#faf7f0'; cf.fillRect(0, 0, 512, 384);
-  cf.fillStyle = '#d52b1e'; cf.font = '800 58px "Noto Sans KR", sans-serif';
-  cf.textAlign = 'center'; cf.textBaseline = 'middle';
-  cf.fillText('폴치마인드', 256, 150);
-  cf.fillStyle = '#334155'; cf.font = '700 32px "Noto Sans KR", sans-serif';
-  cf.fillText('그리기 · 맞히기 (E)', 256, 232);
-  const cmFaceTex = new THREE.CanvasTexture(cmFaceCv);
-  cmFaceTex.colorSpace = THREE.SRGBColorSpace;
-  const cmScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.28, 1.66), new THREE.MeshBasicMaterial({ map: cmFaceTex }));
-  cmScreen.position.set(0, 2.25, 0.11);
-  cmGrp.add(cmScreen);
-  scene.add(cmGrp);
-  addCol(12.2, -12.2, 1.25, 0.9);
-  interactions.push({
-    id: 'plaza_catchmind',
-    kind: 'catchmind',
-    label: '폴치마인드 게임 (E)',
-    icon: 'catchmind',
-    x: 11.2, z: -11.2, r: 3.4
-  });
-
   // --- Geneva Hero Switzerland (CH) & UN Flagpoles + World Avenue of Flags (Allée des Drapeaux) ---
   const poleMat = new THREE.MeshStandardMaterial({ color: 0xe6eaf0, metalness: 0.55, roughness: 0.32 });
   const finialMat = new THREE.MeshStandardMaterial({ color: 0xe8b948, metalness: 0.72, roughness: 0.28 });
@@ -1044,6 +1002,13 @@ export function buildWorld(scene) {
     trampGrp.add(leg);
   }
   scene.add(trampGrp);
+  interactions.push({
+    id: 'alpine_trampoline',
+    kind: 'trampoline',
+    label: '트램펄린 점프 (E)',
+    icon: 'sparkle',
+    x: TRAMPOLINE_POS.x, z: TRAMPOLINE_POS.z, r: 4.0
+  });
 
   // --- NEW CONTENT 3: Geneva Hot-Air Balloon Ride (제네바 열기구 전망대) ---
   const BALLOON_POS = { x: 18.0, z: -34.0, baseY: 0.06, topY: 26.0 };
@@ -1073,13 +1038,55 @@ export function buildWorld(scene) {
   bandRing.rotation.x = Math.PI * 0.5;
   bandRing.position.y = 8.4;
   balloonGrp.add(bandRing);
+  // Burner assembly & glowing flame cone
+  const burnerRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.45, 0.06, 8, 16),
+    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.35 })
+  );
+  burnerRing.rotation.x = Math.PI * 0.5;
+  burnerRing.position.y = 3.55;
+  balloonGrp.add(burnerRing);
+  const balloonFlame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.42, 1.35, 10),
+    new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.9 })
+  );
+  balloonFlame.position.y = 4.25;
+  balloonFlame.visible = false;
+  balloonGrp.add(balloonFlame);
+  const balloonLight = new THREE.PointLight(0xff7b1c, 0, 12);
+  balloonLight.position.y = 4.3;
+  balloonGrp.add(balloonLight);
   scene.add(balloonGrp);
   interactions.push({
     id: 'geneva_balloon',
     kind: 'balloon',
     label: '제네바 열기구 탑승 (E)',
     icon: 'balloon',
-    x: BALLOON_POS.x, z: BALLOON_POS.z, r: 4.2
+    x: BALLOON_POS.x, z: BALLOON_POS.z, r: 4.6
+  });
+
+  // --- Interactive Lakefront Scenic Telescope (제네바 호수 전망 망원경) ---
+  const TELESCOPE_POS = { x: -14.5, z: -33.5 };
+  const teleGrp = new THREE.Group();
+  teleGrp.position.set(TELESCOPE_POS.x, 0.04, TELESCOPE_POS.z);
+  teleGrp.rotation.y = Math.PI;
+  const teleMetal = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.72, roughness: 0.28 });
+  const teleBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.2, 14), poleMat);
+  teleBase.position.y = 0.1;
+  const telePost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.35, 12), poleMat);
+  telePost.position.y = 0.85;
+  const teleBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.95, 14), teleMetal);
+  teleBarrel.rotation.x = Math.PI * 0.5 - 0.12;
+  teleBarrel.position.set(0, 1.56, 0.08);
+  teleGrp.add(teleBase, telePost, teleBarrel);
+  scene.add(teleGrp);
+  addCol(TELESCOPE_POS.x, TELESCOPE_POS.z, 0.55, 0.55);
+  interactions.push({
+    id: 'lake_telescope',
+    kind: 'telescope',
+    label: '호수 전망 망원경 보기 (E)',
+    icon: 'sparkle',
+    x: TELESCOPE_POS.x, z: TELESCOPE_POS.z, r: 2.8
   });
 
   // --- NEW CONTENT 4: Live 3D Soccer Scoreboard beside SW Mini Soccer Pitch ---
@@ -2492,6 +2499,9 @@ export function buildWorld(scene) {
     TRAMPOLINE_POS,
     BALLOON_POS,
     balloonGrp,
+    balloonFlame,
+    balloonLight,
+    TELESCOPE_POS,
     updateSoccerScoreboard,
     pmScreenCanvas,
     pmScreenTex,

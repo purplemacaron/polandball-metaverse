@@ -1201,19 +1201,17 @@ export function createUI({
   memoryModal.addEventListener('click', (e) => { if (e.target === memoryModal) memoryModal.classList.add('hidden'); });
 
 
-  // --- Modal 7: Unified Lobby 폴치마인드 Studio (Modern & Historical Nations · Character Count · Polandball Mascot) ---
+  // --- Modal 7: Unified Lobby 폴치마인드 Studio (Merged Modern & Historical Nations · Circle Progressive Hints · Configurable Time · Anti-Break Pen) ---
   const cmModal = document.getElementById('cm-modal');
   const cmCanvas = document.getElementById('cm-canvas');
   const cmCtx = cmCanvas?.getContext('2d');
   const cmWordDisplay = document.getElementById('cm-word-display');
-  const cmCatBadge = document.getElementById('cm-cat-badge');
-  const cmLenBadge = document.getElementById('cm-len-badge');
   const cmTimerBadge = document.getElementById('cm-timer-badge');
   const cmTimerBar = document.getElementById('cm-timer-bar');
   const cmDrawerBadge = document.getElementById('cm-drawer-badge');
   const cmStartBtn = document.getElementById('cm-start-btn');
   const cmModeBtn = document.getElementById('cm-mode-btn');
-  const cmCatTabs = document.getElementById('cm-cat-tabs');
+  const cmTimeTabs = document.getElementById('cm-time-tabs');
   const cmDrawTools = document.getElementById('cm-draw-tools');
   const cmBrushBtn = document.getElementById('cm-brush-btn');
   const cmEraserBtn = document.getElementById('cm-eraser-btn');
@@ -1249,31 +1247,26 @@ export function createUI({
   let cmInviteTimer = null;
   let cmNotifiedRounds = new Set();
 
-  const CM_WORDS_BY_CAT = {
-    '현대 국가': [
-      '대한민국', '폴란드', '스위스', '미국', '영국', '프랑스', '독일', '일본', '이탈리아', '스페인',
-      '캐나다', '브라질', '아르헨티나', '멕시코', '스웨덴', '노르웨이', '핀란드', '덴마크', '아이슬란드', '네덜란드',
-      '벨기에', '오스트리아', '체코', '헝가리', '그리스', '튀르키예', '우크라이나', '러시아', '중국', '대만',
-      '몽골', '인도', '베트남', '태국', '인도네시아', '필리핀', '싱가포르', '말레이시아', '호주', '뉴질랜드',
-      '이집트', '남아프리카공화국', '모로코', '나이지리아', '케냐', '에티오피아', '사우디아라비아', '이란', '이스라엘', '이라크',
-      '카자흐스탄', '우즈베키스탄', '포르투갈', '아일랜드', '루마니아', '불가리아', '세르비아', '크로아티아', '슬로바키아', '리투아니아',
-      '에스토니아', '라트비아', '네팔', '부탄', '파키스탄', '방글라데시', '칠레', '페루', '콜롬비아', '쿠바',
-      '자메이카', '바티칸', '모나코', '산마리노', '룩셈부르크', '알바니아', '조지아', '아르메니아'
-    ],
-    '역사적 국가': [
-      '로마 제국', '비잔틴 제국', '신성 로마 제국', '오스만 제국', '오스트리아 헝가리', '프로이센', '독일 제국', '폴란드 리투아니아',
-      '대영 제국', '프랑스 제1제국', '소련', '러시아 제국', '유고슬라비아', '체코슬로바키아', '동독', '서독',
-      '스페인 제국', '포르투갈 제국', '네덜란드 공화국', '베네치아 공화국', '교황령', '카르타고', '페르시아 제국', '아케메네스 제국',
-      '알렉산드로스 제국', '몽골 제국', '대청 제국', '명나라', '당나라', '한나라', '송나라', '원나라',
-      '고구려', '백제', '신라', '발해', '고려', '조선', '대한제국', '일본 제국',
-      '아즈텍 제국', '잉카 제국', '마야 문명', '무굴 제국', '에티오피아 제국', '맘루크 술탄국', '티무르 제국', '사파비 제국',
-      '키예프 루스', '모스크바 대공국', '튜턴 기사단', '부르고뉴 공국', '헝가리 왕국', '보헤미아 왕국', '스코틀랜드 왕국', '시랜드 공국',
-      '바이마르 공화국', '남베트남', '중화민국', '만주국'
-    ]
-  };
-  const ALL_CM_WORDS = [
-    ...CM_WORDS_BY_CAT['현대 국가'].map((w) => ({ word: w, cat: '현대 국가' })),
-    ...CM_WORDS_BY_CAT['역사적 국가'].map((w) => ({ word: w, cat: '역사적 국가' }))
+  // Unified Modern + Historical Nations Pool (138 entries)
+  const CM_NATION_WORDS = [
+    // Modern Nations (78)
+    '대한민국', '폴란드', '스위스', '미국', '영국', '프랑스', '독일', '일본', '이탈리아', '스페인',
+    '캐나다', '브라질', '아르헨티나', '멕시코', '스웨덴', '노르웨이', '핀란드', '덴마크', '아이슬란드', '네덜란드',
+    '벨기에', '오스트리아', '체코', '헝가리', '그리스', '튀르키예', '우크라이나', '러시아', '중국', '대만',
+    '몽골', '인도', '베트남', '태국', '인도네시아', '필리핀', '싱가포르', '말레이시아', '호주', '뉴질랜드',
+    '이집트', '남아프리카공화국', '모로코', '나이지리아', '케냐', '에티오피아', '사우디아라비아', '이란', '이스라엘', '이라크',
+    '카자흐스탄', '우즈베키스탄', '포르투갈', '아일랜드', '루마니아', '불가리아', '세르비아', '크로아티아', '슬로바키아', '리투아니아',
+    '에스토니아', '라트비아', '네팔', '부탄', '파키스탄', '방글라데시', '칠레', '페루', '콜롬비아', '쿠바',
+    '자메이카', '바티칸', '모나코', '산마리노', '룩셈부르크', '알바니아', '조지아', '아르메니아',
+    // Historical States & Empires (60)
+    '로마 제국', '비잔틴 제국', '신성 로마 제국', '오스만 제국', '오스트리아 헝가리', '프로이센', '독일 제국', '폴란드 리투아니아',
+    '대영 제국', '프랑스 제1제국', '소련', '러시아 제국', '유고슬라비아', '체코슬로바키아', '동독', '서독',
+    '스페인 제국', '포르투갈 제국', '네덜란드 공화국', '베네치아 공화국', '교황령', '카르타고', '페르시아 제국', '아케메네스 제국',
+    '알렉산드로스 제국', '몽골 제국', '대청 제국', '명나라', '당나라', '한나라', '송나라', '원나라',
+    '고구려', '백제', '신라', '발해', '고려', '조선', '대한제국', '일본 제국',
+    '아즈텍 제국', '잉카 제국', '마야 문명', '무굴 제국', '에티오피아 제국', '맘루크 술탄국', '티무르 제국', '사파비 제국',
+    '키예프 루스', '모스크바 대공국', '튜턴 기사단', '부르고뉴 공국', '헝가리 왕국', '보헤미아 왕국', '스코틀랜드 왕국', '시랜드 공국',
+    '바이마르 공화국', '남베트남', '중화민국', '만주국'
   ];
 
   const CHOSUNG = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
@@ -1282,30 +1275,51 @@ export function createUI({
     if (code >= 0 && code <= 11171) return CHOSUNG[Math.floor(code / 588)];
     return ch;
   }
-  function countLetters(word) {
-    return Array.from(String(word || '').replace(/\s+/g, '')).length;
-  }
 
-  function renderHintSlots(word, hintLevel) {
-    return Array.from(word || '').map((ch, idx) => {
-      if (ch === ' ') return `<span style="width:7px"></span>`;
-      const show = hintLevel === 2 || (hintLevel === 1 && idx === 0);
-      const txt = show ? getCharChosung(ch) : '';
-      return `<span class="cm-letter-slot${show ? ' revealed' : ''}">${txt}</span>`;
+  // Render character slots as circles with progressive hints as time passes
+  // hintStage: 0 = empty circles, 1 = first (+ middle) chosung, 2 = all chosung, 3 = 1~2 actual chars + chosung
+  function renderCircleSlots(word, hintStage, revealAll = false) {
+    const chars = Array.from(String(word || ''));
+    const nonSpaceIndices = [];
+    chars.forEach((ch, idx) => { if (ch !== ' ') nonSpaceIndices.push(idx); });
+    const n = nonSpaceIndices.length;
+    const midIdx = nonSpaceIndices[Math.floor(n / 2)];
+    const firstIdx = nonSpaceIndices[0];
+    const lastIdx = nonSpaceIndices[n - 1];
+
+    return chars.map((ch, idx) => {
+      if (ch === ' ') return `<span class="cm-char-gap"></span>`;
+      if (revealAll) {
+        return `<span class="cm-char-circle answer">${ch}</span>`;
+      }
+      if (hintStage >= 3) {
+        const showReal = idx === firstIdx || (n >= 5 && idx === lastIdx);
+        if (showReal) return `<span class="cm-char-circle hint-char">${ch}</span>`;
+        return `<span class="cm-char-circle hint-cho">${getCharChosung(ch)}</span>`;
+      }
+      if (hintStage === 2) {
+        return `<span class="cm-char-circle hint-cho">${getCharChosung(ch)}</span>`;
+      }
+      if (hintStage === 1) {
+        const showCho = idx === firstIdx || (n >= 5 && idx === midIdx);
+        return `<span class="cm-char-circle${showCho ? ' hint-cho' : ''}">${showCho ? getCharChosung(ch) : ''}</span>`;
+      }
+      return `<span class="cm-char-circle"></span>`;
     }).join('');
   }
 
   let cmState = {
     roundId: '', drawerId: '', drawerNick: '', drawerCountry: 'PL',
-    category: '전체', word: '', startedAt: 0, durationMs: 60000,
+    category: '국가', word: '', startedAt: 0, durationMs: 60000,
     ops: [], guesses: [], scores: {}, winner: null
   };
-  let cmCategory = '전체';
+  let cmDurationSec = 60;
   let cmSpectating = false;
   let cmBrushCol = '#18181b';
   let cmBrushSz = 8;
   let cmTool = 'stroke';
   let cmDrawing = false;
+  let cmActivePointerId = null;
   let cmCurStrokeId = '';
   let cmSmoothX = 0, cmSmoothY = 0;
   let cmMidX = 0, cmMidY = 0;
@@ -1360,11 +1374,11 @@ export function createUI({
     mirrorCmToHallScreen();
   }
 
-  function showCmInviteBanner(drawerNick, drawerCountry, category, roundId) {
+  function showCmInviteBanner(drawerNick, drawerCountry, roundId) {
     if (!cmInviteToast || !roundId || cmNotifiedRounds.has(roundId)) return;
     cmNotifiedRounds.add(roundId);
     if (cmInviteFlag) cmInviteFlag.innerHTML = makeMiniFlagSVG(drawerCountry || 'PL');
-    if (cmInviteText) cmInviteText.textContent = `${drawerNick} · 폴치마인드(${category || '국가'}) 개최`;
+    if (cmInviteText) cmInviteText.textContent = `${drawerNick} · 폴치마인드 개최`;
     cmInviteToast.classList.remove('hidden');
     onSound?.(659.25, 0.14);
     if (cmInviteTimer) clearTimeout(cmInviteTimer);
@@ -1449,11 +1463,11 @@ export function createUI({
     }
   });
 
-  cmCatTabs?.querySelectorAll('[data-cat]').forEach((btn) => {
+  cmTimeTabs?.querySelectorAll('[data-sec]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      cmCategory = btn.dataset.cat || '전체';
-      cmCatTabs.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+      cmDurationSec = Math.max(20, Math.min(180, Number(btn.dataset.sec) || 60));
+      cmTimeTabs.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
     });
   });
 
@@ -1466,17 +1480,18 @@ export function createUI({
   function renderCmUI() {
     const t = cmState;
     const isDrawer = Boolean(t.roundId && t.drawerId === profile.id);
-    const elapsed = t.startedAt ? Date.now() - t.startedAt : 0;
-    const remMs = t.roundId && !t.winner ? Math.max(0, (t.durationMs || 60000) - elapsed) : 0;
+    const durMs = Math.max(20000, Number(t.durationMs) || 60000);
+    const elapsed = t.startedAt ? Math.max(0, Date.now() - t.startedAt) : 0;
+    const remMs = t.roundId && !t.winner ? Math.max(0, durMs - elapsed) : 0;
     const remSec = Math.ceil(remMs / 1000);
+    const progress = t.roundId ? Math.min(1, elapsed / durMs) : 0;
     const timeUp = Boolean(t.roundId && !t.winner && remSec <= 0);
-    const letterCount = countLetters(t.word);
 
     if (cmTimerBar) {
-      const pct = t.roundId && !t.winner ? (remMs / (t.durationMs || 60000)) * 100 : 0;
+      const pct = t.roundId && !t.winner ? (remMs / durMs) * 100 : 0;
       cmTimerBar.style.width = `${pct.toFixed(1)}%`;
-      cmTimerBar.classList.toggle('warn', remSec <= 25 && remSec > 10);
-      cmTimerBar.classList.toggle('danger', remSec <= 10 && remSec > 0);
+      cmTimerBar.classList.toggle('warn', pct <= 40 && pct > 18);
+      cmTimerBar.classList.toggle('danger', pct <= 18 && pct > 0);
     }
 
     if (cmModeBtn) {
@@ -1485,28 +1500,19 @@ export function createUI({
       cmModeBtn.classList.toggle('accent-btn', !cmSpectating);
     }
 
-    if (cmCatBadge) cmCatBadge.textContent = t.roundId ? (t.category || '국가') : cmCategory;
-    if (cmLenBadge) {
-      if (t.roundId && letterCount > 0) {
-        cmLenBadge.textContent = `${letterCount}글자`;
-        cmLenBadge.classList.remove('hidden');
-      } else {
-        cmLenBadge.classList.add('hidden');
-      }
-    }
-    if (cmTimerBadge) cmTimerBadge.textContent = t.roundId ? `${remSec}s` : '대기';
+    if (cmTimerBadge) cmTimerBadge.textContent = t.roundId ? `${remSec}초` : `${cmDurationSec}초`;
     if (cmDrawerBadge) cmDrawerBadge.textContent = t.drawerNick ? `출제 ${t.drawerNick}` : '';
 
     if (!t.roundId) {
-      if (cmWordDisplay) cmWordDisplay.textContent = '현대 · 역사적 국가';
+      if (cmWordDisplay) cmWordDisplay.textContent = '세계 · 역사 국가';
       cmDrawTools?.classList.add('hidden');
       cmGuessWrap?.classList.add('hidden');
       if (cmBanner && cmBannerText) {
-        cmBannerText.textContent = '개최 버튼을 눌러 폴치마인드를 시작하세요';
+        cmBannerText.textContent = '시간을 선택하고 개최 버튼을 눌러 폴치마인드를 시작하세요';
         cmBanner.classList.remove('hidden');
       }
     } else if (t.winner) {
-      if (cmWordDisplay) cmWordDisplay.textContent = `정답: ${t.winner.word || t.word}`;
+      if (cmWordDisplay) cmWordDisplay.innerHTML = renderCircleSlots(t.winner.word || t.word, 3, true);
       cmDrawTools?.classList.add('hidden');
       cmGuessWrap?.classList.add('hidden');
       if (cmBanner && cmBannerText) {
@@ -1514,7 +1520,7 @@ export function createUI({
         cmBanner.classList.remove('hidden');
       }
     } else if (timeUp) {
-      if (cmWordDisplay) cmWordDisplay.textContent = `정답: ${t.word}`;
+      if (cmWordDisplay) cmWordDisplay.innerHTML = renderCircleSlots(t.word, 3, true);
       cmDrawTools?.classList.add('hidden');
       cmGuessWrap?.classList.add('hidden');
       if (cmBanner && cmBannerText) {
@@ -1524,12 +1530,12 @@ export function createUI({
     } else {
       cmBanner?.classList.add('hidden');
       if (isDrawer) {
-        if (cmWordDisplay) cmWordDisplay.textContent = t.word;
+        if (cmWordDisplay) cmWordDisplay.innerHTML = renderCircleSlots(t.word, 3, true);
         cmDrawTools?.classList.remove('hidden');
         cmGuessWrap?.classList.add('hidden');
       } else {
-        const hintLvl = remSec <= 20 ? 2 : remSec <= 35 ? 1 : 0;
-        if (cmWordDisplay) cmWordDisplay.innerHTML = renderHintSlots(t.word, hintLvl);
+        const hintStage = progress >= 0.78 ? 3 : progress >= 0.55 ? 2 : progress >= 0.30 ? 1 : 0;
+        if (cmWordDisplay) cmWordDisplay.innerHTML = renderCircleSlots(t.word, hintStage, false);
         cmDrawTools?.classList.add('hidden');
         cmGuessWrap?.classList.toggle('hidden', cmSpectating);
       }
@@ -1555,18 +1561,13 @@ export function createUI({
     if (cmModal && !cmModal.classList.contains('hidden')) renderCmUI();
   }, 500);
 
-  function pickCmPrompt() {
-    if (cmCategory === '현대 국가' || cmCategory === '역사적 국가') {
-      const pool = CM_WORDS_BY_CAT[cmCategory];
-      return { word: pool[Math.floor(Math.random() * pool.length)], cat: cmCategory };
-    }
-    return ALL_CM_WORDS[Math.floor(Math.random() * ALL_CM_WORDS.length)];
-  }
-
   function startCatchmindRound() {
-    const picked = pickCmPrompt();
+    const word = CM_NATION_WORDS[Math.floor(Math.random() * CM_NATION_WORDS.length)];
+    const durationMs = cmDurationSec * 1000;
     const roundId = `cm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
     cmSpectating = false;
+    cmDrawing = false;
+    cmActivePointerId = null;
     cmStrokeHistory = [];
     cmNotifiedRounds.add(roundId);
     cmState = {
@@ -1575,10 +1576,10 @@ export function createUI({
       drawerId: profile.id,
       drawerNick: profile.nick,
       drawerCountry: profile.country,
-      category: picked.cat,
-      word: picked.word,
+      category: '국가',
+      word,
       startedAt: Date.now(),
-      durationMs: 60000,
+      durationMs,
       ops: [],
       guesses: [],
       winner: null
@@ -1593,8 +1594,9 @@ export function createUI({
       roundId,
       drawerNick: profile.nick,
       drawerCountry: profile.country,
-      category: picked.cat,
-      word: picked.word
+      category: '국가',
+      word,
+      durationMs
     });
   }
 
@@ -1609,77 +1611,89 @@ export function createUI({
 
   function getCmCoords(e) {
     const r = cmCanvas.getBoundingClientRect();
+    if (!r.width || !r.height) return [cmSmoothX, cmSmoothY];
     return [
       Math.max(0, Math.min(CM_W, ((e.clientX - r.left) / r.width) * CM_W)),
       Math.max(0, Math.min(CM_H, ((e.clientY - r.top) / r.height) * CM_H))
     ];
   }
 
-  function pushSmoothSegment(rawX, rawY) {
-    const nextX = cmSmoothX * 0.34 + rawX * 0.66;
-    const nextY = cmSmoothY * 0.34 + rawY * 0.66;
-    if (Math.hypot(nextX - cmSmoothX, nextY - cmSmoothY) < 1.2) return;
-    const newMidX = (cmSmoothX + nextX) * 0.5;
-    const newMidY = (cmSmoothY + nextY) * 0.5;
+  function emitCmSegment(x0, y0, cx, cy, x1, y1) {
     const op = {
       t: cmTool,
       sid: cmCurStrokeId,
-      x0: Number(cmMidX.toFixed(1)),
-      y0: Number(cmMidY.toFixed(1)),
-      cx: Number(cmSmoothX.toFixed(1)),
-      cy: Number(cmSmoothY.toFixed(1)),
-      x1: Number(newMidX.toFixed(1)),
-      y1: Number(newMidY.toFixed(1)),
+      x0: Number(x0.toFixed(1)),
+      y0: Number(y0.toFixed(1)),
+      cx: Number(cx.toFixed(1)),
+      cy: Number(cy.toFixed(1)),
+      x1: Number(x1.toFixed(1)),
+      y1: Number(y1.toFixed(1)),
       col: cmBrushCol,
       sz: cmBrushSz
     };
-    cmSmoothX = nextX;
-    cmSmoothY = nextY;
-    cmMidX = newMidX;
-    cmMidY = newMidY;
     cmState.ops.push(op);
     drawCmOpOnCtx(cmCtx, op);
     mirrorCmToHallScreen();
     onCatchmindOp?.({ type: 'cm', action: cmTool, roundId: cmState.roundId, strokeId: cmCurStrokeId, ...op });
   }
 
+  function pushSmoothSegment(rawX, rawY) {
+    const nextX = cmSmoothX * 0.28 + rawX * 0.72;
+    const nextY = cmSmoothY * 0.28 + rawY * 0.72;
+    if (Math.hypot(nextX - cmSmoothX, nextY - cmSmoothY) < 1.1) return;
+    const newMidX = (cmSmoothX + nextX) * 0.5;
+    const newMidY = (cmSmoothY + nextY) * 0.5;
+    emitCmSegment(cmMidX, cmMidY, cmSmoothX, cmSmoothY, newMidX, newMidY);
+    cmSmoothX = nextX;
+    cmSmoothY = nextY;
+    cmMidX = newMidX;
+    cmMidY = newMidY;
+  }
+
+  function finishCmStroke(e) {
+    if (!cmDrawing) return;
+    if (e && cmActivePointerId !== null && e.pointerId !== cmActivePointerId) return;
+    // Flush final tail from midpoint to last pointer position so strokes never cut off short
+    if (Math.hypot(cmSmoothX - cmMidX, cmSmoothY - cmMidY) >= 0.4) {
+      emitCmSegment(cmMidX, cmMidY, cmSmoothX, cmSmoothY, cmSmoothX, cmSmoothY);
+    }
+    cmDrawing = false;
+    cmActivePointerId = null;
+  }
+
   cmCanvas?.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
     if (!cmState.roundId || cmState.drawerId !== profile.id || cmState.winner) return;
+    e.preventDefault();
     cmDrawing = true;
+    cmActivePointerId = e.pointerId;
     cmCurStrokeId = `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
     cmStrokeHistory.push(cmCurStrokeId);
     const [x, y] = getCmCoords(e);
     cmSmoothX = cmMidX = x;
     cmSmoothY = cmMidY = y;
-    cmCanvas.setPointerCapture(e.pointerId);
-    const op = {
-      t: cmTool,
-      sid: cmCurStrokeId,
-      x0: Number(x.toFixed(1)),
-      y0: Number(y.toFixed(1)),
-      cx: Number(x.toFixed(1)),
-      cy: Number(y.toFixed(1)),
-      x1: Number((x + 0.1).toFixed(1)),
-      y1: Number((y + 0.1).toFixed(1)),
-      col: cmBrushCol,
-      sz: cmBrushSz
-    };
-    cmState.ops.push(op);
-    drawCmOpOnCtx(cmCtx, op);
-    mirrorCmToHallScreen();
-    onCatchmindOp?.({ type: 'cm', action: cmTool, roundId: cmState.roundId, strokeId: cmCurStrokeId, ...op });
+    try { cmCanvas.setPointerCapture(e.pointerId); } catch {}
+    emitCmSegment(x, y, x, y, x + 0.1, y + 0.1);
   });
 
   cmCanvas?.addEventListener('pointermove', (e) => {
-    if (!cmDrawing || !cmState.roundId || cmState.drawerId !== profile.id || cmState.winner) return;
-    const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+    if (!cmDrawing || e.pointerId !== cmActivePointerId) return;
+    if (!cmState.roundId || cmState.drawerId !== profile.id || cmState.winner) {
+      finishCmStroke(e);
+      return;
+    }
+    e.preventDefault();
+    const coalesced = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : null;
+    const events = coalesced && coalesced.length > 0 ? coalesced : [e];
     for (const ev of events) {
       const [rx, ry] = getCmCoords(ev);
       pushSmoothSegment(rx, ry);
     }
   });
-  cmCanvas?.addEventListener('pointerup', () => { cmDrawing = false; });
-  cmCanvas?.addEventListener('pointercancel', () => { cmDrawing = false; });
+  cmCanvas?.addEventListener('pointerup', finishCmStroke);
+  cmCanvas?.addEventListener('pointercancel', finishCmStroke);
+  cmCanvas?.addEventListener('lostpointercapture', finishCmStroke);
+
   cmClearBtn?.addEventListener('click', () => {
     if (!cmState.roundId || cmState.drawerId !== profile.id || cmState.winner) return;
     cmStrokeHistory = [];
@@ -1724,16 +1738,18 @@ export function createUI({
   function applyRemoteCatchmindOp(op) {
     if (!op) return;
     if (op.action === 'start') {
+      cmDrawing = false;
+      cmActivePointerId = null;
       cmState = {
         ...cmState,
         roundId: op.roundId || '',
         drawerId: op.senderId || '',
         drawerNick: op.drawerNick || '플레이어',
         drawerCountry: op.drawerCountry || 'PL',
-        category: op.category || '국가',
+        category: '국가',
         word: op.word || '',
         startedAt: Date.now(),
-        durationMs: 60000,
+        durationMs: Math.max(20000, Math.min(180000, Number(op.durationMs) || 60000)),
         ops: [],
         guesses: [],
         winner: null
@@ -1741,10 +1757,11 @@ export function createUI({
       redrawCmCanvas();
       renderCmUI();
       if (op.senderId !== profile.id) {
-        showCmInviteBanner(op.drawerNick || '플레이어', op.drawerCountry || 'PL', op.category || '국가', op.roundId);
+        showCmInviteBanner(op.drawerNick || '플레이어', op.drawerCountry || 'PL', op.roundId);
       }
     } else if (op.action === 'stroke' || op.action === 'erase' || op.action === 'clear' || op.action === 'fill') {
       if (op.roundId && cmState.roundId && op.roundId !== cmState.roundId) return;
+      if (op.senderId === profile.id) return;
       const drawOp = op.action === 'clear'
         ? { t: 'clear', opId: op.opId }
         : op.action === 'fill'
@@ -1756,6 +1773,7 @@ export function createUI({
       mirrorCmToHallScreen();
     } else if (op.action === 'undo') {
       if (op.roundId && cmState.roundId && op.roundId !== cmState.roundId) return;
+      if (op.senderId === profile.id) return;
       if (op.strokeId) cmState.ops = cmState.ops.filter((o) => o.sid !== op.strokeId);
       else if (cmState.ops.length) cmState.ops.pop();
       redrawCmCanvas();
@@ -1780,15 +1798,32 @@ export function createUI({
     const src = snap.tables ? (snap.tables['1'] || snap) : snap;
     const prev = cmState;
     const isNewRound = Boolean(src.roundId && src.roundId !== prev.roundId);
-    const opsChanged = Array.isArray(src.ops) && src.ops.length !== (prev.ops?.length || 0);
+    const iAmActiveDrawer = Boolean(prev.roundId && src.roundId === prev.roundId && prev.drawerId === profile.id);
+
+    if (iAmActiveDrawer) {
+      // NEVER overwrite local drawing ops while I am the active drawer (fixes brush cutting off!)
+      cmState = {
+        ...prev,
+        guesses: Array.isArray(src.guesses) && src.guesses.length >= (prev.guesses?.length || 0) ? src.guesses : prev.guesses,
+        winner: src.winner || prev.winner,
+        scores: snap.scores || src.scores || prev.scores || {}
+      };
+      renderCmUI();
+      return;
+    }
+
+    const srcOpsLen = Array.isArray(src.ops) ? src.ops.length : 0;
+    const prevOpsLen = Array.isArray(prev.ops) ? prev.ops.length : 0;
+    const opsChanged = isNewRound || srcOpsLen > prevOpsLen;
     cmState = {
       ...prev,
       ...src,
+      ops: opsChanged ? (src.ops || []) : prev.ops,
       scores: snap.scores || src.scores || prev.scores || {}
     };
-    if (isNewRound || opsChanged) redrawCmCanvas();
-    if (isNewRound && src.drawerId && src.drawerId !== profile.id && !src.winner && (Date.now() - (src.startedAt || 0) < 55000)) {
-      showCmInviteBanner(src.drawerNick || '플레이어', src.drawerCountry || 'PL', src.category || '국가', src.roundId);
+    if (opsChanged) redrawCmCanvas();
+    if (isNewRound && src.drawerId && src.drawerId !== profile.id && !src.winner && (Date.now() - (src.startedAt || 0) < (src.durationMs || 60000) - 5000)) {
+      showCmInviteBanner(src.drawerNick || '플레이어', src.drawerCountry || 'PL', src.roundId);
     }
     renderCmUI();
   }
@@ -1801,10 +1836,6 @@ export function createUI({
     renderCmUI();
     cmModal?.classList.remove('hidden');
   }
-  document.getElementById('btn-open-cm')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    openCatchmindModal(false);
-  });
   document.getElementById('cm-close')?.addEventListener('click', () => cmModal?.classList.add('hidden'));
   cmModal?.addEventListener('click', (e) => { if (e.target === cmModal) cmModal.classList.add('hidden'); });
 

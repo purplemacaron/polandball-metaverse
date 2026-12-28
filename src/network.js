@@ -438,7 +438,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
       else pendingWorldOps.push(op);
     } else {
       pendingWorldOps.push(op);
-      if (pendingWorldOps.length > 80) pendingWorldOps = pendingWorldOps.slice(-80);
+      if (pendingWorldOps.length > 360) pendingWorldOps = pendingWorldOps.slice(-360);
     }
   }
 
@@ -497,7 +497,7 @@ export function createNetwork({ profile, onChatMessage, onRemoteUpdate, onStatus
 
     const chatToSend = pendingChat;
     pendingChat = null;
-    const opsToSend = pendingWorldOps.splice(0, 45);
+    const opsToSend = pendingWorldOps.splice(0, 140);
 
     try {
       const reqBody = {

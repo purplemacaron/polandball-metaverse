@@ -128,7 +128,7 @@ function pruneWorld(world, now) {
 function applyWorldOps(world, ops, senderId, now) {
   if (!Array.isArray(ops) || ops.length === 0) return false;
   let dirty = false;
-  const maxBatch = Math.min(ops.length, 60);
+  const maxBatch = Math.min(ops.length, 160);
 
   for (let i = 0; i < maxBatch; i++) {
     const op = ops[i];
@@ -224,7 +224,7 @@ function applyWorldOps(world, ops, senderId, now) {
         cm.category = cleanText(op.category, 16) || '전체';
         cm.word = cleanText(op.word, 28);
         cm.startedAt = now;
-        cm.durationMs = 60000;
+        cm.durationMs = Math.max(20000, Math.min(180000, Math.round(Number(op.durationMs) || 60000)));
         cm.ops = [];
         cm.guesses = [];
         cm.winner = null;
@@ -253,7 +253,7 @@ function applyWorldOps(world, ops, senderId, now) {
             col: cleanColor(op.col),
             sz: num(op.sz, 2, 42)
           });
-          if (cm.ops.length > 1200) cm.ops = cm.ops.slice(-1200);
+          if (cm.ops.length > 3000) cm.ops = cm.ops.slice(-3000);
         }
         dirty = true;
       } else if (action === 'guess') {

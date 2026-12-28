@@ -1289,3 +1289,63 @@ body.touch-mode #btn-touch-jump { display: flex !important; }
   font-weight: 700;
   flex-shrink: 0;
 }
+
+
+/* PolchMind Canvas Polandball Mascot & Circle Hint Slots & Time Selector */
+#cm-canvas {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.cm-canvas-mascot {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.86;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.16));
+  z-index: 2;
+}
+.cm-time-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 3px;
+  border-radius: 999px;
+}
+.cm-char-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0;
+  transition: background 0.25s ease, transform 0.25s ease, color 0.25s ease;
+}
+.cm-char-circle.hint-cho {
+  background: rgba(250, 204, 21, 0.26);
+  color: #fde047;
+}
+.cm-char-circle.hint-char {
+  background: rgba(213, 43, 30, 0.88);
+  color: #ffffff;
+  transform: scale(1.06);
+}
+.cm-char-circle.answer {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.cm-char-gap {
+  display: inline-block;
+  width: 10px;
+}
