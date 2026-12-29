@@ -1,7 +1,9 @@
 import './style.css';
 import * as THREE from 'three';
 import { buildWorld, PLAZA_Y } from './world.js';
-import { createCountryball, EXPR_LIST, COUNTRY_LIST, COUNTRY_NAMES } from './polandball.js';
+import { createCountryball, EXPR_LIST, COUNTRY_LIST, COUNTRY_NAMES, NPC_HIT_LINES } from './polandball.js';
+import { EXTRA_CODES } from './worldFlags.js';
+import { getNationalFlagTex } from './textures.js';
 import { createVehicles } from './vehicles.js';
 import { createActivities } from './activities.js';
 import { loadLocalProfile, saveLocalProfile, createNetwork } from './network.js';
@@ -182,12 +184,13 @@ async function boot() {
     blinkT: 0,
     nextBlink: 2.8,
     bubbleText: '',
-    bubbleTimer: 0
+    bubbleTimer: 0,
+    punchT: 0
   };
   playerBall.root.position.set(player.x, player.y, player.z);
   playerBall.root.rotation.y = player.yaw;
 
-  // 16 International Geneva Delegates — Pure country names, interactive E-key dialogue, authentic props!
+  // 48 International Geneva Delegates — Pure country names, interactive E-key dialogue, punchable!
   const npcDefaultProps = {
     GB: 'tophat_monocle',
     US: 'sunglasses',
@@ -197,18 +200,21 @@ async function boot() {
   const wps = worldData.CITY_WAYPOINTS;
   const allWpIds = shuffleArray(wps.map((_, idx) => idx));
   const chosenSpawnWps = [];
+  // 16 core delegates + 32 random extra world delegates every session (48 NPCs total)
+  const NPC_EXTRA_COUNT = 32;
+  const npcCountryList = [...COUNTRY_LIST, ...shuffleArray(EXTRA_CODES).slice(0, NPC_EXTRA_COUNT)];
   for (const idx of allWpIds) {
-    if (chosenSpawnWps.length >= COUNTRY_LIST.length) break;
+    if (chosenSpawnWps.length >= npcCountryList.length) break;
     const cand = wps[idx];
     const tooClose = chosenSpawnWps.some((prevIdx) => Math.hypot(wps[prevIdx].x - cand.x, wps[prevIdx].z - cand.z) < 9.5);
     if (!tooClose) chosenSpawnWps.push(idx);
   }
   for (const idx of allWpIds) {
-    if (chosenSpawnWps.length >= COUNTRY_LIST.length) break;
+    if (chosenSpawnWps.length >= npcCountryList.length) break;
     if (!chosenSpawnWps.includes(idx)) chosenSpawnWps.push(idx);
   }
 
-  const npcs = COUNTRY_LIST.map((country, i) => {
+  const npcs = npcCountryList.map((country, i) => {
     const startIdx = chosenSpawnWps[i % chosenSpawnWps.length];
     const startNode = wps[startIdx];
     const sx = startNode.x;
@@ -238,6 +244,8 @@ async function boot() {
       blinkT: 0,
       nextBlink: 2.0 + Math.random() * 4.0,
       speed: 2.0 + Math.random() * 0.85,
+      hitStun: 0, kbx: 0, kbz: 0, air: 0, airV: 0, spin: 0, spinA: 0,
+      hitCount: 0, bubbleText: '', bubbleTimer: 0,
       ball
     };
   });
@@ -254,6 +262,10 @@ async function boot() {
     else if (ev.kind === 'trophy') activities.celebrateTrophy(pos);
     else if (ev.kind === 'stage') activities.celebrateStage(pos);
     else if (ev.kind === 'flowerClock') activities.chimeFlowerClock(pos);
+    else if (ev.kind === 'npcHit') {
+      activities.spawnParticle(pos.x, pos.y + 1.1, pos.z, 'sparkle', 8, 2.0);
+      activities.spawnParticle(pos.x, pos.y + 0.5, pos.z, 'dust', 4, 1.3);
+    }
   }
 
   network = createNetwork({
@@ -636,7 +648,80 @@ async function boot() {
     }
   }
 
+  // --- Punch the delegates! (F key / punch button). Every 5th hit sends the NPC flying. ---
+  let hitTotal = 0;
+  function hitNpc(n, power = 1, fromPos = player, isChain = false) {
+    const dx = n.x - fromPos.x, dz = n.z - fromPos.z;
+    const len = Math.hypot(dx, dz) || 1;
+    n.hitCount++;
+    hitTotal++;
+    const ko = n.hitCount % 5 === 0;
+    const force = (ko ? 17 : 9.5) * power;
+    n.kbx = (dx / len) * force;
+    n.kbz = (dz / len) * force;
+    n.hitStun = ko ? 2.8 : 1.5;
+    n.airV = ko ? 10.5 : 3.2;
+    n.air = 0.01;
+    n.spin = (Math.random() < 0.5 ? -1 : 1) * (ko ? 22 : 12);
+    n.talkFreeze = 0;
+    if (!isChain && ui.isDialogueOpen()) ui.closeNpcDialogue();
+    const line = ko
+      ? '으아아아아~~! 별이 됐어요!'
+      : isChain
+        ? '도미노 충돌!!'
+        : NPC_HIT_LINES[Math.floor(Math.random() * NPC_HIT_LINES.length)];
+    n.bubbleText = line;
+    n.bubbleTimer = 2.6;
+    activities.spawnParticle(n.x, n.y + 1.1, n.z, 'sparkle', ko ? 16 : 8, 2.0);
+    activities.spawnParticle(n.x, n.y + 0.5, n.z, 'dust', ko ? 8 : 4, 1.3);
+    if (ko) activities.spawnParticle(n.x, n.y + 1.6, n.z, 'confetti', 14, 2.6);
+    activities.playTone(ko ? 130 : isChain ? 240 : 170, ko ? 0.26 : 0.16, 'square', ko ? 0.11 : 0.09);
+    setTimeout(() => activities.playTone(ko ? 880 : 320, 0.14, 'triangle', 0.07), 70);
+    if (!isChain) {
+      network.emitWorldOp({ type: 'event', kind: 'npcHit', x: Number(n.x.toFixed(2)), y: Number(n.y.toFixed(2)), z: Number(n.z.toFixed(2)) });
+    }
+    ui.showToast(
+      ko ? `KO! ${n.name} 날아갔다 (누적 ${hitTotal}대)`
+        : isChain ? `연쇄 타격! ${n.name} 충돌 (누적 ${hitTotal}대)`
+        : `${n.name} 펀치! 누적 ${hitTotal}대`,
+      1600
+    );
+  }
+
+  function punchNpc() {
+    if (player.riding || ui.isModalOpen() || ui.isDialogueOpen()) return;
+    activities.standUp();
+    player.punchT = 0.32;
+    player.squash = -0.26;
+    player.activity = 'punch';
+    const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+    let best = null, bestScore = Infinity;
+    for (const n of npcs) {
+      if (n.hitStun > 0.9) continue;
+      const dx = n.x - player.x, dz = n.z - player.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 4.2) continue;
+      const facing = d < 0.01 ? 1 : (dx * fx + dz * fz) / d;
+      if (facing < -0.2 && d > 3.5) continue;
+      const score = d - facing * 1.1;
+      if (score < bestScore) { best = n; bestScore = score; }
+    }
+    if (best) {
+      player.yaw = Math.atan2(best.x - player.x, best.z - player.z);
+    }
+    const pfx = Math.sin(player.yaw), pfz = Math.cos(player.yaw);
+    activities.spawnParticle(player.x + pfx * 1.2, player.y + 0.9, player.z + pfz * 1.2, 'dust', 3, 0.9);
+    activities.playTone(260, 0.07, 'sawtooth', 0.05);
+    if (best) hitNpc(best);
+    else ui.showToast('근처에 때릴 NPC가 없어요', 900);
+    setTimeout(() => { if (player.activity === 'punch') player.activity = ''; }, 380);
+  }
+
   function handleSandbox(kind) {
+    if (kind === 'punch') {
+      punchNpc();
+      return;
+    }
     if (kind === 'fireworks') {
       activities.launchFireworks(player);
       player.activity = 'party';
@@ -821,6 +906,8 @@ async function boot() {
       overviewMode = !overviewMode;
       targetCamDist = overviewMode ? 58 : 12.2;
       camPitch = overviewMode ? 0.68 : 0.22;
+    } else if (e.code === 'KeyF') {
+      if (!e.repeat) punchNpc();
     } else if (e.code === 'KeyP') {
       ui.setPlazaTool(plazaPaintState.tool === 'paint' ? 'none' : 'paint');
     } else if (e.code === 'KeyO') {
@@ -971,6 +1058,10 @@ async function boot() {
     e.stopPropagation();
     doJump();
   });
+  document.getElementById('btn-touch-punch')?.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    punchNpc();
+  });
 
   window.addEventListener('resize', () => {
     const w = window.innerWidth, h = Math.max(1, window.innerHeight);
@@ -1003,6 +1094,9 @@ async function boot() {
     triggerAction,
     doJump,
     triggerSandbox: (kind) => handleSandbox(kind),
+    flagDataUrl: (code) => getNationalFlagTex(code).image.toDataURL('image/png'),
+    npcPos: (idx) => ({ x: npcs[idx].x, z: npcs[idx].z }),
+    getPlayerYaw: () => player.yaw,
     getPlayer: () => ({
       x: player.x, y: player.y, z: player.z, vy: player.vy,
       country: profile.country, prop: player.prop, riding: player.riding?.id || null,
@@ -1040,6 +1134,7 @@ async function boot() {
     openDoodle: () => ui.openDoodleModal(),
     openAtelier: () => ui.openAtelierModal(),
     openQuiz: () => ui.openQuizModal(),
+    openCapitalQuiz: () => ui.openCapitalQuizModal(),
     openMemory: () => ui.openMemoryModal(),
     startRace: () => activities.startRace(player),
     cancelRace: () => activities.cancelRace(),
@@ -1061,7 +1156,7 @@ async function boot() {
     },
     getRemoteCount: () => network.remotePlayers.size,
     closeModals: () => { ui.closeNpcDialogue(); ui.closeModals(); },
-    getNPCs: () => npcs.map((n) => ({ country: n.country, name: n.name, x: n.x, z: n.z, wp: wps[n.curWp]?.id, stuckTime: n.stuckTime })),
+    getNPCs: () => npcs.map((n) => ({ country: n.country, name: n.name, x: n.x, z: n.z, wp: wps[n.curWp]?.id, stuckTime: n.stuckTime, hitCount: n.hitCount, hitStun: n.hitStun, bubbleText: n.bubbleText })),
     auditGraph: () => {
       const badEdges = [];
       for (let i = 0; i < wps.length; i++) {
@@ -1122,6 +1217,51 @@ async function boot() {
     for (let i = 0; i < npcs.length; i++) {
       const n = npcs[i];
       let moving = false;
+
+      if (n.bubbleTimer > 0) n.bubbleTimer = Math.max(0, n.bubbleTimer - dt);
+      if (n.hitStun > 0) {
+        n.hitStun = Math.max(0, n.hitStun - dt);
+        const [hx, hz] = worldData.resolveMove(n.x + n.kbx * dt, n.z + n.kbz * dt, 0.88);
+        n.x = hx; n.z = hz;
+        n.y = worldData.getGroundY(hx, hz);
+        const drag = Math.max(0, 1 - dt * 3.6);
+        n.kbx *= drag; n.kbz *= drag;
+        if (Math.hypot(n.kbx, n.kbz) > 4.2) {
+          for (let j = 0; j < npcs.length; j++) {
+            if (j === i) continue;
+            const o = npcs[j];
+            if (o.hitStun > 0.2) continue;
+            if (Math.hypot(o.x - n.x, o.z - n.z) < 1.85) {
+              hitNpc(o, 0.78, n, true);
+              n.kbx *= 0.55; n.kbz *= 0.55;
+              break;
+            }
+          }
+        }
+        n.airV -= 24 * dt;
+        n.air = Math.max(0, n.air + n.airV * dt);
+        if (n.air === 0 && n.airV < 0) n.airV = 0;
+        n.spinA += n.spin * dt;
+        n.spin *= Math.max(0, 1 - dt * 1.8);
+        n.ball.setExpr(Math.floor(time * 7) % 2 === 0 ? 'Shocked' : 'Sad');
+        n.ball.root.position.set(n.x, n.y + n.air, n.z);
+        n.ball.root.rotation.y = n.yaw + n.spinA;
+        n.ball.pivot.rotation.set(Math.sin(time * 26) * 0.28 * Math.min(1, n.hitStun), 0, Math.cos(time * 22) * 0.22 * Math.min(1, n.hitStun));
+        n.ball.pivot.position.y = 0;
+        if (n.hitStun === 0) {
+          n.ball.pivot.rotation.set(0, 0, 0);
+          n.air = 0; n.airV = 0;
+          n.wait = 0.5;
+          n.stuckTime = 0;
+          let bestIdx = n.curWp, bestD = Infinity;
+          for (let k = 0; k < wps.length; k++) {
+            const d = Math.hypot(wps[k].x - n.x, wps[k].z - n.z);
+            if (d < bestD) { bestD = d; bestIdx = k; }
+          }
+          n.curWp = bestIdx; n.prevWp = -1;
+        }
+        continue;
+      }
 
       if (n.talkFreeze > 0) {
         n.talkFreeze = Math.max(0, n.talkFreeze - dt);
@@ -1451,11 +1591,12 @@ async function boot() {
       }
     }
 
+    if (player.punchT > 0) player.punchT = Math.max(0, player.punchT - dt);
     player.squash *= Math.max(0, 1 - dt * 10);
     player.nextBlink -= dt;
     if (player.nextBlink <= 0) { player.blinkT = 0.13; player.nextBlink = 2.8 + Math.random() * 3.4; }
     if (player.blinkT > 0) { player.blinkT -= dt; playerBall.setExpr('Blink'); }
-    else playerBall.setExpr(player.expr);
+    else playerBall.setExpr(player.punchT > 0 ? 'Angry' : player.expr);
 
     const dancing = player.danceTimer > 0 && !player.riding;
     const hopOffset = dancing
@@ -1466,7 +1607,7 @@ async function boot() {
     playerBall.root.position.set(player.x, player.y, player.z);
     playerBall.root.rotation.y = dancing ? player.yaw + time * 7.5 : player.yaw;
     playerBall.pivot.position.y = hopOffset;
-    playerBall.pivot.rotation.x = player.lean;
+    playerBall.pivot.rotation.x = player.lean + (player.punchT > 0 ? Math.sin((player.punchT / 0.32) * Math.PI) * 0.42 : 0);
     playerBall.pivot.scale.set(sqXZ, sqY, sqXZ);
     playerBall.shadowDisc.visible = !player.riding && !player.inWater;
 
@@ -1595,6 +1736,15 @@ async function boot() {
         id, nick: r.nick, country: r.country, prop: r.prop || '',
         isSelf: false, scale: 0.94, worldPos: b.root.position,
         bubbleText: r.bubbleText, bubbleTimer: r.bubbleTimer
+      });
+    }
+    for (let ni = 0; ni < npcs.length; ni++) {
+      const n = npcs[ni];
+      if (n.bubbleTimer <= 0) continue;
+      overlayPlayers.push({
+        id: `npc_${ni}`, nick: n.name, country: n.country, prop: '',
+        isSelf: false, scale: 0.9, worldPos: n.ball.root.position,
+        bubbleText: n.bubbleText, bubbleTimer: n.bubbleTimer
       });
     }
     ui.updateOverlays(overlayPlayers, camera, window.innerWidth, window.innerHeight);

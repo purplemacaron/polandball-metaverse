@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { EXTRA_COUNTRIES, drawExtraFlag } from './worldFlags.js';
 
 const texCache = new Map();
 const KO_FONT = '"Pretendard", "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
@@ -1043,7 +1044,9 @@ export function drawSpainCrest(ctx, cx, cy, s) {
 // Crisp authentic 3:2 Ceremonial Flags for ALL 16 Geneva Nations (Switzerland & UN Hero Flags + World Avenue!)
 export function getNationalFlagTex(code = 'CH') {
   return makeTex(`nat_flag_v7_${code}`, 512, (ctx, W, H) => {
-    if (code === 'CH') {
+    if (EXTRA_COUNTRIES[code]) {
+      drawExtraFlag(ctx, W, H, code);
+    } else if (code === 'CH') {
       ctx.fillStyle = '#da291c';
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#ffffff';

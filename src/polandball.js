@@ -8,6 +8,7 @@ import {
   drawSpainCrest,
   drawFiveStar
 } from './textures.js';
+import { EXTRA_COUNTRIES, EXTRA_CODES, extraNpcLines, drawExtraBallTexture } from './worldFlags.js';
 
 export const EXPR_LIST = ['Happy', 'Joy', 'Neutral', 'Angry', 'Sad', 'Shocked', 'Wink', 'Sleepy'];
 
@@ -35,6 +36,10 @@ export const COUNTRY_NAMES = {
   BR: '브라질',
   ES: '스페인'
 };
+
+// Extra world delegates (NPC-only skins): names, flags and lines come from worldFlags.js
+for (const code of EXTRA_CODES) COUNTRY_NAMES[code] = EXTRA_COUNTRIES[code].name;
+export const ALL_FLAG_CODES = [...COUNTRY_LIST, ...EXTRA_CODES];
 
 // 32 shared Geneva international plaza banter lines mixed randomly with nation-specific lines (112+ total!)
 export const GENEVA_COMMON_DIALOGUES = [
@@ -187,6 +192,19 @@ export const NPC_DIALOGUES = {
   ]
 };
 
+for (const code of EXTRA_CODES) NPC_DIALOGUES[code] = extraNpcLines(code);
+
+// Reactions when a delegate gets punched (random pick, 36 lines)
+export const NPC_HIT_LINES = [
+  '아야!', '으악! 왜 때려요?!', '외교 문제로 번질 수 있어요!', '이건 국제법 위반이에요!', '살려주세요~!',
+  '헉, 갑자기 이러기예요?', '으앗, 별이 보여...', '유엔에 신고할 거예요!', '아프잖아요오!', '제네바 협약 제1조 위반!',
+  '그만요, 저 둥글어서 더 아파요!', '으아아아!', '평화롭게 해결해요, 네?', '내 국기가 구겨졌잖아!', '이거 기록에 남을 거예요!',
+  '때리지 마세요! 저 대표예요!', '아... 어지러워...', '악, 눈앞이 빙글빙글!', '폭력 반대! 평화 찬성!', '꾸엑!',
+  '다시는 안 봐요!', '이럴 수가...', '국제 사회가 지켜보고 있어요!', '으으, 내 볼...', '펀치가 왜 이렇게 매워요!',
+  '앗! 내 모자!', '하늘이 노랗네요...', '제가 뭘 잘못했죠?!', '도망가자!', '이건 선전포고인가요?!',
+  '아파요 ㅠㅠ', '왜요오오오!', '악! 그래도 용서해 드릴게요...', '얼얼하네요!', '잠깐, 대화로 풀어요!', '으아앙!'
+];
+
 export const PROP_LIST = [
   '',
   'tophat_monocle',
@@ -288,6 +306,17 @@ function mixRGB(a, b, t) {
 // Crisp, zero-gradient-bleed seamless 360-degree 3D flag texture generator for all 16 Geneva nations (1024x512)
 export function getFlagTexture(code) {
   if (flagTexCache.has(code)) return flagTexCache.get(code);
+  if (EXTRA_COUNTRIES[code]) {
+    const ecv = document.createElement('canvas');
+    ecv.width = 256;
+    ecv.height = 128;
+    drawExtraBallTexture(ecv.getContext('2d'), 256, 128, code);
+    const etex = new THREE.CanvasTexture(ecv);
+    etex.colorSpace = THREE.SRGBColorSpace;
+    etex.anisotropy = 4;
+    flagTexCache.set(code, etex);
+    return etex;
+  }
   const W = 1024;
   const H = 512;
   const cv = document.createElement('canvas');

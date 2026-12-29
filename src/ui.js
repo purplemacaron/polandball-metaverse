@@ -4,11 +4,13 @@ import {
   PROP_META,
   COUNTRY_LIST,
   COUNTRY_NAMES,
+  ALL_FLAG_CODES,
   NPC_DIALOGUES,
   GENEVA_COMMON_DIALOGUES
 } from './polandball.js';
 import { COLLAB_ARTWORKS } from './world.js';
 import { getNationalFlagTex } from './textures.js';
+import { EXTRA_COUNTRIES, EXTRA_CODES, CORE_META, LOOKALIKE_GROUPS } from './worldFlags.js';
 
 let faceSvgSeq = 0;
 let flagSvgSeq = 0;
@@ -132,6 +134,9 @@ export function makeMiniFlagSVG(code) {
     inner = `<rect width="20" height="20" fill="#009c3b"/><polygon points="10,3.2 17.6,10 10,16.8 2.4,10" fill="#ffdf00"/><circle cx="10" cy="10" r="3.4" fill="#002776"/><path d="M7.0 9.4 Q10 8.5 13.0 10.7" fill="none" stroke="#fff" stroke-width="0.9"/>`;
   } else if (code === 'ES') {
     inner = `<rect width="20" height="5" fill="#aa151b"/><rect y="5" width="20" height="10" fill="#f1bf00"/><rect y="15" width="20" height="5" fill="#aa151b"/><rect x="5.2" y="7.5" width="2.8" height="4.8" rx="0.8" fill="#aa151b"/>`;
+  } else if (EXTRA_COUNTRIES[code]) {
+    const url = getNationalFlagTex(code).image.toDataURL('image/png');
+    return `<img class="mini-flag" style="border-radius:50%;object-fit:cover;" src="${url}" alt="">`;
   } else {
     inner = `<rect width="20" height="10.5" fill="#d52b1e"/><rect y="10.5" width="20" height="9.5" fill="#f8fafc"/>`;
   }
@@ -1001,34 +1006,79 @@ export function createUI({
     toastTimer = setTimeout(() => toastPill.classList.add('hidden'), durMs);
   }
 
-  // --- Modal 5: World Flag Quiz & World Capital Quiz ---
-  const CAPITALS = {
-    PL: '바르샤바', CH: '베른', KR: '서울', US: '워싱턴 D.C.',
-    GB: '런던', FR: '파리', DE: '베를린', JP: '도쿄',
-    CZ: '프라하', IT: '로마', UA: '키이우', SE: '스톡홀름',
-    CA: '오타와', BR: '브라질리아', ES: '마드리드'
-  };
+  // --- Modal 5: World Flag Quiz & World Capital Quiz (HARD: 56 nations, look-alike flags, timer, 3 question types) ---
+  const META = { ...CORE_META };
+  for (const code of EXTRA_CODES) META[code] = { cap: EXTRA_COUNTRIES[code].cap, reg: EXTRA_COUNTRIES[code].reg };
+  const CAPITALS = {};
+  for (const [code, m] of Object.entries(META)) CAPITALS[code] = m.cap;
   const CAPITAL_CODES = Object.keys(CAPITALS);
+  const FLAG_POOL = ALL_FLAG_CODES.slice();
+  const FLAG_SET = new Set(FLAG_POOL);
+  const QUIZ_ROUNDS = 15;
+  const flagUrlCache = new Map();
   let quizMode = 'flag'; // 'flag' | 'capital'
   let quizOrder = [];
   let quizRound = 0;
   let quizScore = 0;
+  let quizStreak = 0;
+  let quizBestStreak = 0;
   let quizLocked = false;
+  let quizTimerId = null;
+  let quizNextTimer = null;
+  let quizTimerEnd = 0;
+  let quizTimerSpan = 1;
+
+  function flagUrl(code) {
+    if (!flagUrlCache.has(code)) flagUrlCache.set(code, getNationalFlagTex(code).image.toDataURL('image/png'));
+    return flagUrlCache.get(code);
+  }
+
+  function stopQuizTimer() {
+    if (quizTimerId) { clearInterval(quizTimerId); quizTimerId = null; }
+    if (quizNextTimer) { clearTimeout(quizNextTimer); quizNextTimer = null; }
+  }
+
+  function quizTimeLimit(round) {
+    return round < 5 ? 9 : round < 10 ? 7 : 5;
+  }
+
+  function lookalikesOf(code) {
+    const set = new Set();
+    for (const g of LOOKALIKE_GROUPS) {
+      if (g.includes(code)) g.forEach((c) => { if (c !== code && FLAG_SET.has(c)) set.add(c); });
+    }
+    return Array.from(set);
+  }
+
+  function pickFlagChoices(answer, n = 6) {
+    const near = shuffle(lookalikesOf(answer)).slice(0, 3);
+    const rest = shuffle(FLAG_POOL.filter((c) => c !== answer && !near.includes(c)));
+    return shuffle([answer, ...near, ...rest].slice(0, n));
+  }
+
+  function pickCapitalChoices(answer, n = 6) {
+    const reg = META[answer].reg;
+    const same = shuffle(CAPITAL_CODES.filter((c) => c !== answer && META[c].reg === reg)).slice(0, 4);
+    const rest = shuffle(CAPITAL_CODES.filter((c) => c !== answer && !same.includes(c)));
+    return shuffle([answer, ...same, ...rest].slice(0, n));
+  }
 
   function startQuizGame(mode = 'flag') {
+    stopQuizTimer();
     quizMode = mode;
-    quizOrder = shuffle(mode === 'capital' ? CAPITAL_CODES : COUNTRY_LIST).slice(0, 10);
+    quizOrder = shuffle(mode === 'capital' ? CAPITAL_CODES : FLAG_POOL).slice(0, QUIZ_ROUNDS);
     quizRound = 0;
     quizScore = 0;
+    quizStreak = 0;
+    quizBestStreak = 0;
     quizLocked = false;
     renderQuizRound();
   }
 
   function renderQuizFlag(code) {
     quizFlagBox.innerHTML = '';
-    const tex = getNationalFlagTex(code);
     const img = document.createElement('img');
-    img.src = tex.image.toDataURL('image/png');
+    img.src = flagUrl(code);
     img.alt = COUNTRY_NAMES[code] || code;
     img.style.width = '156px';
     img.style.height = '104px';
@@ -1037,13 +1087,69 @@ export function createUI({
     quizFlagBox.appendChild(img);
   }
 
+  function renderQuizText(text) {
+    quizFlagBox.innerHTML = '';
+    const el = document.createElement('div');
+    el.className = 'quiz-big-text';
+    el.textContent = text;
+    quizFlagBox.appendChild(el);
+  }
+
+  function quizGrade(score, total) {
+    const r = score / total;
+    if (r >= 0.93) return '외교 만렙';
+    if (r >= 0.78) return '대사급';
+    if (r >= 0.6) return '참사관';
+    if (r >= 0.4) return '서기관';
+    return '인턴';
+  }
+
+  function setQuizTimerBar(frac) {
+    const bar = document.getElementById('quiz-timer-bar');
+    if (bar) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, frac))})`;
+  }
+
+  function finishQuizRound(btn, picked, answer, qtype, timeout = false) {
+    if (quizLocked) return;
+    quizLocked = true;
+    stopQuizTimer();
+    const correct = !timeout && picked === answer;
+    const answerLabel = qtype === 'c2f' || qtype === 'n2f'
+      ? COUNTRY_NAMES[answer]
+      : (quizMode === 'capital' ? CAPITALS[answer] : COUNTRY_NAMES[answer]);
+    quizOptions.querySelectorAll('button').forEach((b) => {
+      if (b.dataset.code === answer) b.classList.add('correct');
+    });
+    if (correct) {
+      quizScore++;
+      quizStreak++;
+      quizBestStreak = Math.max(quizBestStreak, quizStreak);
+      quizFeedback.textContent = quizStreak >= 3 ? `${answerLabel} · 연속 ${quizStreak}` : answerLabel;
+      onSound?.(783.99 + Math.min(quizStreak, 6) * 40, 0.18);
+    } else {
+      quizStreak = 0;
+      if (btn) btn.classList.add('wrong');
+      quizFeedback.textContent = timeout ? `시간 초과 · ${answerLabel}` : `오답 · ${answerLabel}`;
+      onSound?.(220, 0.24);
+    }
+    quizScoreEl.textContent = `${quizScore}`;
+    quizNextTimer = setTimeout(() => {
+      quizNextTimer = null;
+      quizRound++;
+      renderQuizRound();
+    }, 1100);
+  }
+
   function renderQuizRound() {
+    stopQuizTimer();
     if (quizRound >= quizOrder.length) {
       quizProgress.textContent = `${quizOrder.length} / ${quizOrder.length}`;
       quizScoreEl.textContent = `${quizScore}`;
       renderQuizFlag('UN');
-      quizFeedback.textContent = `${quizScore} / ${quizOrder.length}`;
+      setQuizTimerBar(0);
+      quizFeedback.textContent = `${quizScore} / ${quizOrder.length} · ${quizGrade(quizScore, quizOrder.length)} · 최고 연속 ${quizBestStreak}`;
       quizOptions.innerHTML = '';
+      quizOptions.classList.remove('flag-grid');
       const again = document.createElement('button');
       again.type = 'button';
       again.className = 'quiz-opt-btn';
@@ -1057,44 +1163,59 @@ export function createUI({
     const answer = quizOrder[quizRound];
     quizProgress.textContent = `${quizRound + 1} / ${quizOrder.length}`;
     quizScoreEl.textContent = `${quizScore}`;
-    renderQuizFlag(answer);
     quizFeedback.textContent = '';
 
-    const pool = quizMode === 'capital' ? CAPITAL_CODES : COUNTRY_LIST;
-    const labelOf = (c) => (quizMode === 'capital' ? CAPITALS[c] : COUNTRY_NAMES[c]);
-    if (quizMode === 'capital') quizFeedback.textContent = `${COUNTRY_NAMES[answer]}의 수도는?`;
-    const distractors = shuffle(pool.filter((c) => c !== answer)).slice(0, 3);
-    const choices = shuffle([answer, ...distractors]);
+    // Question types: f2n flag→name | n2f name→flag | n2c name→capital | f2c flag→capital | c2f capital→flag
+    let qtype;
+    if (quizMode === 'capital') qtype = ['n2c', 'f2c', 'c2f'][quizRound % 3];
+    else qtype = quizRound % 4 === 3 ? 'n2f' : 'f2n';
+
+    let choices;
+    if (qtype === 'f2n') { renderQuizFlag(answer); choices = pickFlagChoices(answer); }
+    else if (qtype === 'n2f') { renderQuizText(COUNTRY_NAMES[answer]); choices = pickFlagChoices(answer); }
+    else if (qtype === 'n2c') { renderQuizText(`${COUNTRY_NAMES[answer]}의 수도는?`); choices = pickCapitalChoices(answer); }
+    else if (qtype === 'f2c') { renderQuizFlag(answer); quizFeedback.textContent = '이 나라의 수도는?'; choices = pickCapitalChoices(answer); }
+    else {
+      const cap = CAPITALS[answer];
+      const last = cap.charCodeAt(cap.length - 1);
+      const josa = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0 ? '은' : '는';
+      renderQuizText(`${cap}${josa} 어느 나라의 수도?`);
+      choices = pickFlagChoices(answer);
+    }
+    if (qtype === 'n2f') quizFeedback.textContent = '이 나라의 국기는?';
+    if (qtype === 'c2f') quizFeedback.textContent = '정답 국기를 고르세요';
+
+    const flagOptions = qtype === 'n2f' || qtype === 'c2f';
+    quizOptions.classList.toggle('flag-grid', flagOptions);
     quizOptions.innerHTML = '';
     choices.forEach((code) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'quiz-opt-btn';
-      btn.textContent = labelOf(code);
-      btn.addEventListener('click', () => {
-        if (quizLocked) return;
-        quizLocked = true;
-        if (code === answer) {
-          quizScore++;
-          btn.classList.add('correct');
-          quizFeedback.textContent = labelOf(answer);
-          onSound?.(783.99, 0.18);
-        } else {
-          btn.classList.add('wrong');
-          quizOptions.querySelectorAll('button').forEach((b) => {
-            if (b.textContent === labelOf(answer)) b.classList.add('correct');
-          });
-          quizFeedback.textContent = labelOf(answer);
-          onSound?.(220, 0.22);
-        }
-        quizScoreEl.textContent = `${quizScore}`;
-        setTimeout(() => {
-          quizRound++;
-          renderQuizRound();
-        }, 720);
-      });
+      btn.dataset.code = code;
+      btn.className = flagOptions ? 'quiz-opt-btn flag-opt' : 'quiz-opt-btn';
+      if (flagOptions) {
+        const img = document.createElement('img');
+        img.src = flagUrl(code);
+        img.alt = '';
+        btn.appendChild(img);
+      } else {
+        btn.textContent = qtype === 'n2c' || qtype === 'f2c' ? CAPITALS[code] : COUNTRY_NAMES[code];
+      }
+      btn.addEventListener('click', () => finishQuizRound(btn, code, answer, qtype));
       quizOptions.appendChild(btn);
     });
+
+    // Countdown (gets shorter as rounds progress)
+    quizTimerSpan = quizTimeLimit(quizRound) * 1000;
+    quizTimerEnd = performance.now() + quizTimerSpan;
+    setQuizTimerBar(1);
+    const myRound = quizRound;
+    quizTimerId = setInterval(() => {
+      if (quizModal.classList.contains('hidden') || myRound !== quizRound) { stopQuizTimer(); return; }
+      const left = quizTimerEnd - performance.now();
+      setQuizTimerBar(left / quizTimerSpan);
+      if (left <= 0) finishQuizRound(null, null, answer, qtype, true);
+    }, 80);
   }
 
   function openQuizModal() {
@@ -1109,8 +1230,8 @@ export function createUI({
     startQuizGame('capital');
     quizModal.classList.remove('hidden');
   }
-  document.getElementById('quiz-close').addEventListener('click', () => quizModal.classList.add('hidden'));
-  quizModal.addEventListener('click', (e) => { if (e.target === quizModal) quizModal.classList.add('hidden'); });
+  document.getElementById('quiz-close').addEventListener('click', () => { stopQuizTimer(); quizModal.classList.add('hidden'); });
+  quizModal.addEventListener('click', (e) => { if (e.target === quizModal) { stopQuizTimer(); quizModal.classList.add('hidden'); } });
 
   // --- Modal 6: Mini-Game 2 — Flag Memory Card Match ---
   const MEM_BEST_KEY = 'pb_mv_mem_best_v5';
@@ -1875,6 +1996,7 @@ export function createUI({
   cmModal?.addEventListener('click', (e) => { if (e.target === cmModal) cmModal.classList.add('hidden'); });
 
   function closeModals() {
+    stopQuizTimer();
     artViewer.classList.add('hidden');
     loreModal.classList.add('hidden');
     doodleModal.classList.add('hidden');
